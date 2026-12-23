@@ -1,0 +1,36 @@
+# AGENTS.md
+
+## Working agreement
+
+- Reply in the developer's language. Keep AGENTS.md English-only. Maintain all other Markdown documentation in pairs in the same directory: `*.md` in English and `*_ru.md` in Russian. Update both together, link translations at the top and keep other links in the reader's language. Provide public docstrings and examples in both languages.
+- Start with [the work plan](specifications/PLAN.md). The library and tooling are still planned. The Russian v1.4 PDF is local and ignored; use `pdftotext -layout specifications/*.pdf -` when available. Preserve it locally. The plan records conflicts with the draft, including Apache-2.0 in LICENSE vs MIT in §8.
+- Before writing tests or implementation, analyze the task and record its decomposition, module contracts, edge cases and acceptance tests in `specifications/<ID>-<topic>.md` and its `_ru.md` companion. Use the same plan ID in both. Use [RAGU](https://github.com/RaguTeam/RAGU) as a design reference.
+- Use TDD: demonstrate a failing pytest test, make the smallest change to pass, then refactor and rerun. Use pytest-asyncio for async paths. Measure coverage with pytest-cov (≥85% each for core and scoring) and test sensitivity with mutatest; review survivors and record tool compatibility issues separately. Include runnable RU/EN examples with public changes.
+
+## The library
+
+- `itersum`: hierarchical (recursive) map-reduce summarization of arbitrarily long texts for small LLMs with limited context windows. Languages: RU and EN only.
+- Terminology trap (§1.4): the method is **hierarchical/recursive** summarization, not "iterative summarization" (which in literature means Chain of Density / Self-Refine — regenerating one summary). The central class is nevertheless named `IterativeSummarizer`; there "iteration" = one fold level. Don't "fix" this or conflate the terms.
+- Public API (§7.3): `summarize(text, config) -> SummaryResult`, `summarize_async(...)`, immutable dataclass `SummarizerConfig`, `SummaryResult` (text, tree, usage, candidate_scores, warnings). Exceptions: `BudgetViolationError`, `InvalidConfigError`, `EmptyInputError`, `AllCandidatesRejectedError`.
+- Keep `api.py` a thin facade over async `core/`. Inject token counting and LLM access from `infra/`; isolate `scoring/` from orchestration. Keep RU/EN templates in `prompts/`. Mirror modules under `tests/` (§6.3).
+
+## Hard invariants (§7.2)
+
+- I1: count the full rendered prompt with the configured tokenizer before every send, including forced final folds. `prompt_tokens + max_completion_tokens > max_input_tokens` raises `BudgetViolationError`. Resolve the usable=512 validation conflict (§5.2 vs §7.3) before implementing config.
+- I2 progress: a level's total tokens must never grow; < 5% compression → warning + forced final fold.
+- I3 coverage: level-0 chunks must cover 100% of the input (overlap allowed, gaps not).
+- I4 determinism: score tie → candidate with the lower temperature index wins.
+
+## Scoring subsystem — easy to get wrong
+
+- Language routing is mandatory. EN grammar: `agentlans/snowflake-arctic-xs-grammar-classifier`; RU grammar: `s-nlp/ruRoberta-large-RuCoLa-v1`; EN readability: `agentlans/deberta-v3-base-readability-v2`; RU readability: **no HF model** — proxy heuristic only (mean sentence length, share of long words, lexical diversity).
+- `grammar_model_ru` set to any `agentlans/*` must raise `InvalidConfigError` (Appendix A: arctic-xs is random on RU, 7/12 pairs p≈0.77; RuCoLa 12/12 p<0.001; A.4: arctic-xs on RU only catches surface token typicality, not morphosyntax).
+- Positive class must come strictly from `config.id2label`; never substring-search label names ("grammatical" is a substring of "ungrammatical").
+- Two interchangeable backends: `hf` (transformers, lazy-load, extra `itersum[scoring]`) and `spacy` (distilled models in separate PyPI packages `itersum-scorers-ru` / `itersum-scorers-en`). spaCy `TextCategorizer` accepts only hard 0/1 labels → distill via Bernoulli-sampled pseudo-labels, not soft labels (§7.4.1).
+- Skip scoring and model loading for N=1. Leaf and final candidate counts are independent. Keep `transformers` and `torch` optional (`itersum[scoring]`).
+
+## Offline evaluation (§§7.6, 9)
+
+- Keep `itersum.evaluation` and its extras `[eval]` and `[med-eval]` outside runtime imports. `ItersumLM` must respect each lm-eval task's generation limits. Check MIMIC data-use terms before access or publication.
+- Preserve task-native metrics; report `compute_metrics` separately per task. ROUGE implementations differ. Record BERTScore model, layer, rescaling and configuration hash. See plan E1–E9 for protocols and release thresholds.
+- Out of scope: extractive summarization, fine-tuning the summarizer LLM, languages beyond RU/EN, GraphRAG-style methods.
