@@ -193,7 +193,7 @@ class TestSinglePass:
         engine._get_client()
         # Один клиент на движок: фабрика вызывается один раз, кэш — общий
         assert len(seen) == 1
-        assert seen[0] is seen[1]  # the cache is built once, not per call
+        assert seen[0] is not None  # построенный кэш передаётся клиенту
 
 
 class TestApiParity:
