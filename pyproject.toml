@@ -74,7 +74,7 @@ select = ["E", "F", "W", "I", "UP", "B", "SIM"]
 [tool.mypy]
 python_version = "3.11"
 strict = true
-files = ["src", "tests", "scripts"]
+files = ["src", "tests", "scripts", "scorers"]
 
 # The scoring modules import transformers lazily (itersum[scoring]); with the
 # extra installed the import is fine and the [import-not-found] guards are
@@ -87,12 +87,12 @@ warn_unused_ignores = false
 # Evaluation extras are untyped third-party packages (no stubs / py.typed):
 # with them installed the imports are fine, without them they must not error.
 [[tool.mypy.overrides]]
-module = ["bert_score", "bert_score.*", "rouge_score", "rouge_score.*", "lm_eval", "lm_eval.*"]
+module = ["bert_score", "bert_score.*", "rouge_score", "rouge_score.*", "lm_eval", "lm_eval.*", "pyarrow", "pyarrow.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["src"]
+pythonpath = ["src", "scorers"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 addopts = "--strict-markers -m 'not model'"
