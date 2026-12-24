@@ -76,6 +76,13 @@ python_version = "3.11"
 strict = true
 files = ["src", "tests", "scripts", "scorers"]
 
+[tool.ruff.lint.per-file-ignores]
+# Разовые скрипты-сборщики корпуса E7: длинные строки — URL порталов
+# и служебный табличный вывод; стиль остального кода не затронут.
+"scripts/fetch_kremlin_batch*.py" = ["E501"]
+"scripts/fetch_kremlin_laws.py" = ["E501"]
+"scripts/fetch_vsrf_reviews.py" = ["E501"]
+
 # The scoring modules import transformers lazily (itersum[scoring]); with the
 # extra installed the import is fine and the [import-not-found] guards are
 # unused, without it they are required. Suppress the unused-ignore warning
