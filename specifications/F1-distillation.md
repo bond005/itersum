@@ -52,6 +52,30 @@ A3 (packaging), F2 (the comparison that decides publication).
   degenerate texts (word salad, giant sentences) and clean short texts.
   Exact mixing is tuned per model so the pre-label positive share lands in
   20–80%.
+- **Corpus inventory (checked 2026-12-24).** RU article source:
+  `~/datasets/cyclic_rlhf/summary.jsonl` (1.95M records, `{system, query}` —
+  the query carries the instruction and the Wikipedia article, as in the E4
+  baseline extraction). RU LLM summaries:
+  `~/datasets/cyclic_rlhf/summary_with_responses_part.jsonl` (135k records,
+  `{system, query, response}`) — **legacy, no model identity in the file**;
+  it stays optional (usable only with the limitation recorded), because the
+  multi-model generation below replaces it with provenance-clean files. EN
+  sources: sentences streamed from `wikimedia/wikipedia` (EN, version
+  recorded) with the same extraction pipeline.
+- **Multi-model summary generation (F1-D2, proposed by the developer
+  2026-12-24).** To get style- and quality-diverse summaries — and to close
+  the provenance gap — responses are generated over a **deterministic sample**
+  of the instruction corpus (fixed seed; 150–250k articles per language, tuned
+  so that sentence-splitting yields the needed volume) by several models,
+  deliberately including at least one weak one. RU roster (live endpoints):
+  meno-lite-0.2, ruadapt-7B, t-pro, giga31. EN roster: qwen2.5-7b (the E6
+  ladder model), qwen3-8b, gemma4, qwen3.5-35b, t-pro. EN instructions:
+  the same pipeline personas/instructions translated to English over EN
+  Wikipedia articles. Each model writes its own JSONL
+  (`summary_responses_<model>.jsonl`) with model, generation settings and
+  seed recorded; sha256 per file at build time. Generation runs after the E6
+  ladder releases the endpoints, so as not to collide with live evaluations.
+  The E6 ladder outputs remain an additional EN source with full provenance.
 - **Positive-share check.** Before full labeling, a 5 000-sentence sample is
   scored by the teacher; the Bernoulli-positive share must be within 20–80%.
   Outside the range the corpus mix is adjusted and the check rerun; a model
