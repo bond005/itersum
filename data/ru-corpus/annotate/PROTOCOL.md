@@ -89,6 +89,7 @@ forbidden.
 ## Where things are
 
 - Task list and volumes: `TASKS_ru.md` (next to this file).
+- The adjudicator instructions: `ARBITRATION.md`.
 - Document texts: `../legal/<code>.txt`.
 - Your files: `../annotations/<code>/a1.md`, `a2.md`, `final.md`.
 - Leave everything else in `legal/` and `annotations/` untouched.
