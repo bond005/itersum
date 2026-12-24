@@ -379,6 +379,29 @@ def test_rescale_en_official_baseline_via_scorer(
     assert result["bertscore"] == pytest.approx((0.5 - 0.4) / (1 - 0.4))
 
 
+@pytest.mark.model
+def test_rescale_ru_real_scorer() -> None:
+    """E4-D2 (model): the real RU scorer with rescale maps the identical pair
+    to 1.0 and reduces a paraphrase pair below its raw value."""
+    cfg = metrics.BertsConfig(rescale_with_baseline=True)
+    scorer = metrics._get_bert_scorer(cfg, "ru")
+    identical = "Он читает книгу в саду."
+    paraphrase = "Мужчина читает книгу в саду."
+    _, _, raw = scorer.score([identical, paraphrase], [identical, identical], verbose=False)
+    rescaled = metrics.compute_metrics(
+        [identical, paraphrase], [identical, identical], "ru",
+        metrics=("bertscore",), berts_config=cfg, cache_dir=None,
+    )
+    mean = (
+        sum(rescaled["bertscore"]) / len(rescaled["bertscore"])
+        if isinstance(rescaled["bertscore"], list)
+        else rescaled["bertscore"]
+    )
+    raw_identical = float(raw[0])
+    assert raw_identical == pytest.approx(1.0, abs=1e-4)
+    assert mean < raw_identical  # the paraphrase pair pulls the rescaled mean down
+
+
 # -- cache robustness (E2-D6) --
 
 
