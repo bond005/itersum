@@ -16,14 +16,17 @@ from pathlib import Path
 from itersum.exceptions import InvalidConfigError
 
 # Task name -> document limit for the sampled tiers (E6-D1: 20/15/15 in the
-# medium tier, gov_report being the E9 anchor task). scrolls_govreport is
-# excluded (deviation recorded in PLAN): its dataset is script-only and the
-# harness-native Python task is broken on modern `datasets` alike.
+# medium tier, gov_report being the E9 anchor task). The long tier runs
+# InfiniteBench under the include-pack patch name (correct HF split).
+# scrolls_govreport is excluded (deviation recorded in PLAN): its dataset is
+# script-only and the harness-native Python task is broken on modern
+# `datasets` alike.
 LADDER_ALLOCATION = {
     "cnn_dailymail": 50,
     "longbench_gov_report": 20,
     "longbench_multi_news": 15,
     "longbench_qmsum": 15,
+    "longbook_sum_eng": 50,
 }
 # Ultra tier: the entire split, referenced through the E5 include-pack patch.
 ULTRA_TASK = "longbook_sum_eng"

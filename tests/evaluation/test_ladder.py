@@ -28,6 +28,7 @@ def test_ladder_allocation_table() -> None:
         "longbench_gov_report": 20,
         "longbench_multi_news": 15,
         "longbench_qmsum": 15,
+        "longbook_sum_eng": 50,
     }
     assert ladder.ULTRA_TASK == "longbook_sum_eng"
 

@@ -57,6 +57,7 @@ def run_task(
     lang: str,
     cache_dir: str | None,
     include_path: list[str],
+    artifact_dir: str | None = None,
 ) -> dict[str, object]:
     from lm_eval.tasks import TaskManager
 
@@ -70,7 +71,7 @@ def run_task(
     )
     samples = results.get("samples", {})
     post = postprocess_samples(samples, lang=lang, cache_dir=cache_dir)
-    task_dir = output_dir / task
+    task_dir = output_dir / (artifact_dir or task)
     task_dir.mkdir(parents=True, exist_ok=True)
     payload = {
         "results": results.get("results", {}),
@@ -102,11 +103,6 @@ def main() -> int:
         default=[],
         help="additional lm-eval include_path (appendable)",
     )
-    parser.add_argument(
-        "--scrolls-task",
-        default="scrolls_govreport",
-        help="task name replacing scrolls_govreport (e.g. a run-local mirror override)",
-    )
     args = parser.parse_args()
 
     config = SummarizerConfig.from_json(json.loads(Path(args.config).read_text()))
@@ -122,16 +118,14 @@ def main() -> int:
         "allocation": assert_ladder_allocation(),
         "ultra": args.include_ultra,
         "revisions": ladder_config.revisions,
-        "scrolls_task": args.scrolls_task,
         "tasks": {},
     }
     run_names: list[str] = []
     for task, limit in LADDER_ALLOCATION.items():
-        run_task_name = args.scrolls_task if task == "scrolls_govreport" else task
         payload = run_task(
             lm_eval,
             model,
-            run_task_name,
+            task,
             limit,
             output_dir,
             args.lang,
@@ -139,12 +133,20 @@ def main() -> int:
             include_path,
         )
         summary["tasks"][task] = payload  # type: ignore[index]
-        run_names.append(run_task_name)
+        run_names.append(task)
     if args.include_ultra:
         payload = run_task(
-            lm_eval, model, ULTRA_TASK, None, output_dir, args.lang, args.cache_dir, include_path
+            lm_eval,
+            model,
+            ULTRA_TASK,
+            None,
+            output_dir,
+            args.lang,
+            args.cache_dir,
+            include_path,
+            artifact_dir=f"{ULTRA_TASK}-ultra",
         )
-        summary["tasks"][ULTRA_TASK] = payload  # type: ignore[index]
+        summary["tasks"][f"{ULTRA_TASK}-ultra"] = payload  # type: ignore[index]
         run_names.append(ULTRA_TASK)
     (output_dir / "summary.json").write_text(
         json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8"
