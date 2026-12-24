@@ -1,0 +1,20 @@
+{
+  "model": "grammar_ru",
+  "language": "ru",
+  "sample_size": 5000,
+  "seed": 42,
+  "share": 0.7598515322202846,
+  "in_window": true,
+  "sources": [
+    {
+      "kind": "wiki",
+      "file": "summary.jsonl",
+      "kept": 300000
+    },
+    {
+      "kind": "llm",
+      "file": "summary_with_responses_part.jsonl",
+      "kept": 300000
+    }
+  ]
+}

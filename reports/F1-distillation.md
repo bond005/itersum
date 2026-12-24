@@ -56,3 +56,8 @@ sample before full labeling (20–80% window).
 - 2026-12-25: `corpora.py` (sentence records with provenance, corpus assembly,
   share-check sampling) and `score_teacher` (grammar / readability teachers,
   the RU-grammar license gate) landed with offline tests.
+- 2026-12-25: positive-share checks on 5 000-sentence samples
+  (`scripts/f1_share_check.py`, seed 42, streaming the developer's RU corpus
+  files): **grammar_ru 0.760, readability_ru 0.647** — both inside the 20–80%
+  window (recorded in `reports/f1-shares/`). The EN checks wait for the EN
+  corpus (streamed `wikimedia/wikipedia`) and the freed endpoints.

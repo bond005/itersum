@@ -12,7 +12,7 @@ import random
 import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, TypeVar
 
 from itersum.exceptions import InvalidConfigError
 
@@ -20,6 +20,8 @@ SOURCE_WIKIPEDIA = "wikipedia"
 SOURCE_LLM_SUMMARIES = "llm_summaries"
 SOURCE_SYNTHETIC = "synthetic"
 SOURCES = (SOURCE_WIKIPEDIA, SOURCE_LLM_SUMMARIES, SOURCE_SYNTHETIC)
+
+Record = TypeVar("Record")
 
 # Правила фильтрации предложений (общие с E4): 15–400 символов, ≥ 3 слов.
 _MIN_LEN = 15
@@ -93,9 +95,12 @@ def records_from_texts(
     return [SentenceRecord(text=text, source=source, provenance=dict(provenance)) for text in texts]
 
 
+Record = TypeVar("Record")
+
+
 def sample_for_share_check(
-    records: Sequence[SentenceRecord], size: int, seed: int
-) -> list[SentenceRecord]:
+    records: Sequence[Record], size: int, seed: int
+) -> list[Record]:
     """Детерминированная выборка для проверки доли позитивных (F1-D1)."""
     if size <= 0:
         raise InvalidConfigError(f"sample_for_share_check: size must be > 0, got {size}")
