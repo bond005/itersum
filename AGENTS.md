@@ -3,9 +3,9 @@
 ## Working agreement
 
 - Reply in the developer's language. Keep AGENTS.md English-only. Maintain all other Markdown documentation in pairs in the same directory: `*.md` in English and `*_ru.md` in Russian. Update both together, link translations at the top and keep other links in the reader's language. Provide public docstrings and examples in both languages.
-- Start with [the work plan](specifications/PLAN.md). The library and tooling are still planned. The Russian v1.4 PDF is local and ignored; use `pdftotext -layout specifications/*.pdf -` when available. Preserve it locally. The plan records conflicts with the draft, including Apache-2.0 in LICENSE vs MIT in §8.
+- Start with [the work plan](specifications/PLAN.md). The library and tooling are still planned. The Russian v1.4 PDF is local and ignored; use `pdftotext -layout specifications/*.pdf -` when available. Preserve it locally. The plan records resolved deviations from the draft: the project license is Apache-2.0 (LICENSE; §8 said MIT — decided 2026-12-23) and the Python floor is 3.11 in A3 vs 3.10 in §8 (raised for the mutatest2 toolchain).
 - Before writing tests or implementation, analyze the task and record its decomposition, module contracts, edge cases and acceptance tests in `specifications/<ID>-<topic>.md` and its `_ru.md` companion. Use the same plan ID in both. Use [RAGU](https://github.com/RaguTeam/RAGU) as a design reference.
-- Use TDD: demonstrate a failing pytest test, make the smallest change to pass, then refactor and rerun. Use pytest-asyncio for async paths. Measure coverage with pytest-cov (≥85% each for core and scoring) and test sensitivity with mutatest; review survivors and record tool compatibility issues separately. Include runnable RU/EN examples with public changes.
+- Use TDD: demonstrate a failing pytest test, make the smallest change to pass, then refactor and rerun. Use pytest-asyncio for async paths. Measure coverage with pytest-cov (≥85% each for core and scoring) and test sensitivity with mutatest2; review survivors and record tool compatibility issues separately. Include runnable RU/EN examples with public changes. The `test-quality` skill carries the full methodology: the TDD cycle, coverage rules, mutatest2 environment quirks and workarounds, survivor classification and the report format.
 
 ## The library
 

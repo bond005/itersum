@@ -1,0 +1,201 @@
+"""E5 tests: ItersumLM adapter, stop handling, include-pack, postprocessing."""
+
+from __future__ import annotations
+
+import importlib.util
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any, cast
+
+import pytest
+
+from itersum.config import ClientConfig, SummarizerConfig
+from itersum.evaluation import TASKS_DIR
+from itersum.evaluation import lm_eval_backend as backend
+from itersum.result import SummaryResult, UsageStats
+
+METRICS = ("rouge-1", "rouge-2", "rouge-l", "bertscore")
+
+
+def make_config() -> SummarizerConfig:
+    return SummarizerConfig(
+        max_input_tokens=4096,
+        client=ClientConfig(model="gpt-4o-mini"),
+    )
+
+
+def make_request(context: str, gen_kwargs: dict[str, Any]) -> SimpleNamespace:
+    return SimpleNamespace(args=(context, gen_kwargs), task_name="some_task")
+
+
+# -- greedy overrides (E5 example 1) --
+
+
+def test_generate_until_applies_greedy_overrides(monkeypatch: pytest.MonkeyPatch) -> None:
+    captured: list[SummarizerConfig] = []
+
+    async def fake_summarize(text: str, config: SummarizerConfig) -> SummaryResult:
+        captured.append(config)
+        return SummaryResult(text="summary", usage=UsageStats())
+
+    monkeypatch.setattr(backend, "summarize_async", fake_summarize)
+    base = SummarizerConfig(
+        max_input_tokens=8192,
+        client=ClientConfig(model="gpt-4o-mini"),
+        n_candidates=3,
+        n_candidates_final=5,
+        sampling_temperatures=(0.3, 0.7, 1.0),
+    )
+    model = backend.ItersumLM(base)
+    outputs = model.generate_until(
+        [make_request("context text", {"until": [], "max_gen_toks": 128})]
+    )
+    assert outputs == ["summary"]
+    effective = captured[0]
+    assert effective.n_candidates == 1
+    assert effective.n_candidates_final == 1
+    assert effective.sampling_temperatures == (0.0,)
+    assert effective.max_completion_tokens == 128
+    assert effective.trace is False
+
+
+def test_generate_until_defaults_without_max_gen_toks(monkeypatch: pytest.MonkeyPatch) -> None:
+    captured: list[SummarizerConfig] = []
+
+    async def fake_summarize(text: str, config: SummarizerConfig) -> SummaryResult:
+        captured.append(config)
+        return SummaryResult(text="summary", usage=UsageStats())
+
+    monkeypatch.setattr(backend, "summarize_async", fake_summarize)
+    model = backend.ItersumLM(make_config())
+    # old-style request shape: (context, until_list) without gen kwargs
+    request = SimpleNamespace(args=("context", ["STOP"]), task_name="some_task")
+    assert model.generate_until([request]) == ["summary"]
+    assert captured[0].max_completion_tokens == make_config().max_completion_tokens
+
+
+# -- stop sequences (E5 example 2) --
+
+
+def test_truncate_at_stop() -> None:
+    assert backend.truncate_at_stop("a STOP b", ["STOP"]) == "a "
+    assert backend.truncate_at_stop("a b c", ["STOP"]) == "a b c"
+    assert backend.truncate_at_stop("x Z y STOP z", ["Z", "STOP"]) == "x "
+    assert backend.truncate_at_stop("first X second Y", ["Y", "X"]) == "first "
+    assert backend.truncate_at_stop("untouched", []) == "untouched"
+    assert backend.truncate_at_stop("untouched", [""]) == "untouched"
+
+
+def test_generate_until_applies_until(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def fake_summarize(text: str, config: SummarizerConfig) -> SummaryResult:
+        return SummaryResult(text="answer with STOP trailing", usage=UsageStats())
+
+    monkeypatch.setattr(backend, "summarize_async", fake_summarize)
+    model = backend.ItersumLM(make_config())
+    outputs = model.generate_until(
+        [make_request("q", {"until": ["STOP"], "max_gen_toks": 64})]
+    )
+    assert outputs == ["answer with "]
+
+
+def test_generate_until_contains_document_failures(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    from itersum.exceptions import AllCandidatesRejectedError
+
+    calls = 0
+
+    async def fake_summarize(text: str, config: SummarizerConfig) -> SummaryResult:
+        nonlocal calls
+        calls += 1
+        if text == "failing":
+            raise AllCandidatesRejectedError("truncated, truncated")
+        return SummaryResult(text="ok", usage=UsageStats())
+
+    monkeypatch.setattr(backend, "summarize_async", fake_summarize)
+    model = backend.ItersumLM(make_config())
+    with caplog.at_level("WARNING"):
+        outputs = model.generate_until(
+            [
+                make_request("failing", {"until": [], "max_gen_toks": 128}),
+                make_request("healthy", {"until": [], "max_gen_toks": 128}),
+            ]
+        )
+    assert outputs == ["", "ok"]  # the failed document is skipped, the rest survive
+    assert calls == 2
+    assert "failing" in caplog.text or "truncated" in caplog.text
+
+
+# -- unsupported modes and the import guard (E5 examples 3-4) --
+
+
+def test_loglikelihood_not_implemented() -> None:
+    model = backend.ItersumLM(make_config())
+    with pytest.raises(NotImplementedError, match="generation-only"):
+        model.loglikelihood([])
+    with pytest.raises(NotImplementedError, match="generation-only"):
+        model.loglikelihood_rolling([])
+
+
+def test_missing_lm_eval_raises_pinned_revision(monkeypatch: pytest.MonkeyPatch) -> None:
+    real_find_spec = importlib.util.find_spec
+
+    def fake_find_spec(name: str, path: Any = None) -> Any:
+        return None if name == "lm_eval" else real_find_spec(name, path)
+
+    monkeypatch.setattr(importlib.util, "find_spec", fake_find_spec)
+    with pytest.raises(ImportError, match="65a25f43"):
+        backend._load_lm_eval()  # noqa: SLF001 — the guarded entry point
+
+
+# -- include-pack templates (E5 example 5) --
+
+
+def test_include_pack_yaml_contract() -> None:
+    longbook = (TASKS_DIR / "longbook_sum_eng.yaml").read_text(encoding="utf-8")
+    assert "include: infinitebench_longbook_sum_en" in longbook
+    assert "test_split: longbook_sum_eng" in longbook
+    # QMSum needs no override: the native longbench_qmsum task already renders
+    # the query into doc_to_text (verified against the pinned harness).
+    assert not (TASKS_DIR / "qmsum_query.yaml").exists()
+
+
+# -- postprocessing namespace (E5 example 6) --
+
+
+def test_postprocess_samples_namespace(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    received: list[tuple[list[str], list[str]]] = []
+
+    def fake_compute_metrics(
+        candidates: object,
+        references: object,
+        lang: str,
+        metrics: object,
+        **kwargs: object,
+    ) -> dict[str, float | list[float]]:
+        received.append((list(cast(Any, candidates)), list(cast(Any, references))))
+        return {name: 0.5 for name in METRICS}
+
+    monkeypatch.setattr(backend, "compute_metrics", fake_compute_metrics)
+    samples: dict[str, Any] = {
+        "task_a": [
+            {"target": "ref1", "resps": [["pred1"]]},
+            {"target": "ref2", "resps": [["pred2"]]},
+        ],
+        "task_b": [
+            {"target": None, "resps": [["pred3"]]},
+            {"target": "ref4", "resps": [[]]},
+            {"target": "ref5", "resps": [["pred5"]]},
+        ],
+        "task_c": [
+            {"target": "ref6", "resps": [[""]]},
+        ],
+    }
+    post = backend.postprocess_samples(samples, lang="en", metrics=METRICS, cache_dir=tmp_path)
+    assert set(post.metrics) == {"task_a", "task_b"}
+    assert post.metrics["task_a"]["rouge-2"] == pytest.approx(0.5)
+    assert post.skipped == {"task_b": 2, "task_c": 1}
+    assert received[0] == (["pred1", "pred2"], ["ref1", "ref2"])
+    assert received[1] == (["pred5"], ["ref5"])

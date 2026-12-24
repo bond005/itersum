@@ -1,0 +1,5 @@
+# E5 include-pack: patch the InfiniteBench split name (spec v1.4 §9.1).
+# Upstream main says `longbook_sum_en` while the HF split is `longbook_sum_eng`.
+include: infinitebench_longbook_sum_en
+task: longbook_sum_eng
+test_split: longbook_sum_eng

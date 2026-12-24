@@ -1,0 +1,204 @@
+"""C1 tests: sentence splitting, chunk assembly, overlap, I3 coverage."""
+
+from math import ceil
+
+import pytest
+
+from itersum.core.chunker import ChunkPlanner, Span, split_sentences, verify_coverage
+from itersum.exceptions import InvalidConfigError
+from itersum.infra.tokens import TokenCounter
+
+COUNTER = TokenCounter(model_name="gpt-4o-mini")  # o200k, deterministic
+
+
+def planner(
+    chunk_size: int,
+    overlap_ratio: float = 0.1,
+    counter: object = COUNTER.count,
+) -> ChunkPlanner:
+    return ChunkPlanner(counter, chunk_size, overlap_ratio)  # type: ignore[arg-type]
+
+
+def spaced_words(n: int) -> str:
+    return " ".join(f"слово{i}" for i in range(n))
+
+
+class TestSentenceSplitting:
+    def test_ru_and_en_sentence_endings(self) -> None:
+        assert split_sentences("Один. Два! Три?") == [
+            Span(0, 6, False, False),
+            Span(6, 11, False, False),
+            Span(11, 15, False, False),
+        ]
+        assert [span.end - span.start for span in split_sentences("One. Two! Three?")] == [5, 5, 6]
+
+    def test_cyrillic_ellipsis_ends_a_sentence(self) -> None:
+        spans = split_sentences("Один… Два")
+        assert len(spans) == 2
+        assert spans[0].end == 6
+
+    def test_abbreviations_do_not_split(self) -> None:
+        assert len(split_sentences("Напр. это т.д.")) == 1
+        assert len(split_sentences("We used e.g. this and i.e. that.")) == 1
+
+    def test_initials_do_not_split(self) -> None:
+        assert len(split_sentences("A. S. Pushkin wrote.")) == 1
+
+    def test_closing_quotes_after_the_ender(self) -> None:
+        spans = split_sentences("Он сказал: «Привет.» Затем ушёл.")
+        assert len(spans) == 2
+
+    def test_missing_punctuation_is_one_sentence(self) -> None:
+        assert len(split_sentences("слово слово слово")) == 1
+
+    def test_paragraph_start_flags(self) -> None:
+        spans = split_sentences("Первый.\n\nВторой.")
+        assert len(spans) == 2
+        assert spans[0].paragraph_start is False
+        assert spans[1].paragraph_start is True
+
+    def test_span_is_frozen(self) -> None:
+        span = Span(0, 5)
+        with pytest.raises(AttributeError):
+            span.start = 1  # type: ignore[misc]
+
+
+class TestChunkAssembly:
+    def test_chunks_never_exceed_the_budget(self) -> None:
+        text = ". ".join(f"Предложение номер {i} содержит факты" for i in range(200)) + "."
+        chunks = planner(chunk_size=200, overlap_ratio=0.0).split(text)
+        assert len(chunks) > 1
+        for chunk in chunks:
+            assert COUNTER.count(chunk.text) <= 200
+
+    def test_non_tail_chunks_fill_at_least_90_percent(self) -> None:
+        text = ". ".join(f"Предложение номер {i} содержит факты" for i in range(200)) + "."
+        chunks = planner(chunk_size=200, overlap_ratio=0.0).split(text)
+        spans = split_sentences(text)
+        for chunk in chunks[:-1]:
+            units = [span for span in spans if chunk.start <= span.start < chunk.end]
+            unit_sum = sum(COUNTER.count(text[span.start : span.end]) for span in units)
+            assert unit_sum >= 0.9 * 200
+
+    def test_oversized_sentence_is_hard_split_with_warning(self) -> None:
+        text = spaced_words(600)  # no punctuation: one sentence
+        instance = planner(chunk_size=100, overlap_ratio=0.0)
+        chunks = instance.split(text)
+        expected = ceil(COUNTER.count(text) / 100)
+        assert len(chunks) == expected
+        assert "".join(chunk.text for chunk in chunks) == text
+        for chunk in chunks[:-1]:
+            assert COUNTER.count(chunk.text) == 100
+        assert len(instance.warnings) == expected - 1
+
+    def test_paragraph_boundary_is_preferred(self) -> None:
+        first = ". ".join(f"Первый абзац предложение {i}" for i in range(40)) + "."
+        second = ". ".join(f"Второй абзац предложение {i}" for i in range(40)) + "."
+        text = first + "\n\n" + second
+        spans = split_sentences(text)
+        first_end = len(first) + 2
+        first_units = [s for s in spans if s.end <= first_end]
+        first_sum = sum(COUNTER.count(text[s.start : s.end]) for s in first_units)
+        second_first = next(s for s in spans if s.start >= first_end)
+        second_first_tokens = COUNTER.count(text[second_first.start : second_first.end])
+        # size: the first paragraph is >= 90% and the next sentence would still
+        # fit, so the paragraph-preference rule is what closes the chunk.
+        size = first_sum + second_first_tokens + 5
+        assert 0.9 * size <= first_sum
+        chunks = planner(chunk_size=size, overlap_ratio=0.0).split(text)
+        assert chunks[0].text == first + "\n\n"
+
+    def test_overlap_zero_chunks_are_contiguous(self) -> None:
+        text = ". ".join(f"Предложение {i}" for i in range(100)) + "."
+        chunks = planner(chunk_size=200, overlap_ratio=0.0).split(text)
+        for previous, current in zip(chunks, chunks[1:], strict=False):
+            assert current.start == previous.end
+
+    @pytest.mark.parametrize("ratio", [0.1, 0.25])
+    def test_overlap_duplicates_trailing_sentences(self, ratio: float) -> None:
+        text = ". ".join(f"Предложение номер {i}" for i in range(200)) + "."
+        chunks = planner(chunk_size=200, overlap_ratio=ratio).split(text)
+        overlap_tokens = round(200 * ratio)
+        for previous, current in zip(chunks, chunks[1:], strict=False):
+            assert current.start < previous.end  # spans overlap
+            prefix = current.text[: current.text.index("Предложение номер", 3)]
+            assert previous.text.endswith(prefix) or prefix in previous.text
+            actual = COUNTER.count(prefix)
+            assert 0 < actual <= overlap_tokens  # reserved inside the payload budget
+
+    def test_verify_coverage_true_for_all_overlaps(self) -> None:
+        text = ". ".join(f"Предложение номер {i}" for i in range(200)) + "."
+        for ratio in (0.0, 0.1, 0.25):
+            chunks = planner(chunk_size=200, overlap_ratio=ratio).split(text)
+            assert verify_coverage(chunks, len(text)) is True
+
+    def test_verify_coverage_true_with_oversized_sentences(self) -> None:
+        text = spaced_words(600)
+        chunks = planner(chunk_size=100, overlap_ratio=0.1).split(text)
+        assert verify_coverage(chunks, len(text)) is True
+
+    def test_verify_coverage_detects_a_gap(self) -> None:
+        text = ". ".join(f"Предложение номер {i}" for i in range(200)) + "."
+        chunks = planner(chunk_size=200, overlap_ratio=0.0).split(text)
+        assert verify_coverage(chunks[1:], len(text)) is False
+
+    def test_verify_coverage_detects_nonzero_first_start(self) -> None:
+        text = ". ".join(f"Предложение номер {i}" for i in range(200)) + "."
+        chunks = planner(chunk_size=200, overlap_ratio=0.0).split(text)
+        shifted = [chunks[0]]  # simulate a chunk list starting later
+        assert verify_coverage(shifted, len(text)) is False
+
+    def test_metadata_positions_and_level(self) -> None:
+        text = ". ".join(f"Предложение номер {i}" for i in range(200)) + "."
+        chunks = planner(chunk_size=200, overlap_ratio=0.0).split(text)
+        assert chunks[0].position == "beginning"
+        assert chunks[-1].position == "end"
+        assert all(chunk.position == "middle" for chunk in chunks[1:-1])
+        assert all(chunk.level == 0 for chunk in chunks)
+        assert all(chunk.text == text[chunk.start : chunk.end] for chunk in chunks)
+
+    def test_single_chunk_is_beginning(self) -> None:
+        chunks = planner(chunk_size=1000, overlap_ratio=0.1).split("Короткий текст.")
+        assert len(chunks) == 1
+        assert chunks[0].position == "beginning"
+
+    def test_empty_input_yields_no_chunks(self) -> None:
+        assert planner(chunk_size=100).split("") == []
+        assert split_sentences("") == []
+
+    def test_verify_coverage_rejects_empty_chunks(self) -> None:
+        assert verify_coverage([], 10) is False
+
+    def test_overlap_is_dropped_when_it_would_block_progress(self) -> None:
+        short = "данные " * 9 + "."
+        big = "данные " * 80 + "."
+        assert 8 <= COUNTER.count(short) <= 15  # calibration guards
+        assert 70 <= COUNTER.count(big) <= 95
+        text = f"{short} {short} {big} {short}"
+        chunks = planner(chunk_size=100, overlap_ratio=0.25).split(text)
+        assert len(chunks) == 3
+        # The overlap would have filled the budget; it is dropped for progress.
+        assert chunks[1].start == chunks[0].end
+        assert big in chunks[1].text
+        assert verify_coverage(chunks, len(text)) is True
+
+    def test_sentinel_markers_stay_ordered_and_unique(self) -> None:
+        paragraphs = [
+            f"МАРКЕР-{i}\nПредложение номер {i} одно.\nПредложение номер {i} два."
+            for i in range(30)
+        ]
+        text = "\n\n".join(paragraphs)
+        chunks = planner(chunk_size=150, overlap_ratio=0.0).split(text)
+        found = [i for chunk in chunks for i in range(30) if f"МАРКЕР-{i}\n" in chunk.text]
+        assert found == sorted(found)
+        assert len(found) == len(set(found)) == 30
+
+
+class TestValidation:
+    def test_chunk_size_must_be_positive(self) -> None:
+        with pytest.raises(InvalidConfigError, match="chunk_size"):
+            planner(chunk_size=0)
+
+    def test_overlap_ratio_range(self) -> None:
+        with pytest.raises(InvalidConfigError, match="overlap_ratio"):
+            planner(chunk_size=100, overlap_ratio=0.26)

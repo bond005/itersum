@@ -1,0 +1,425 @@
+"""E2: offline evaluation metrics (spec v1.4 §7.6, table 9).
+
+``compute_metrics`` returns ROUGE-1/2/L (``rouge_score``, stemmer) and
+BERTScore for RU/EN text pairs. Scorers load lazily; per-pair scores are cached
+on disk keyed by (candidate, reference, metric, configuration hash), so a
+changed model, layer or baseline invalidates previously cached numbers.
+
+Аннотации публичных функций даны на русском и английском языках.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import importlib.util
+import json
+import os
+import re
+from collections.abc import Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from itersum.config import detect_language
+from itersum.evaluation.windows import (
+    _WINDOWED_TAG,
+    STRIDE,
+    WINDOW,
+    _windowed_score,
+    safe_token_count,
+    safe_token_ids,
+)
+from itersum.exceptions import InvalidConfigError
+
+_LANGUAGES = ("ru", "en", "auto")
+_METRICS = ("rouge-1", "rouge-2", "rouge-l", "bertscore")
+_ROUGE_KEYS = {"rouge-1": "rouge1", "rouge-2": "rouge2", "rouge-l": "rougeL"}
+# Cache-key tag for the ROUGE path; bumped when the implementation changes.
+_ROUGE_IMPLEMENTATION = "rouge-score:2"
+
+_UNICODE_SPLIT_RE = re.compile(r"[^\w]+", re.UNICODE)
+
+
+class _UnicodeRougeTokenizer:
+    """rouge_score-совместимый токенизатор, сохраняющий юникодные буквы (E7-D2).
+
+    Дефолтный токенизатор rouge_score режет всё вне [a-z0-9] — включая
+    кириллицу, — поэтому RU-совпадения были бы пустыми. Стемминг отключён
+    намеренно: стеммер Портера англоязычный; обе стороны пары проходят один
+    конвейер, так что скоры остаются симметричными и сравнимыми.
+    """
+
+    def tokenize(self, text: str) -> list[str]:
+        normalized = _UNICODE_SPLIT_RE.sub(" ", text.lower())
+        return [token for token in normalized.split() if token]
+
+# Spec v1.4 table 9: language-specific BERTScore configurations. The EN
+# default deviates from table 9's deberta-xlarge-mnli (recorded in PLAN):
+# bert_score's own model2layers pins roberta-large-mnli at layer 19, and the
+# pinned deberta revision ships a legacy .bin checkpoint plus a tokenizer with
+# model_max_length=1e30 — both break modern torch/transformers stacks.
+_DEFAULT_MODEL = {
+    "ru": ("ai-forever/ru-en-RoSBERTa", 20),
+    "en": ("FacebookAI/roberta-large-mnli", 19),
+}
+_BUNDLED_BASELINE = Path(__file__).with_name("data") / "bertscore_baseline_ru.json"
+
+_SCORERS: dict[tuple[str, ...], Any] = {}
+
+
+@dataclass(frozen=True)
+class BertsConfig:
+    """Конфигурация BERTScore (спецификация v1.4, §7.6, таблица 9).
+
+    ``None``-поля разрешаются по языку; ``rescale_with_baseline=True``
+    применяет бейзлайн одинаково к обоим языкам (E4): RU использует
+    поставляемый файл бейзлайна, EN — официальный бейзлайн bert_score для
+    настроенной модели.
+    """
+
+    model: str | None = None
+    num_layers: int | None = None
+    rescale_with_baseline: bool = False
+    baseline_path: str | None = None
+
+
+def resolve_berts_config(berts_config: BertsConfig | None, lang: str) -> BertsConfig:
+    """Заполнить языковые значения по умолчанию (таблица 9) в конфигурацию."""
+    model, num_layers = _DEFAULT_MODEL[lang]
+    if berts_config is not None:
+        model = berts_config.model or model
+        num_layers = berts_config.num_layers or num_layers
+        return BertsConfig(
+            model=model,
+            num_layers=num_layers,
+            rescale_with_baseline=berts_config.rescale_with_baseline,
+            baseline_path=berts_config.baseline_path,
+        )
+    return BertsConfig(model=model, num_layers=num_layers)
+
+
+def _resolved_baseline_path(berts_config: BertsConfig, lang: str) -> str | None:
+    """Путь бейзлайна rescale: явный путь > поставляемый RU-файл > официальный EN."""
+    if not berts_config.rescale_with_baseline:
+        return None
+    if berts_config.baseline_path is not None:
+        return berts_config.baseline_path
+    if lang == "ru":
+        return str(_BUNDLED_BASELINE)
+    return None  # EN: BERTScorer сам ищет официальный бейзлайн для модели
+
+
+def _sha256_file(path: Path) -> str:
+    try:
+        data = path.read_bytes()
+    except OSError as exc:
+        hint = ""
+        if path == _BUNDLED_BASELINE:
+            hint = "; generate it with scripts/generate_ru_baseline.py (E4)"
+        raise FileNotFoundError(f"rescale baseline file {path} is missing ({exc}){hint}") from exc
+    return hashlib.sha256(data).hexdigest()
+
+
+def berts_config_hash(berts_config: BertsConfig | None, lang: str) -> str:
+    """sha256 канонической конфигурации скорера (E2-D4).
+
+    Смена модели, слоя или файла бейзлайна меняет хеш и тем самым
+    инвалидирует закэшированные скоры. Хеш обязан попадать в каждый отчёт,
+    публикующий числа BERTScore.
+    """
+    resolved = resolve_berts_config(berts_config, lang)
+    baseline: str | None = None
+    if resolved.rescale_with_baseline:
+        path = _resolved_baseline_path(resolved, lang)
+        baseline = "official" if path is None else _sha256_file(Path(path))
+    payload = json.dumps(
+        {
+            "model": resolved.model,
+            "num_layers": resolved.num_layers,
+            "rescale_with_baseline": resolved.rescale_with_baseline,
+            "baseline": baseline,
+        },
+        ensure_ascii=False,
+        sort_keys=True,
+    )
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def preprocess_for_rouge(text: str, lang: str) -> str:
+    """Предобработка текста для ROUGE (E7-D2).
+
+    RU: нижний регистр, схлопывание пробелов, удаление пунктуации — чтобы
+    совпадения на кириллице были непустыми. EN: тождество — числа остаются
+    сравнимыми с опубликованными результатами ROUGE.
+    """
+    if lang == "ru":
+        kept = (char for char in text.lower() if char.isalnum() or char.isspace())
+        return " ".join("".join(kept).split())
+    return text
+
+
+# -- lazy optional imports (E2-D7) --
+
+
+def _load_bert_score() -> Any:
+    if importlib.util.find_spec("bert_score") is None:
+        raise ImportError("BERTScore requires the itersum[eval] extra: pip install 'itersum[eval]'")
+    import bert_score
+
+    return bert_score
+
+
+def _load_rouge_score() -> Any:
+    if importlib.util.find_spec("rouge_score") is None:
+        raise ImportError("ROUGE requires the itersum[eval] extra: pip install 'itersum[eval]'")
+    import rouge_score
+    from rouge_score import rouge_scorer  # noqa: F401  (binds the attribute on the module)
+
+    assert rouge_scorer is not None
+    return rouge_score
+
+
+def _get_bert_scorer(berts_config: BertsConfig, lang: str) -> Any:
+    key = ("bert", berts_config_hash(berts_config, lang))
+    scorer = _SCORERS.get(key)
+    if scorer is None:
+        module = _load_bert_score()
+        scorer = module.BERTScorer(
+            model_type=berts_config.model,
+            num_layers=berts_config.num_layers,
+            lang=lang,
+            rescale_with_baseline=berts_config.rescale_with_baseline,
+            baseline_path=_resolved_baseline_path(berts_config, lang),
+        )
+        _SCORERS[key] = scorer
+    return scorer
+
+
+def _get_rouge_scorer(lang: str) -> Any:
+    key = ("rouge", lang, _ROUGE_IMPLEMENTATION)
+    scorer = _SCORERS.get(key)
+    if scorer is None:
+        module = _load_rouge_score()
+        tokenizer = _UnicodeRougeTokenizer() if lang == "ru" else None
+        scorer = module.rouge_scorer.RougeScorer(
+            ["rouge1", "rouge2", "rougeL"], use_stemmer=True, tokenizer=tokenizer
+        )
+        _SCORERS[key] = scorer
+    return scorer
+
+
+# -- disk cache (E2-D6) --
+
+
+def _eval_cache_dir(cache_dir: str | os.PathLike[str] | None) -> Path | None:
+    if cache_dir is not None:
+        return Path(cache_dir)
+    env = os.environ.get("ITERSUM_EVAL_CACHE")
+    if env:
+        return Path(env)
+    return Path.home() / ".cache" / "itersum" / "eval-cache"
+
+
+def _cache_key(metric: str, version: str, candidate: str, reference: str) -> str:
+    payload = json.dumps(
+        [metric, version, candidate, reference], ensure_ascii=False, sort_keys=True
+    )
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def _cache_get(cache: Path | None, key: str) -> float | None:
+    if cache is None:
+        return None
+    try:
+        data = json.loads((cache / f"{key}.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    value = data.get("value")
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return float(value)
+    return None
+
+
+def _cache_put(cache: Path | None, key: str, value: float) -> None:
+    if cache is None:
+        return
+    cache.mkdir(parents=True, exist_ok=True)
+    target = cache / f"{key}.json"
+    temporary = cache / f".{key}.tmp"
+    temporary.write_text(json.dumps({"value": value}), encoding="utf-8")
+    os.replace(temporary, target)
+
+
+# -- pair normalization (E2-D1) --
+
+
+def _normalize_pairs(
+    candidates: str | Sequence[str], references: str | Sequence[str]
+) -> tuple[list[str], list[str]]:
+    cand_list = [candidates] if isinstance(candidates, str) else list(candidates)
+    ref_list = [references] if isinstance(references, str) else list(references)
+    if not cand_list or not ref_list:
+        raise ValueError("candidates and references must be non-empty")
+    if len(cand_list) == 1 and len(ref_list) != 1:
+        cand_list = cand_list * len(ref_list)  # среднее по нескольким эталонам
+    elif len(ref_list) == 1 and len(cand_list) != 1:
+        raise ValueError(
+            f"cannot pair {len(cand_list)} candidates with a single reference; "
+            "pass one candidate or one reference per element"
+        )
+    elif len(cand_list) != len(ref_list):
+        raise ValueError(
+            f"length mismatch: {len(cand_list)} candidates vs {len(ref_list)} references"
+        )
+    return cand_list, ref_list
+
+
+# -- per-metric scoring --
+
+
+def _rouge_values(
+    pairs: Sequence[tuple[str, str]], lang: str, cache: Path | None
+) -> dict[str, list[float]]:
+    scorer = _get_rouge_scorer(lang)
+    values: dict[str, list[float]] = {name: [] for name in _ROUGE_KEYS}
+    for candidate, reference in pairs:
+        cand_norm = preprocess_for_rouge(candidate, lang)
+        ref_norm = preprocess_for_rouge(reference, lang)
+        miss_keys = []
+        for name, rouge_key in _ROUGE_KEYS.items():
+            key = _cache_key(f"rouge:{rouge_key}", _ROUGE_IMPLEMENTATION, cand_norm, ref_norm)
+            cached = _cache_get(cache, key)
+            if cached is not None:
+                values[name].append(cached)
+            else:
+                values[name].append(float("nan"))
+                miss_keys.append((name, rouge_key))
+        if miss_keys:
+            scores = scorer.score(cand_norm, ref_norm)
+            for name, rouge_key in miss_keys:
+                value = float(scores[rouge_key].fmeasure)
+                values[name][-1] = value
+                _cache_put(
+                    cache,
+                    _cache_key(f"rouge:{rouge_key}", _ROUGE_IMPLEMENTATION, cand_norm, ref_norm),
+                    value,
+                )
+    return values
+
+
+def _needs_windows(tokenizer: Any, candidate: str, reference: str) -> bool:
+    cand_len = safe_token_count(tokenizer, candidate)
+    ref_len = safe_token_count(tokenizer, reference)
+    return max(cand_len, ref_len) > WINDOW
+
+
+def _bertscore_values(
+    pairs: Sequence[tuple[str, str]],
+    berts_config: BertsConfig,
+    lang: str,
+    cache: Path | None,
+    windowed: bool = True,
+) -> list[float]:
+    scorer = _get_bert_scorer(berts_config, lang)
+    tokenizer = getattr(scorer, "_tokenizer", None) if windowed else None
+    config_hash = berts_config_hash(berts_config, lang)
+    values: list[float] = []
+    miss_indices: list[int] = []
+    for index, (candidate, reference) in enumerate(pairs):
+        if not candidate or not reference:
+            values.append(0.0)  # вырожденные саммари дают ноль без вызова модели
+            continue
+        long_pair = tokenizer is not None and _needs_windows(tokenizer, candidate, reference)
+        tag = _WINDOWED_TAG if long_pair else "bertscore"
+        key = _cache_key(tag, config_hash, candidate, reference)
+        cached = _cache_get(cache, key)
+        if cached is not None:
+            values.append(cached)
+        elif long_pair:
+            assert tokenizer is not None
+            # E3: пара длиннее лимита эмбеддера → оконный скоринг
+            value = _windowed_score(
+                candidate,
+                reference,
+                scorer,
+                lambda text: safe_token_ids(tokenizer, text),
+                tokenizer.decode,
+                WINDOW,
+                STRIDE,
+            )
+            values.append(value)
+            _cache_put(cache, key, value)
+        else:
+            values.append(float("nan"))
+            miss_indices.append(index)
+    if miss_indices:
+        _, _, f1 = scorer.score(
+            [pairs[index][0] for index in miss_indices],
+            [pairs[index][1] for index in miss_indices],
+            verbose=False,
+            batch_size=len(miss_indices),
+        )
+        for position, index in enumerate(miss_indices):
+            value = float(f1[position])
+            values[index] = value
+            candidate, reference = pairs[index]
+            _cache_put(cache, _cache_key("bertscore", config_hash, candidate, reference), value)
+    return values
+
+
+# -- public entry point --
+
+
+def compute_metrics(
+    candidates: str | Sequence[str],
+    references: str | Sequence[str],
+    lang: str,
+    metrics: str | Sequence[str] = ("rouge-1", "rouge-2", "rouge-l", "bertscore"),
+    *,
+    berts_config: BertsConfig | None = None,
+    per_pair: bool = False,
+    cache_dir: str | os.PathLike[str] | None = None,
+    windowed: bool = True,
+) -> dict[str, float | list[float]]:
+    """Вычислить метрики саммаризации для пар (кандидат, эталон) (E2).
+
+    Returns means over the pairs (or per-pair lists with ``per_pair=True``).
+    ``lang``: ru / en / auto (auto определяется по доле кириллицы, как в
+    подсистеме скоринга). ``berts_config=None`` берёт таблицу 9; смена модели,
+    слоя или бейзлайна меняет хеш конфигурации и инвалидирует кэш скоров.
+    """
+    if lang not in _LANGUAGES:
+        raise InvalidConfigError(f"lang: {lang!r}; expected ru, en or auto")
+    metric_names = (metrics,) if isinstance(metrics, str) else tuple(metrics)
+    unknown = [name for name in metric_names if name not in _METRICS]
+    if unknown:
+        raise InvalidConfigError(f"metrics: unknown {unknown}; expected subset of {_METRICS}")
+    if not metric_names:
+        return {}
+
+    cand_texts, ref_texts = _normalize_pairs(candidates, references)
+    resolved_lang = detect_language(cand_texts[0]) if lang == "auto" else lang
+    cache = _eval_cache_dir(cache_dir)
+
+    values: dict[str, list[float]] = {}
+    rouge_names = [name for name in metric_names if name in _ROUGE_KEYS]
+    if rouge_names:
+        pairs = list(zip(cand_texts, ref_texts, strict=False))
+        rouge_values = _rouge_values(pairs, resolved_lang, cache)
+        for name in rouge_names:
+            values[name] = rouge_values[name]
+    if "bertscore" in metric_names:
+        resolved_berts = resolve_berts_config(berts_config, resolved_lang)
+        values["bertscore"] = _bertscore_values(
+            list(zip(cand_texts, ref_texts, strict=False)),
+            resolved_berts,
+            resolved_lang,
+            cache,
+            windowed,
+        )
+
+    result: dict[str, float | list[float]] = {}
+    for name in metric_names:
+        per_pair_values = values[name]
+        result[name] = per_pair_values if per_pair else sum(per_pair_values) / len(per_pair_values)
+    return result

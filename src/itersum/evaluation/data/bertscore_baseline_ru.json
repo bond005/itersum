@@ -1,0 +1,12 @@
+{
+  "mean": 0.6452861025865376,
+  "std": 0.026319066142999857,
+  "n_pairs": 200000,
+  "seed": 42,
+  "corpora": {
+    "gazeta": 100000,
+    "wikipedia": 100000
+  },
+  "config_hash": "19a82b1979dc518d968c3b61bfbd8b4ca3a3b2db2bb66ae8201279720ad23cb7",
+  "generated_at": "2026-12-24T06:30:00.249725+00:00"
+}
