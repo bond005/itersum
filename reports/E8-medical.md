@@ -74,9 +74,23 @@ recorded here so the track reproduces.
   `reports/med/med_results.json`.
 - **Offline-mode pitfall.** `HF_HUB_OFFLINE=1` also disables `datasets`
   downloads (its guard reads the same variable), which broke the cached
-  BLEURT checkpoint lookup — the per-task run must stay online.
+  BLEURT checkpoint lookup; `HF_EVALUATE_OFFLINE=1` likewise breaks the
+  BLEURT checkpoint path (it goes through evaluate's own offline guard), so
+  the per-task run must stay fully online. The earlier stalls came from the
+  HF hub rate limit (429) on `evaluate.load` HEADs and the tokenizer's
+  chat-template fetch; the limit window passes and the cached-module
+  fallbacks are fast.
+- **Tokenizer-per-call leak (the actual OOM cause).** The engine built a new
+  `TokenCounter` — loading the Qwen HF tokenizer — on *every* `summarize()`
+  call. A concurrent gather of 1000+ documents loaded it a thousand times:
+  15.8 GB peak RSS on a 200-document probe (0.6 GB after the fix) plus
+  repeated hub 429s. Fixed by memoizing the counter per engine
+  (commit c58d8cb, regression test `test_token_counter_created_once_across_calls`);
+  the earlier per-task runs died of this, not of the task count.
 
-Run ledger: attempt 1 (combined, offline=0) — OOM-killed during the
-chat-template fetch retry; attempt 2 (per-task, offline=1) — all four tasks
-failed at load on the BLEURT cache lookup; attempt 3 (per-task, offline=0) —
-in progress.
+Run ledger: attempt 1 (combined, online) — OOM-killed during the
+chat-template fetch retry; attempt 2 (per-task, HF_HUB_OFFLINE=1) — all four
+tasks failed at load on the BLEURT cache lookup; attempt 3 (per-task, online)
+— mediqa passed, the other three OOM-killed on the per-call tokenizer load;
+attempt 4 (per-task, HF_EVALUATE_OFFLINE=1) — BLEURT checkpoint blocked by
+the offline guard; attempt 5 (per-task, online, counter fix) — running.
