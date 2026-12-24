@@ -20,7 +20,7 @@
   "client.rate_max_simultaneous": 4,
   "client.rate_max_per_minute": 60,
   "client.retry_times_sec": [2, 2, 2, 2, 2],
-  "client.cache_dir": "/tmp/opencode/e4/llm-cache-ru",
+  "client.cache_dir": "/tmp/opencode/e6/llm-cache-ru",
   "tokenizer.backend": "hf",
   "tokenizer.name": "bond005/meno-lite-0.2"
 }
