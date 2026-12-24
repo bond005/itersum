@@ -78,6 +78,33 @@ def patch_level(engine: IterativeSummarizer, summaries: list[str]) -> list[int]:
     return calls
 
 
+def test_token_counter_created_once_across_calls(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The engine must reuse one TokenCounter (B3/E5 regression: the med
+    runner gathered 1000 documents at once, and a counter per call loaded the
+    HF tokenizer a thousand times — 15+ GB and repeated hub 429s)."""
+    import asyncio
+
+    engine = make_engine(make_config())
+    real_counter = summarizer_module.TokenCounter
+    made: list[int] = []
+
+    class CountingCounter(real_counter):  # type: ignore[misc,valid-type]
+        def __init__(self, *args: object, **kwargs: object) -> None:
+            made.append(1)
+            super().__init__(*args, **kwargs)
+
+    monkeypatch.setattr(summarizer_module, "TokenCounter", CountingCounter)
+
+    async def run() -> None:
+        await engine.summarize("короткий текст")
+        await engine.summarize("короткий текст")
+
+    asyncio.run(run())
+    assert len(made) == 1
+
+
 class TestTermination:
     async def test_merging_below_usable_finishes_with_final_fold(self) -> None:
         config = make_config()

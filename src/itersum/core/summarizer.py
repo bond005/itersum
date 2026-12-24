@@ -82,6 +82,7 @@ class IterativeSummarizer:
         self._config = config
         self._client = client
         self._cache: DiskResponseCache | None = None
+        self._token_counter: TokenCounter | None = None
 
     async def summarize(self, text: str) -> SummaryResult:
         """Summarize `text`: single pass within `usable`, the hierarchy loop otherwise."""
@@ -397,12 +398,22 @@ class IterativeSummarizer:
         return list(self._cache.warnings) if self._cache is not None else []
 
     def _counter(self) -> TokenCounter:
-        config = self._config
-        return TokenCounter(
-            backend=config.tokenizer.backend,
-            tokenizer_name=config.tokenizer.name,
-            model_name=config.client.model,
-        )
+        """Один счётчик токенов на движок (B3/E5 регрессия).
+
+        Раньше каждый вызов ``summarize`` строил новый ``TokenCounter`` и
+        грузил HF-токенизатор заново: при конкурентном прогоне медицины
+        (1000+ документов в одном gather) это давало десятки гигабайт и
+        повторные 429 на Hub. Счётчик чистый (count/truncate без состояния),
+        поэтому безопасно переиспользовать.
+        """
+        if self._token_counter is None:
+            config = self._config
+            self._token_counter = TokenCounter(
+                backend=config.tokenizer.backend,
+                tokenizer_name=config.tokenizer.name,
+                model_name=config.client.model,
+            )
+        return self._token_counter
 
     def _get_client(self) -> CachedAsyncOpenAI:
         client = self._client
