@@ -1,0 +1,25 @@
+{
+  "results": {
+    "longbench_qmsum": {
+      "name": "longbench_qmsum",
+      "alias": "longbench_qmsum",
+      "sample_len": 15,
+      "score,none": 0.21000087287147656,
+      "score_stderr,none": 0.018594420323115316,
+      "rouge_score,none": 0.21000087287147656,
+      "rouge_score_stderr,none": 0.018594420323115316
+    }
+  },
+  "versions": {
+    "longbench_qmsum": 5.0
+  },
+  "ours": {
+    "longbench_qmsum": {
+      "rouge-1": 0.29421868372789073,
+      "rouge-2": 0.06416210494848268,
+      "rouge-l": 0.1912492021401441,
+      "bertscore": 0.7412842750549317
+    }
+  },
+  "skipped": {}
+}

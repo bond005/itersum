@@ -1,0 +1,25 @@
+{
+  "results": {
+    "longbench_multi_news": {
+      "name": "longbench_multi_news",
+      "alias": "longbench_multi_news",
+      "sample_len": 15,
+      "score,none": 0.26090453782027695,
+      "score_stderr,none": 0.018471320912556002,
+      "rouge_score,none": 0.26090453782027695,
+      "rouge_score_stderr,none": 0.018471320912556002
+    }
+  },
+  "versions": {
+    "longbench_multi_news": 5.0
+  },
+  "ours": {
+    "longbench_multi_news": {
+      "rouge-1": 0.40669538749712403,
+      "rouge-2": 0.12170820445152324,
+      "rouge-l": 0.1889043220579745,
+      "bertscore": 0.7576436241467793
+    }
+  },
+  "skipped": {}
+}

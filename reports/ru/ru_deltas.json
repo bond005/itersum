@@ -1,0 +1,425 @@
+{
+  "by_id": {
+    "zk": {
+      "rouge-1": 0.12482927110786221,
+      "rouge-2": 0.03608939990956656,
+      "rouge-l": 0.061475225875125855,
+      "bertscore": 0.023250043392181396
+    },
+    "gradkodeks": {
+      "rouge-1": -0.03697241608507809,
+      "rouge-2": -0.012347401464945944,
+      "rouge-l": -0.007172925667442112,
+      "bertscore": -0.00852113962173462
+    },
+    "sk": {
+      "rouge-1": 0.025926116625122286,
+      "rouge-2": -0.000640585678334471,
+      "rouge-l": 0.003101441988799636,
+      "bertscore": -0.022120237350463867
+    },
+    "fz-115-otmyvanie": {
+      "rouge-1": -0.014283388001023523,
+      "rouge-2": -0.034971426275774084,
+      "rouge-l": -0.043734152185544495,
+      "bertscore": -0.002894580364227295
+    },
+    "fz-248-goskontrol": {
+      "rouge-1": 0.04760099224965619,
+      "rouge-2": 0.040723454664327655,
+      "rouge-l": 0.003650244849170342,
+      "bertscore": 0.007766127586364746
+    },
+    "fz-129-registraciya": {
+      "rouge-1": 0.008418720576017724,
+      "rouge-2": -0.008953116873467566,
+      "rouge-l": 0.0021877596233730034,
+      "bertscore": 0.021475136280059814
+    },
+    "fz-400-strahovye-pensii": {
+      "rouge-1": 0.09722145110410091,
+      "rouge-2": 0.021146148688461305,
+      "rouge-l": 0.026392429022081998,
+      "bertscore": 0.031129002571105957
+    },
+    "fz-99-licenzirovanie": {
+      "rouge-1": 0.01491628614916285,
+      "rouge-2": -0.0050342548208461985,
+      "rouge-l": -0.014927158077842978,
+      "bertscore": 0.013990044593811035
+    },
+    "fz-184-tehregulirovanie": {
+      "rouge-1": 0.0023713718547132,
+      "rouge-2": -0.042297867284500676,
+      "rouge-l": -0.03224421911046735,
+      "bertscore": 0.005975544452667236
+    },
+    "fz-63-elektronnaya-podpis": {
+      "rouge-1": -0.09157114754694176,
+      "rouge-2": -0.00864764063842624,
+      "rouge-l": -0.014174537623856856,
+      "bertscore": -0.011330187320709229
+    },
+    "vsrf-obzor-4-2021": {
+      "rouge-1": -0.05387552269559423,
+      "rouge-2": -0.09687469821955892,
+      "rouge-l": -0.09210552895784094,
+      "bertscore": -0.0230596661567688
+    },
+    "vsrf-obzor-2-2025": {
+      "rouge-1": 0.035950332246628525,
+      "rouge-2": -0.0013177879476149387,
+      "rouge-l": 0.007874156022304152,
+      "bertscore": 0.014556825160980225
+    },
+    "vsrf-intellektualnye-prava": {
+      "rouge-1": 0.02972136222910221,
+      "rouge-2": 0.014658594576477127,
+      "rouge-l": 0.016275984077841685,
+      "bertscore": -0.0007940530776977539
+    },
+    "vsrf-pensionnye-spory": {
+      "rouge-1": -0.019002319915130766,
+      "rouge-2": -0.01368801652892563,
+      "rouge-l": -0.0067732195525711525,
+      "bertscore": -0.004455924034118652
+    },
+    "vsrf-bankrotstvo-grazhdan": {
+      "rouge-1": 0.008634933123524813,
+      "rouge-2": 0.003444078263709509,
+      "rouge-l": 0.013906372934697098,
+      "bertscore": 0.0030190348625183105
+    },
+    "vsrf-potrebiteli-2024": {
+      "rouge-1": -0.0059141351652183816,
+      "rouge-2": -0.01416128287955698,
+      "rouge-l": 0.02469796349287484,
+      "bertscore": 0.0032042860984802246
+    },
+    "vsrf-kontraktnaya-sistema": {
+      "rouge-1": -0.007808037382374788,
+      "rouge-2": -0.012562966035062247,
+      "rouge-l": -0.03351271490355916,
+      "bertscore": 0.006620347499847412
+    },
+    "vsrf-ekologiya-2022": {
+      "rouge-1": 0.09403612520921789,
+      "rouge-2": 0.014985761710652537,
+      "rouge-l": 0.06236421494830027,
+      "bertscore": 0.016935408115386963
+    },
+    "vsrf-fin-uslugi": {
+      "rouge-1": -0.006565699173602224,
+      "rouge-2": -0.026576378441714933,
+      "rouge-l": -0.045659119169273996,
+      "bertscore": -0.01298302412033081
+    },
+    "vsrf-inostrannye-investory": {
+      "rouge-1": -0.026843958666076584,
+      "rouge-2": -0.01604221124987898,
+      "rouge-l": -0.03387726826639979,
+      "bertscore": -0.008093774318695068
+    },
+    "https://www.gazeta.ru/politics/2010/06/01_a_3378477.shtml": {
+      "rouge-1": 0.0,
+      "rouge-2": 0.0,
+      "rouge-l": 0.0,
+      "bertscore": 0.0
+    },
+    "https://www.gazeta.ru/social/2010/06/01/3378653.shtml": {
+      "rouge-1": 0.0,
+      "rouge-2": 0.0,
+      "rouge-l": 0.0,
+      "bertscore": 0.0
+    },
+    "https://www.gazeta.ru/social/2010/06/02/3379488.shtml": {
+      "rouge-1": 0.0,
+      "rouge-2": 0.0,
+      "rouge-l": 0.0,
+      "bertscore": 0.0
+    },
+    "https://www.gazeta.ru/social/2010/06/03/3379675.shtml": {
+      "rouge-1": 0.0,
+      "rouge-2": 0.0,
+      "rouge-l": 0.0,
+      "bertscore": 0.0
+    },
+    "https://www.gazeta.ru/culture/2010/06/03/a_3379819.shtml": {
+      "rouge-1": 0.0,
+      "rouge-2": 0.0,
+      "rouge-l": 0.0,
+      "bertscore": 0.0
+    },
+    "https://www.gazeta.ru/social/2010/06/10/3382956.shtml": {
+      "rouge-1": 0.0,
+      "rouge-2": 0.0,
+      "rouge-l": 0.0,
+      "bertscore": 0.0
+    },
+    "https://www.gazeta.ru/social/2010/06/11/3383952.shtml": {
+      "rouge-1": 0.0,
+      "rouge-2": 0.0,
+      "rouge-l": 0.0,
+      "bertscore": 0.0
+    },
+    "https://www.gazeta.ru/sport/2010/06/a_3386913.shtml": {
+      "rouge-1": 0.0,
+      "rouge-2": 0.0,
+      "rouge-l": 0.0,
+      "bertscore": 0.0
+    },
+    "https://www.gazeta.ru/culture/2010/06/21/a_3388254.shtml": {
+      "rouge-1": 0.0,
+      "rouge-2": 0.0,
+      "rouge-l": 0.0,
+      "bertscore": 0.0
+    },
+    "https://www.gazeta.ru/social/2010/06/21/3388300.shtml": {
+      "rouge-1": 0.0,
+      "rouge-2": 0.0,
+      "rouge-l": 0.0,
+      "bertscore": 0.0
+    },
+    "https://www.gazeta.ru/politics/2010/06/21_a_3388318.shtml": {
+      "rouge-1": 0.0,
+      "rouge-2": 0.0,
+      "rouge-l": 0.0,
+      "bertscore": 0.0
+    },
+    "https://www.gazeta.ru/social/2010/06/22/3389128.shtml": {
+      "rouge-1": 0.0,
+      "rouge-2": 0.0,
+      "rouge-l": 0.0,
+      "bertscore": 0.0
+    },
+    "https://www.gazeta.ru/social/2010/06/24/3390176.shtml": {
+      "rouge-1": 0.0,
+      "rouge-2": 0.0,
+      "rouge-l": 0.0,
+      "bertscore": 0.0
+    },
+    "https://www.gazeta.ru/politics/2010/06/29_a_3392252.shtml": {
+      "rouge-1": 0.0,
+      "rouge-2": 0.0,
+      "rouge-l": 0.0,
+      "bertscore": 0.0
+    },
+    "https://www.gazeta.ru/techzone/2010/07/01_a_3393205.shtml": {
+      "rouge-1": 0.0,
+      "rouge-2": 0.0,
+      "rouge-l": 0.0,
+      "bertscore": 0.0
+    },
+    "https://www.gazeta.ru/social/2010/07/05/3394615.shtml": {
+      "rouge-1": 0.0,
+      "rouge-2": 0.0,
+      "rouge-l": 0.0,
+      "bertscore": 0.0
+    },
+    "https://www.gazeta.ru/culture/2010/07/06/a_3394935.shtml": {
+      "rouge-1": 0.0,
+      "rouge-2": 0.0,
+      "rouge-l": 0.0,
+      "bertscore": 0.0
+    },
+    "https://www.gazeta.ru/social/2010/07/07/3395414.shtml": {
+      "rouge-1": 0.0,
+      "rouge-2": 0.0,
+      "rouge-l": 0.0,
+      "bertscore": 0.0
+    },
+    "https://www.gazeta.ru/social/2010/07/09/3396415.shtml": {
+      "rouge-1": 0.0,
+      "rouge-2": 0.0,
+      "rouge-l": 0.0,
+      "bertscore": 0.0
+    },
+    "https://www.gazeta.ru/realty/2010/07/12_a_3396892.shtml": {
+      "rouge-1": 0.0,
+      "rouge-2": 0.0,
+      "rouge-l": 0.0,
+      "bertscore": 0.0
+    },
+    "https://www.gazeta.ru/social/2010/07/16/3398539.shtml": {
+      "rouge-1": 0.0,
+      "rouge-2": 0.0,
+      "rouge-l": 0.0,
+      "bertscore": 0.0
+    },
+    "https://www.gazeta.ru/culture/2010/07/19/a_3399001.shtml": {
+      "rouge-1": 0.0,
+      "rouge-2": 0.0,
+      "rouge-l": 0.0,
+      "bertscore": 0.0
+    },
+    "https://www.gazeta.ru/sport/2010/07/a_3399254.shtml": {
+      "rouge-1": 0.0,
+      "rouge-2": 0.0,
+      "rouge-l": 0.0,
+      "bertscore": 0.0
+    },
+    "https://www.gazeta.ru/business/2010/07/20/3399381.shtml": {
+      "rouge-1": 0.0,
+      "rouge-2": 0.0,
+      "rouge-l": 0.0,
+      "bertscore": 0.0
+    },
+    "https://www.gazeta.ru/sport/2010/07/a_3401267.shtml": {
+      "rouge-1": 0.0,
+      "rouge-2": 0.0,
+      "rouge-l": 0.0,
+      "bertscore": 0.0
+    },
+    "https://www.gazeta.ru/social/2010/07/26/3401611.shtml": {
+      "rouge-1": 0.0,
+      "rouge-2": 0.0,
+      "rouge-l": 0.0,
+      "bertscore": 0.0
+    },
+    "https://www.gazeta.ru/politics/2010/07/29_a_3402711.shtml": {
+      "rouge-1": 0.0,
+      "rouge-2": 0.0,
+      "rouge-l": 0.0,
+      "bertscore": 0.0
+    },
+    "https://www.gazeta.ru/politics/2010/07/30_a_3402866.shtml": {
+      "rouge-1": 0.0,
+      "rouge-2": 0.0,
+      "rouge-l": 0.0,
+      "bertscore": 0.0
+    },
+    "https://www.gazeta.ru/social/2010/07/30/3402900.shtml": {
+      "rouge-1": 0.0,
+      "rouge-2": 0.0,
+      "rouge-l": 0.0,
+      "bertscore": 0.0
+    },
+    "https://www.gazeta.ru/sport/2010/07/a_3403155.shtml": {
+      "rouge-1": 0.0,
+      "rouge-2": 0.0,
+      "rouge-l": 0.0,
+      "bertscore": 0.0
+    },
+    "https://www.gazeta.ru/sport/2010/08/a_3403585.shtml": {
+      "rouge-1": 0.0,
+      "rouge-2": 0.0,
+      "rouge-l": 0.0,
+      "bertscore": 0.0
+    },
+    "https://www.gazeta.ru/sport/2010/08/a_3406371.shtml": {
+      "rouge-1": 0.0,
+      "rouge-2": 0.0,
+      "rouge-l": 0.0,
+      "bertscore": 0.0
+    },
+    "https://www.gazeta.ru/sport/2010/08/a_3407287.shtml": {
+      "rouge-1": 0.0,
+      "rouge-2": 0.0,
+      "rouge-l": 0.0,
+      "bertscore": 0.0
+    },
+    "https://www.gazeta.ru/culture/2010/08/16/a_3407931.shtml": {
+      "rouge-1": 0.0,
+      "rouge-2": 0.0,
+      "rouge-l": 0.0,
+      "bertscore": 0.0
+    },
+    "https://www.gazeta.ru/social/2010/08/17/3408429.shtml": {
+      "rouge-1": 0.0,
+      "rouge-2": 0.0,
+      "rouge-l": 0.0,
+      "bertscore": 0.0
+    },
+    "https://www.gazeta.ru/social/2010/08/18/3408744.shtml": {
+      "rouge-1": 0.0,
+      "rouge-2": 0.0,
+      "rouge-l": 0.0,
+      "bertscore": 0.0
+    },
+    "https://www.gazeta.ru/culture/2010/08/19/a_3409016.shtml": {
+      "rouge-1": 0.0,
+      "rouge-2": 0.0,
+      "rouge-l": 0.0,
+      "bertscore": 0.0
+    },
+    "https://www.gazeta.ru/social/2010/08/20/3409490.shtml": {
+      "rouge-1": 0.0,
+      "rouge-2": 0.0,
+      "rouge-l": 0.0,
+      "bertscore": 0.0
+    },
+    "https://www.gazeta.ru/sport/2010/08/a_3409840.shtml": {
+      "rouge-1": 0.0,
+      "rouge-2": 0.0,
+      "rouge-l": 0.0,
+      "bertscore": 0.0
+    },
+    "https://www.gazeta.ru/sport/2010/08/a_3409731.shtml": {
+      "rouge-1": 0.0,
+      "rouge-2": 0.0,
+      "rouge-l": 0.0,
+      "bertscore": 0.0
+    },
+    "https://www.gazeta.ru/sport/2010/08/a_3410804.shtml": {
+      "rouge-1": 0.0,
+      "rouge-2": 0.0,
+      "rouge-l": 0.0,
+      "bertscore": 0.0
+    },
+    "https://www.gazeta.ru/sport/2010/08/a_3411545.shtml": {
+      "rouge-1": 0.0,
+      "rouge-2": 0.0,
+      "rouge-l": 0.0,
+      "bertscore": 0.0
+    },
+    "https://www.gazeta.ru/sport/2010/08/a_3411704.shtml": {
+      "rouge-1": 0.0,
+      "rouge-2": 0.0,
+      "rouge-l": 0.0,
+      "bertscore": 0.0
+    },
+    "https://www.gazeta.ru/sport/2010/08/a_3412058.shtml": {
+      "rouge-1": 0.0,
+      "rouge-2": 0.0,
+      "rouge-l": 0.0,
+      "bertscore": 0.0
+    },
+    "https://www.gazeta.ru/social/2010/08/30/3412850.shtml": {
+      "rouge-1": 0.0,
+      "rouge-2": 0.0,
+      "rouge-l": 0.0,
+      "bertscore": 0.0
+    },
+    "https://www.gazeta.ru/realty/2010/08/30_a_3412927.shtml": {
+      "rouge-1": 0.0,
+      "rouge-2": 0.0,
+      "rouge-l": 0.0,
+      "bertscore": 0.0
+    },
+    "https://www.gazeta.ru/culture/2010/09/02/a_3414105.shtml": {
+      "rouge-1": 0.0,
+      "rouge-2": 0.0,
+      "rouge-l": 0.0,
+      "bertscore": 0.0
+    },
+    "https://www.gazeta.ru/social/2010/09/02/3414171.shtml": {
+      "rouge-1": 0.0,
+      "rouge-2": 0.0,
+      "rouge-l": 0.0,
+      "bertscore": 0.0
+    },
+    "https://www.gazeta.ru/business/2010/09/03/3414724.shtml": {
+      "rouge-1": 0.0,
+      "rouge-2": 0.0,
+      "rouge-l": 0.0,
+      "bertscore": 0.0
+    },
+    "https://www.gazeta.ru/sport/2010/09/a_3415355.shtml": {
+      "rouge-1": 0.0,
+      "rouge-2": 0.0,
+      "rouge-l": 0.0,
+      "bertscore": 0.0
+    }
+  },
+  "excluded": []
+}

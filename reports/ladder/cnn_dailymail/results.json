@@ -1,0 +1,23 @@
+{
+  "results": {
+    "cnn_dailymail": {
+      "name": "cnn_dailymail",
+      "alias": "cnn_dailymail",
+      "sample_len": 50,
+      "rouge,none": 0.1778507609884286,
+      "rouge_stderr,none": "N/A"
+    }
+  },
+  "versions": {
+    "cnn_dailymail": 0
+  },
+  "ours": {
+    "cnn_dailymail": {
+      "rouge-1": 0.25988741032808915,
+      "rouge-2": 0.09256007918588517,
+      "rouge-l": 0.1838452427658713,
+      "bertscore": 0.7499010479450225
+    }
+  },
+  "skipped": {}
+}

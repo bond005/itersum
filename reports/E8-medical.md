@@ -1,7 +1,8 @@
-# E8 report: medical track — permissions gate (2026-12-24)
+# E8 report: medical track — permissions gate (2026-12-24, updated 2026-12-25)
 
 Plan row E8. Spec v1.4 §9.1 (table 11). Status: **mimic_repsum — BLOCKED**; the
-four unrestricted tasks are scheduled after the EN ladder releases the LLM endpoint.
+four unrestricted tasks run against the shared qwen endpoint (run 3 in
+progress, see §4).
 
 ## 1. Permission statement (the gate outcome)
 
@@ -47,3 +48,35 @@ ladder with the same `run_med_eval.py` flow, `mimic_repsum` excluded.
 Not applicable while the track is blocked: `mimic_repsum` did not run, so there
 is no F1-RadGraph number and no E1 baseline comparison (recorded as NOT-RUN in
 the E9 report).
+
+## 4. Tooling and runner fixes (2026-12-25)
+
+The first run attempt surfaced three environment defects; all fixed and
+recorded here so the track reproduces.
+
+- **Broken `evaluate` install.** `evaluate 0.4.6` ships a slim wheel (84 KB,
+  no bundled metrics) — metric scripts load from the Hub. The `bleu` metric's
+  script imports `nmt/scripts/bleu.py` from `raw.githubusercontent.com`, which
+  is unreachable from this network (SSL EOF). The module was seeded into the
+  evaluate cache through evaluate's own download machinery with the URL
+  rewritten to `cdn.jsdelivr.net/gh/tensorflow/nmt@master` (byte-identical
+  file, same cache hash); subsequent loads hit the cache.
+- **BLEURT dependencies.** The four tasks' utils import `bleu`/`rouge`/
+  `bertscore`/`bleurt` at module load, so all four are mandatory. Installed
+  `tensorflow-cpu 2.19.1` (2.17.x pins `numpy<2` on Python ≥ 3.12 and broke
+  scipy 1.18), `bleurt` from git and `sentencepiece` into `.venv`; the
+  `bleurt-base-512` checkpoint (405 MB) downloads from `storage.googleapis.com`
+  (reachable) and stays in the evaluate metric cache.
+- **OOM kill and per-task runs.** The first combined run (all four tasks in one
+  `simple_evaluate`) was OOM-killed at 25.7 GB anon-rss. `run_med_eval.py` now
+  executes one `simple_evaluate` per task (as E8-D1 specified) and gained a
+  `--tasks` subset flag; the four per-task artifacts are merged into
+  `reports/med/med_results.json`.
+- **Offline-mode pitfall.** `HF_HUB_OFFLINE=1` also disables `datasets`
+  downloads (its guard reads the same variable), which broke the cached
+  BLEURT checkpoint lookup — the per-task run must stay online.
+
+Run ledger: attempt 1 (combined, offline=0) — OOM-killed during the
+chat-template fetch retry; attempt 2 (per-task, offline=1) — all four tasks
+failed at load on the BLEURT cache lookup; attempt 3 (per-task, offline=0) —
+in progress.

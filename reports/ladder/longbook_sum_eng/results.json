@@ -1,0 +1,23 @@
+{
+  "results": {
+    "longbook_sum_eng": {
+      "name": "longbook_sum_eng",
+      "alias": "longbook_sum_eng",
+      "sample_len": 50,
+      "score,none": 0.31150950424234297,
+      "score_stderr,none": 0.005947690115828454
+    }
+  },
+  "versions": {
+    "longbook_sum_eng": 1.0
+  },
+  "ours": {
+    "longbook_sum_eng": {
+      "rouge-1": 0.46085566377178205,
+      "rouge-2": 0.10868083584226168,
+      "rouge-l": 0.1733980824514705,
+      "bertscore": 0.7622716236114502
+    }
+  },
+  "skipped": {}
+}

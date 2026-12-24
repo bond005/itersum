@@ -1,0 +1,140 @@
+{
+  "generated": "2026-12-24T18:14:28.124191+00:00",
+  "tasks": {
+    "cnn_dailymail": {
+      "results": {
+        "cnn_dailymail": {
+          "name": "cnn_dailymail",
+          "alias": "cnn_dailymail",
+          "sample_len": 50,
+          "rouge,none": 0.1778507609884286,
+          "rouge_stderr,none": "N/A"
+        }
+      },
+      "versions": {
+        "cnn_dailymail": 0
+      },
+      "ours": {
+        "cnn_dailymail": {
+          "rouge-1": 0.25988741032808915,
+          "rouge-2": 0.09256007918588517,
+          "rouge-l": 0.1838452427658713,
+          "bertscore": 0.7499010479450225
+        }
+      },
+      "skipped": {}
+    },
+    "longbench_gov_report": {
+      "results": {
+        "longbench_gov_report": {
+          "name": "longbench_gov_report",
+          "alias": "longbench_gov_report",
+          "sample_len": 20,
+          "score,none": 0.3396084537882791,
+          "score_stderr,none": 0.01230749496504261,
+          "rouge_score,none": 0.3396084537882791,
+          "rouge_score_stderr,none": 0.01230749496504261
+        }
+      },
+      "versions": {
+        "longbench_gov_report": 5.0
+      },
+      "ours": {
+        "longbench_gov_report": {
+          "rouge-1": 0.4886392158690288,
+          "rouge-2": 0.19606364696151315,
+          "rouge-l": 0.2436265938117808,
+          "bertscore": 0.7868386745452881
+        }
+      },
+      "skipped": {}
+    },
+    "longbench_multi_news": {
+      "results": {
+        "longbench_multi_news": {
+          "name": "longbench_multi_news",
+          "alias": "longbench_multi_news",
+          "sample_len": 15,
+          "score,none": 0.26090453782027695,
+          "score_stderr,none": 0.018471320912556002,
+          "rouge_score,none": 0.26090453782027695,
+          "rouge_score_stderr,none": 0.018471320912556002
+        }
+      },
+      "versions": {
+        "longbench_multi_news": 5.0
+      },
+      "ours": {
+        "longbench_multi_news": {
+          "rouge-1": 0.40669538749712403,
+          "rouge-2": 0.12170820445152324,
+          "rouge-l": 0.1889043220579745,
+          "bertscore": 0.7576436241467793
+        }
+      },
+      "skipped": {}
+    },
+    "longbench_qmsum": {
+      "results": {
+        "longbench_qmsum": {
+          "name": "longbench_qmsum",
+          "alias": "longbench_qmsum",
+          "sample_len": 15,
+          "score,none": 0.21000087287147656,
+          "score_stderr,none": 0.018594420323115316,
+          "rouge_score,none": 0.21000087287147656,
+          "rouge_score_stderr,none": 0.018594420323115316
+        }
+      },
+      "versions": {
+        "longbench_qmsum": 5.0
+      },
+      "ours": {
+        "longbench_qmsum": {
+          "rouge-1": 0.29421868372789073,
+          "rouge-2": 0.06416210494848268,
+          "rouge-l": 0.1912492021401441,
+          "bertscore": 0.7412842750549317
+        }
+      },
+      "skipped": {}
+    },
+    "longbook_sum_eng": {
+      "results": {
+        "longbook_sum_eng": {
+          "name": "longbook_sum_eng",
+          "alias": "longbook_sum_eng",
+          "sample_len": 50,
+          "score,none": 0.31150950424234297,
+          "score_stderr,none": 0.005947690115828454
+        }
+      },
+      "versions": {
+        "longbook_sum_eng": 1.0
+      },
+      "ours": {
+        "longbook_sum_eng": {
+          "rouge-1": 0.46085566377178205,
+          "rouge-2": 0.10868083584226168,
+          "rouge-l": 0.1733980824514705,
+          "bertscore": 0.7622716236114502
+        }
+      },
+      "skipped": {}
+    }
+  },
+  "allocation": {
+    "cnn_dailymail": 50,
+    "longbench_gov_report": 20,
+    "longbench_multi_news": 15,
+    "longbench_qmsum": 15,
+    "longbook_sum_eng": 50
+  },
+  "ultra": false,
+  "revisions": {
+    "abisee/cnn_dailymail": "96df5e686bee6baa90b8bee7c28b81fa3fa6223d",
+    "Xnhyacinth/LongBench": "944462f8d7475c8c153be22f890a299fe30254ee",
+    "tau/scrolls": "927b875150ac8f02262ddd3b078d33a9debc935b",
+    "xinrongzhang2022/InfiniteBench": "90f0394333616266d9fe85824ceaf505093cbaa5"
+  }
+}
