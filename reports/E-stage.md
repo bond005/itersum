@@ -33,15 +33,41 @@ remain operational steps (see "Remaining" below).
 - `.venv`: 336 passed, 3 skipped, 3 deselected; ruff and strict mypy clean.
 - Coverage: `core/`+`scoring/` 98% lines (threshold 85%); `evaluation/` 95%.
 
+## Data runs (2026-12-24)
+
+- **E4** done: RU rescale baseline (200k pairs, mean 0.645286, sha256 recorded)
+  and live validation on layers 20/23 — see `reports/E4-ru-rescale.md`.
+- **E6** done: the EN ladder ran against the itersum qwen endpoint
+  (`localhost:18118`); 5 tasks, results in `reports/ladder/summary.json`
+  (allocation 50/20/15/15/50, revisions pinned).
+- **E7** done: the two-annotator + adjudicator round closed with final
+  references for all 20 legal documents; the Gazeta gold references are the
+  dataset's own editorial summaries. The RU paired run finished
+  (`reports/ru/ru_results.jsonl`, `ru_deltas.json`).
+- **E1** done (EN run finished 23:52): 300 rows (150 pairs), all succeeded;
+  artifacts in `reports/paired-en/`. Analysis: the baseline arm is
+  `summarize_async` over the first `usable` tokens, so for documents that fit
+  in `usable` (15808 tokens for the qwen config) the arms coincide by
+  construction — 91/150 pairs are byte-identical (all `cnn_dailymail`,
+  `multi_news`, most `gov_report`/`qmsum`; every identical pair has equal input
+  token counts, confirming a no-op truncation). The discriminative subset is
+  59 pairs (gov_report 4, qmsum 5, longbook_sum_eng 50). The RU run shows the
+  same pattern: Gazeta (≤ 2.6k tokens) collapsed, the 20 legal documents
+  discriminative. E9 must report E1 deltas on the discriminative subset.
+  Long references (63/150 > 512 tokens) are handled by the E3 windowed
+  BERTScore, not silently truncated. Two log warnings are accounted for:
+  the 131072-token ones come from `TokenCounter.truncate` tokenizing full
+  documents with the Qwen tokenizer (cosmetic); the single 530 > 512 warning
+  comes from the DeBERTa readability scorer receiving a ~530-token chunk
+  (a scoring event, not the metrics path) — recorded as a D3 observation:
+  the readability scorer has no windowing for chunks over its 512 limit.
+
 ## Remaining (operational, not code)
 
-1. E4: generate the RU rescale baseline (Gazeta + Russian Wikipedia sentence
-   corpora, 200k pairs) and run `scripts/test_bertscore_ru.py` (layers 20/23).
-2. E6: download the ladder datasets, pin revisions in `data/ladder_config.json`,
-   run the ladder against a real LLM endpoint.
-3. E7: freeze the Gazeta sample (50 articles ≥ 8k tokens), assemble 20 legal
-   documents with provenance, run the two-annotator + adjudicator protocol.
-4. E8: check the PhysioNet DUA and the MIMIC mirror terms; run the track or
-   mark it BLOCKED.
-5. E9: feed measured numbers into `scripts/make_reports.py` and publish
-   `reports/E9-thresholds.md`.
+1. E8: run the four unrestricted medical tasks (`mts_dialog`, `meqsum`,
+   `mediqa_qa2019`, `meddialog_qsumm`) now that the paired run released the
+   endpoint; `mimic_repsum` stays BLOCKED.
+2. E9: feed the measured numbers (E1 discriminative subset, E6 ladder, E7 RU)
+   into `scripts/make_reports.py` and publish `reports/E9-thresholds.md`.
+3. Housekeeping: commit the report artifacts and push `main` (24 commits ahead
+   of `origin/main`).

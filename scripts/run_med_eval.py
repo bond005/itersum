@@ -35,6 +35,9 @@ def main() -> int:
     parser.add_argument("--limit", type=int, default=None, help="per-task example limit")
     parser.add_argument("--lang", default="auto")
     parser.add_argument("--cache-dir", default=None, help="evaluation cache directory")
+    parser.add_argument(
+        "--tasks", default=None, help="comma-separated task subset (default: all allowed)"
+    )
     args = parser.parse_args()
 
     gate = MedicalGate(
@@ -47,22 +50,37 @@ def main() -> int:
         ),
     )
     tasks = tasks_for_gate(gate)
+    if args.tasks:
+        wanted = [name.strip() for name in args.tasks.split(",") if name.strip()]
+        unknown = [name for name in wanted if name not in tasks]
+        if unknown:
+            raise SystemExit(f"unknown or blocked tasks {unknown}; allowed: {list(tasks)}")
+        tasks = tuple(wanted)
     config = SummarizerConfig.from_json(json.loads(Path(args.config).read_text()))
     lm_eval = _load_lm_eval()
     from lm_eval.tasks import TaskManager
 
     model = ItersumLM(config, model_name="itersum")
     task_manager = TaskManager(include_path=str(TASKS_DIR))
-    results = lm_eval.simple_evaluate(
-        model=model,
-        tasks=list(tasks),
-        task_manager=task_manager,
-        log_samples=True,
-        limit=args.limit,
-    )
-    samples = results.get("samples", {})
+    # E8-D1: per-task simple_evaluate runs — bounds peak memory and isolates
+    # a failing task; the payload shape stays the same as a combined run.
+    all_results: dict[str, object] = {}
+    all_versions: dict[str, object] = {}
+    all_samples: dict[str, object] = {}
+    for task in tasks:
+        outcome = lm_eval.simple_evaluate(
+            model=model,
+            tasks=[task],
+            task_manager=task_manager,
+            log_samples=True,
+            limit=args.limit,
+        )
+        all_results.update(outcome.get("results", {}))
+        all_versions.update(outcome.get("versions", {}))
+        all_samples.update(outcome.get("samples", {}))
+    samples = all_samples
     post = postprocess_samples(samples, lang=args.lang, cache_dir=args.cache_dir)
-    mimic_results = results.get("results", {}).get("mimic_repsum", {})
+    mimic_results = all_results.get("mimic_repsum", {})
     radgraph = extract_radgraph(mimic_results)
 
     output_dir = Path(args.output_dir)
@@ -72,8 +90,8 @@ def main() -> int:
         "gate": gate.status(),
         "statement": gate.statement,
         "tasks": list(tasks),
-        "results": results.get("results", {}),
-        "versions": results.get("versions", {}),
+        "results": all_results,
+        "versions": all_versions,
         "ours": post.metrics,
         "skipped": post.skipped,
         "f1_radgraph": radgraph,
