@@ -23,6 +23,16 @@ def spaced_words(n: int) -> str:
     return " ".join(f"слово{i}" for i in range(n))
 
 
+class _SizedCounter:
+    """Счётчик с заранее заданными размерами токенов по содержимому слайсов."""
+
+    def __init__(self, mapping: dict[str, int]) -> None:
+        self._mapping = mapping
+
+    def __call__(self, text: str) -> int:
+        return self._mapping[text]
+
+
 class TestSentenceSplitting:
     def test_ru_and_en_sentence_endings(self) -> None:
         assert split_sentences("Один. Два! Три?") == [
@@ -131,6 +141,44 @@ class TestChunkAssembly:
         for ratio in (0.0, 0.1, 0.25):
             chunks = planner(chunk_size=200, overlap_ratio=ratio).split(text)
             assert verify_coverage(chunks, len(text)) is True
+
+    def test_overlap_units_are_contiguous(self) -> None:
+        # Хвост предыдущего чанка: 50 + 250 + 100; бюджет перекрытия 150.
+        # Набор с наибольшей суммой «впритык» взял бы [50, 100] через пропуск
+        # юнита в 250 токенов — span чанка раздулся бы. Перекрытие обязано
+        # быть сплошным хвостовым окном и останавливаться на первом
+        # непоместившемся юните.
+        text = "a" * 50 + "b" * 250 + "c" * 100
+        spans = [
+            Span(0, 50, False, False),
+            Span(50, 300, False, False),
+            Span(300, 400, False, False),
+        ]
+        counter = _SizedCounter({"a" * 50: 50, "b" * 250: 250, "c" * 100: 100})
+        instance = planner(chunk_size=1000, overlap_ratio=0.0, counter=counter)
+        picked, total = instance._overlap_units(text, spans, [0, 1, 2], 150)  # noqa: SLF001
+        assert picked == [2]
+        assert total == 100
+
+    def test_chunks_never_exceed_chunk_size_with_heterogeneous_sentences(self) -> None:
+        # Крупный юнит (200) в середине хвоста чанка: несмежное перекрытие
+        # раздуло бы следующий чанк сверх бюджета (регрессия C1: longbook-книги
+        # давали листовые промпты больше max_input_tokens).
+        sizes = [700, 50, 200, 50, *([50] * 30)]
+        sentences = [f"{'w' * (10 + index)}" for index in range(len(sizes))]
+        text = ". ".join(sentences) + "."
+        spans = split_sentences(text)
+        mapping = {text[s.start : s.end]: size for s, size in zip(spans, sizes, strict=True)}
+        chunks = planner(chunk_size=1000, overlap_ratio=0.2, counter=_SizedCounter(mapping)).split(
+            text
+        )
+        for chunk in chunks:
+            inside = sum(
+                mapping[text[s.start : s.end]]
+                for s in spans
+                if s.start >= chunk.start and s.end <= chunk.end
+            )
+            assert inside <= 1000
 
     def test_verify_coverage_true_with_oversized_sentences(self) -> None:
         text = spaced_words(600)

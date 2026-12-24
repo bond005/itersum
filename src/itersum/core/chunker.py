@@ -229,8 +229,14 @@ class ChunkPlanner:
         previous_ids: list[int],
         overlap_tokens: int,
     ) -> tuple[list[int], int]:
-        """Trailing non-hard sentences of the previous chunk with the largest
-        total that does not exceed `overlap_tokens`."""
+        """Contiguous trailing window of non-hard sentences of the previous chunk
+        with the largest total that does not exceed `overlap_tokens`.
+
+        The window is contiguous: picking stops at the first unit that does not
+        fit, otherwise skipped middle units would stretch the chunk span beyond
+        `chunk_size` (C1 regression 2026-12-24: longbook books produced leaf
+        prompts larger than `max_input_tokens`).
+        """
         picked: list[int] = []
         total = 0
         for unit_id in reversed(previous_ids):
@@ -238,7 +244,7 @@ class ChunkPlanner:
                 continue
             unit_tokens = self._counter(text[units[unit_id].start : units[unit_id].end])
             if total + unit_tokens > overlap_tokens:
-                continue
+                break
             picked.append(unit_id)
             total += unit_tokens
         picked.reverse()
