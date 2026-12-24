@@ -14,13 +14,13 @@
   "extra_prompts": {},
   "scoring.backend": "auto",
   "scoring.spacy_package": "itersum_scorers",
-  "client.base_url": "http://localhost:18107/v1",
+  "client.base_url": "http://localhost:18118/v1",
   "client.model": "qwen",
   "client.rate_min_delay": 0.5,
   "client.rate_max_simultaneous": 4,
   "client.rate_max_per_minute": 60,
   "client.retry_times_sec": [2, 2, 2, 2, 2],
-  "client.cache_dir": "/tmp/opencode/e4/llm-cache",
+  "client.cache_dir": "/tmp/opencode/e6/llm-cache",
   "tokenizer.backend": "hf",
   "tokenizer.name": "Qwen/Qwen2.5-7B-Instruct"
 }
