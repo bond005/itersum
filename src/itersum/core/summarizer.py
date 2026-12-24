@@ -411,4 +411,5 @@ class IterativeSummarizer:
             if self._cache is None:
                 self._cache = build_cache(self._config.client.cache_dir)
             client = CachedAsyncOpenAI(self._config.client, cache=self._cache)
+            self._client = client
         return client

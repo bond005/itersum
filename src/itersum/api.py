@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 from typing import TYPE_CHECKING
 
 from itersum.config import SummarizerConfig
@@ -11,6 +12,8 @@ from itersum.result import SummaryResult
 
 if TYPE_CHECKING:
     from itersum.core.summarizer import IterativeSummarizer
+
+_ENGINES: dict[str, IterativeSummarizer] = {}
 
 
 def _validate_text(text: object) -> None:
@@ -24,7 +27,16 @@ def _validate_text(text: object) -> None:
 def _engine(config: SummarizerConfig) -> IterativeSummarizer:
     from itersum.core.summarizer import IterativeSummarizer
 
-    return IterativeSummarizer(config)
+    # Один движок (и один клиент с одним RateLimiter) на конфигурацию:
+    # параллельные вызовы делят лимиты клиента (B3; регрессия E5 — harness
+    # собирал 50 документов, и лимиты «4 одновременных / 60 в минуту»
+    # применялись к каждому документу отдельно).
+    key = json.dumps(config.to_json(), sort_keys=True)
+    engine = _ENGINES.get(key)
+    if engine is None:
+        engine = IterativeSummarizer(config)
+        _ENGINES[key] = engine
+    return engine
 
 
 async def summarize_async(text: str, config: SummarizerConfig) -> SummaryResult:

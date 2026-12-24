@@ -39,6 +39,18 @@ def make_engine(
     return IterativeSummarizer(make_engine_config(**config_overrides), client=client)
 
 
+class TestClientReuse:
+    def test_get_client_returns_the_same_instance(self) -> None:
+        # Регрессия B3/E5: _get_client создавал новый CachedAsyncOpenAI (с новым
+        # RateLimiter) на каждый вызов — уровни иерархии и параллельные
+        # документы не делили лимиты клиента.
+        engine = IterativeSummarizer(make_engine_config(), client=None)
+        first = engine._get_client()  # noqa: SLF001
+        second = engine._get_client()  # noqa: SLF001
+        assert first is second
+        assert isinstance(first, CachedAsyncOpenAI)
+
+
 class TestSinglePass:
     async def test_returns_fixed_text_with_usage(self) -> None:
         async def handler(request: httpx.Request) -> httpx.Response:
@@ -179,7 +191,8 @@ class TestSinglePass:
         engine = IterativeSummarizer(config)
         engine._get_client()
         engine._get_client()
-        assert len(seen) == 2
+        # Один клиент на движок: фабрика вызывается один раз, кэш — общий
+        assert len(seen) == 1
         assert seen[0] is seen[1]  # the cache is built once, not per call
 
 

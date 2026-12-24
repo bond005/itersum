@@ -59,3 +59,20 @@ def test_engine_factory_builds_the_summarizer() -> None:
     from itersum.core.summarizer import IterativeSummarizer
 
     assert isinstance(api_module._engine(make_config()), IterativeSummarizer)
+
+
+def test_engine_is_shared_per_config() -> None:
+    # Регрессия B3/E5: на каждый вызов создавался новый движок с новым
+    # RateLimiter — при 50 параллельных документах harness'а лимиты клиента
+    # (4 одновременных, 60/мин) не действовали глобально, и сервер получал
+    # ~200 одновременных запросов.
+    config = make_config()
+    assert api_module._engine(config) is api_module._engine(config)
+
+
+def test_engine_is_not_shared_across_configs() -> None:
+    assert api_module._engine(make_config()) is not api_module._engine(
+        SummarizerConfig(
+            max_input_tokens=4096, client=ClientConfig(model="gpt-4o-mini")
+        )
+    )
