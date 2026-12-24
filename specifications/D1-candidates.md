@@ -21,9 +21,11 @@ class CandidateResult:
     retried: bool                    # chosen from the recovery attempt
     completions: tuple[Completion, ...]  # every successful response (rejected included)
     rejected: tuple[str, ...]        # reasons of the discarded candidates
+    warnings: tuple[str, ...]        # accepted-with-warning notices (final fold, E6-D1)
 ```
 
 - Rejection order: empty → truncation → final-sentence repetition. The repetition check normalizes whitespace and counts the trailing run of identical sentences via `split_sentences`; a run of 3 or more rejects. Truncation is `counter(text) == max_completion_tokens` (counter-based, no dependence on the server's usage field).
+- **Final-fold exception (E6-D1).** `select(..., final=True)` — used by the final fold — does not treat a completion of exactly `max_completion_tokens` tokens as a rejection: the task budget is a hard cap (lm-eval `max_gen_toks`, 512/1200/128 per §9.1), and a summary reaching it is accepted with a warning `"final summary reached the completion limit (N tokens); the output may be truncated"` recorded in `CandidateResult.warnings`. Intermediate fold candidates keep the truncation rejection — a truncated intermediate summary loses content. Decided 2026-12-24: on the EN ladder, cap-hit rejection emptied 35% of longbench_gov_report, violating the E9 "reject ≤ 5%" acceptance.
 - The winner for now is the **first non-rejected candidate in temperature order**; generation is **lazy** — it stops at the first valid candidate (D4 replaces this with scoring, which requires generating all N). The temperature cycling is therefore observable through rejected candidates.
 - Every successful response (chosen or rejected) contributes to `LevelUsage`; network-failed attempts contribute nothing.
 - `CandidateSelector.select(messages, temperatures)` keeps the C4 network-retry per attempt (one retry at temperature 0.2). The rejection recovery is separate: after all N candidates were rejected, one more candidate is generated at 0.2; `AllCandidatesRejectedError` lists the reasons when it fails too.
@@ -38,6 +40,7 @@ class CandidateResult:
 5. Exhaustion: all N candidates and the recovery candidate are defective → `AllCandidatesRejectedError` with the reasons.
 6. Recovery after rejection: N rejected candidates, then a valid one at temperature 0.2 → chosen with `retried=True`; the captured temperatures end with `0.2`.
 7. Engine level: `process_level` with `n_candidates=3`, 2 chunks, the first candidate of each chunk rejected → 4 requests in total, summaries come from the chosen candidates, captured temperatures cycle `(0.3, 0.7)` per chunk.
+8. Final fold: `select(..., final=True)` with a candidate of exactly `max_completion_tokens` tokens → accepted, the result carries the truncation warning; the same candidate with `final=False` → rejected.
 8. Final fold: the single-step path with `n_candidates_final=3` and a rejected first candidate sends 2 requests for the final fold.
 9. N=1 still rejects: a single empty candidate falls back to the 0.2 recovery (the C4 network-retry behavior is unchanged for N=1).
 

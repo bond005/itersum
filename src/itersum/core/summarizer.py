@@ -134,6 +134,7 @@ class IterativeSummarizer:
             merged_tokens = counter.count(merged)
             warnings.append("final fold input truncated to usable tokens (A2 D2b)")
         final_result = await self._final_pass(merged, counter)
+        warnings.extend(final_result.warnings)
         final_completions = final_result.completions
         final_usage = LevelUsage(
             level=level + 1,
@@ -249,6 +250,7 @@ class IterativeSummarizer:
     async def _summarize_single(self, text: str, counter: TokenCounter) -> SummaryResult:
         result = await self._final_pass(text, counter)
         warnings = self._base_warnings(counter)
+        warnings.extend(result.warnings)
         warnings.extend(self._cache_warnings())
         completions = result.completions
         usage = UsageStats(
@@ -315,6 +317,7 @@ class IterativeSummarizer:
                 {"role": "user", "content": prompt},
             ],
             config.temperatures_for(config.n_candidates_final),
+            final=True,
         )
 
     def _next_level_chunks(

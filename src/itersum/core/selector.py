@@ -60,6 +60,7 @@ class CandidateResult:
     rejected: tuple[str, ...]
     accepted: int = 0
     scores: tuple[CandidateScore, ...] = ()
+    warnings: tuple[str, ...] = ()
 
 
 class CandidateSelector:
@@ -79,20 +80,31 @@ class CandidateSelector:
         self._language = language
         self._composite = composite
 
+    def _truncation_warning(self) -> str:
+        return (
+            f"final summary reached the completion limit "
+            f"({self._config.max_completion_tokens} tokens); the output may be truncated"
+        )
+
     async def select(
         self,
         messages: list[dict[str, str]],
         temperatures: tuple[float, ...],
+        final: bool = False,
     ) -> CandidateResult:
         """Generate all candidates at `temperatures`, reject defective ones and
         select the winner by the composite score (I4: ties resolve to the lower
         temperature index). With one accepted candidate scoring is skipped; if
         all are rejected, one recovery candidate runs at temperature 0.2 (N=1);
         a rejected recovery candidate raises `AllCandidatesRejectedError`.
+
+        ``final=True`` is the final-fold call (E6-D1): a completion of exactly
+        `max_completion_tokens` tokens is accepted with a warning instead of
+        being rejected, because the task budget is a hard cap.
         """
         completions: list[Completion] = []
         rejected: list[str] = []
-        accepted: list[tuple[float, Completion, bool]] = []
+        accepted: list[tuple[float, Completion, bool, tuple[str, ...]]] = []
         for temperature in temperatures:
             completion, network_retried = await self._complete_once(messages, temperature)
             completions.append(completion)
@@ -100,7 +112,11 @@ class CandidateSelector:
                 completion.text, self._config.max_completion_tokens, self._counter
             )
             if reason is None:
-                accepted.append((temperature, completion, network_retried))
+                accepted.append((temperature, completion, network_retried, ()))
+            elif final and reason == "truncated":
+                accepted.append(
+                    (temperature, completion, network_retried, (self._truncation_warning(),))
+                )
             else:
                 rejected.append(reason)
         if not accepted:
@@ -117,28 +133,38 @@ class CandidateSelector:
                     rejected=tuple(rejected),
                     accepted=0,
                 )
+            if final and reason == "truncated":
+                return CandidateResult(
+                    text=completion.text,
+                    retried=True,
+                    completions=tuple(completions),
+                    rejected=tuple(rejected),
+                    accepted=0,
+                    warnings=(self._truncation_warning(),),
+                )
             rejected.append(reason)
             raise AllCandidatesRejectedError(
                 "all candidates were rejected and the recovery candidate failed "
                 f"(reasons: {', '.join(rejected)})"
             )
         if len(accepted) == 1:
-            temperature, completion, network_retried = accepted[0]
+            temperature, completion, network_retried, warnings = accepted[0]
             return CandidateResult(
                 text=completion.text,
                 retried=network_retried,
                 completions=tuple(completions),
                 rejected=tuple(rejected),
                 accepted=1,
+                warnings=warnings,
             )
         if self._composite is None:
             self._composite = CompositeScorer(self._config, self._language)
         scored = await self._composite.score_batch(
-            [completion.text for _, completion, _ in accepted]
+            [completion.text for _, completion, _, _ in accepted]
         )
         scores: list[CandidateScore] = []
         best_index = 0
-        for index, ((temperature, _, _), (grammar, readability, composite)) in enumerate(
+        for index, ((temperature, _, _, _), (grammar, readability, composite)) in enumerate(
             zip(accepted, scored, strict=True)
         ):
             scores.append((temperature, grammar, readability, composite))
@@ -152,6 +178,7 @@ class CandidateSelector:
             rejected=tuple(rejected),
             accepted=len(accepted),
             scores=tuple(scores),
+            warnings=winner[3],
         )
 
     async def _complete_once(
