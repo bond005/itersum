@@ -1,0 +1,13 @@
+{
+  "ru_rouge2": 0.06113326064348419,
+  "en_rouge2": 0.19606364696151315,
+  "ru_bertscore": 0.7601226747035981,
+  "ru_bertscore_baseline": 0.7574392139911652,
+  "en_bertscore": 0.7530119116023436,
+  "en_bertscore_baseline": 0.7418088660401813,
+  "rejected": null,
+  "accepted": null,
+  "radgraph": null,
+  "radgraph_baseline": null,
+  "medical_blocked": true
+}

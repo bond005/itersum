@@ -64,10 +64,13 @@ remain operational steps (see "Remaining" below).
 
 ## Remaining (operational, not code)
 
-1. E8: run the four unrestricted medical tasks (`mts_dialog`, `meqsum`,
-   `mediqa_qa2019`, `meddialog_qsumm`) now that the paired run released the
-   endpoint; `mimic_repsum` stays BLOCKED.
-2. E9: feed the measured numbers (E1 discriminative subset, E6 ladder, E7 RU)
-   into `scripts/make_reports.py` and publish `reports/E9-thresholds.md`.
-3. Housekeeping: commit the report artifacts and push `main` (24 commits ahead
-   of `origin/main`).
+1. E8: the four unrestricted medical tasks (`mts_dialog`, `meqsum`,
+   `mediqa_qa2019`, `meddialog_qsumm`) are running per task against the
+   freed endpoint (attempt 3 — see the E8 report for the run ledger);
+   `mimic_repsum` stays BLOCKED.
+2. E9: done — `reports/thresholds/E9-thresholds.md` (+ru) with the pass/fail
+   matrix. Verdict: EN passes (ROUGE-2 0.1961, BERTScore +0.0112); RU misses
+   both quality thresholds (ROUGE-2 0.0611, BERTScore +0.0027); rejection
+   NOT-RUN (counters post-date the runs); RadGraph BLOCKED.
+3. Housekeeping: commit the report artifacts and push `main` (now 27 commits
+   ahead of `origin/main`).
