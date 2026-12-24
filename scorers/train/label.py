@@ -7,8 +7,10 @@ spaCy TextCategorizer принимает только жёсткие метки)
 from __future__ import annotations
 
 import random
+from typing import Any
 
 from itersum.exceptions import InvalidConfigError
+from itersum.scoring.proxy_ru import proxy_readability
 
 _POSITIVE_SHARE_MIN = 0.20
 _POSITIVE_SHARE_MAX = 0.80
@@ -50,3 +52,116 @@ def readability_probability(score: float) -> float:
     if not 1.0 <= score <= 20.0:
         raise InvalidConfigError(f"readability score {score} outside [1, 20]")
     return (20.0 - score) / 19.0
+
+
+# -- скоринг учителей для разметки (F1-D1) --
+
+
+_GRAMMAR_TEACHERS: dict[str, tuple[str, str]] = {
+    # модель → (id модели HF, имя позитивного класса по id2label; D2-реестр)
+    "grammar_en": ("agentlans/snowflake-arctic-xs-grammar-classifier", "grammatical"),
+    "grammar_ru": ("s-nlp/ruRoberta-large-RuCoLa-v1", "acceptable"),
+}
+_READABILITY_EN_TEACHER = "agentlans/deberta-v3-base-readability-v2"
+_TEACHER_BATCH = 32
+_TEACHER_MAX_LENGTH = 512
+
+_LICENSE_MARKERS = ("Apache-2.0", "RuCoLA")
+
+
+def check_license_marker(path: str) -> None:
+    """Ворота лицензии RU-грамматики (F1-D1): файл отчёта обязан нести
+    доказательную цепочку (Apache-2.0 + RuCoLA). Без него ``grammar_ru`` не
+    строится — аналог ``--allow-mimic`` в ``run_med_eval.py``.
+    """
+    from pathlib import Path
+
+    marker = Path(path)
+    if not marker.is_file():
+        raise InvalidConfigError(
+            f"license marker {marker} not found: record the RuCoLA license "
+            "evidence in the F1 report before building grammar_ru (F1-D1)"
+        )
+    text = marker.read_text(encoding="utf-8")
+    missing = [token for token in _LICENSE_MARKERS if token not in text]
+    if missing:
+        raise InvalidConfigError(
+            f"license marker {marker} lacks {missing}: the RuCoLA evidence "
+            "section (Apache-2.0 repository, third-party text caveat) must be "
+            "recorded in the F1 report before building grammar_ru (F1-D1)"
+        )
+
+
+def _load_classifier(model_id: str, device: int) -> Any:
+    from transformers import pipeline  # type: ignore[import-not-found]  # ленивый extra
+
+    return pipeline("text-classification", model=model_id, device=device)
+
+
+def score_teacher(
+    model: str,
+    sentences: list[str],
+    batch: int = _TEACHER_BATCH,
+    device: int = -1,
+    license_marker: str = "reports/F1-distillation.md",
+    readability_ru_mapping: Any = None,
+) -> list[float]:
+    """Вероятности позитивного класса учителя для каждого предложения (F1-D1).
+
+    ``grammar_ru``/``grammar_en`` — позитивный класс из D2-реестра по точному
+    совпадению с ``id2label``; ``readability_en`` — инверсия шкалы 1–20
+    (``readability_probability``); ``readability_ru`` — прокси-скор,
+    пропущенный через ``readability_ru_mapping`` (монотонная калибровка,
+    подогнанная по окну доли; по умолчанию тождество с отсечением [0, 1]).
+    """
+    if model not in ("grammar_ru", "grammar_en", "readability_ru", "readability_en"):
+        raise InvalidConfigError(
+            f"score_teacher: unknown model {model!r}; expected one of "
+            "grammar_ru, grammar_en, readability_ru, readability_en"
+        )
+    if not sentences:
+        return []
+    if model == "grammar_ru":
+        check_license_marker(license_marker)
+    if model.startswith("grammar"):
+        model_id, positive = _GRAMMAR_TEACHERS[model]
+        loaded = _load_classifier(model_id, device)
+        labels = set(loaded.model.config.id2label.values())
+        if positive not in labels:
+            raise InvalidConfigError(
+                f"score_teacher: positive label {positive!r} missing from "
+                f"{model_id} id2label ({sorted(labels)})"
+            )
+        outputs = loaded(
+            sentences,
+            top_k=len(labels),
+            batch_size=batch,
+            max_length=_TEACHER_MAX_LENGTH,
+            truncation=True,
+        )
+        return [
+            float(next(entry["score"] for entry in group if entry["label"] == positive))
+            for group in outputs
+        ]
+    if model == "readability_en":
+        loaded = _load_classifier(_READABILITY_EN_TEACHER, device)
+        outputs = loaded(
+            sentences,
+            top_k=None,
+            batch_size=batch,
+            max_length=_TEACHER_MAX_LENGTH,
+            truncation=True,
+        )
+        return [readability_probability(float(group[0]["score"])) for group in outputs]
+    def default_mapping(score: float) -> float:
+        return max(0.0, min(1.0, score))
+
+    mapping = readability_ru_mapping or default_mapping
+    probabilities = [mapping(proxy_readability(sentence)) for sentence in sentences]
+    for probability in probabilities:
+        if not 0.0 <= probability <= 1.0:
+            raise InvalidConfigError(
+                f"score_teacher: readability_ru_mapping returned {probability}, "
+                "outside [0, 1] — the calibration must map to probabilities"
+            )
+    return probabilities
