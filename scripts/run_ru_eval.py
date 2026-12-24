@@ -59,7 +59,12 @@ def main() -> int:
             data = json.loads(line)
             documents.append(
                 PairedDocument(
-                    id=str(data["id"]), text=str(data["text"]), reference=str(data["reference"])
+                    id=str(data["id"]),
+                    text=str(data["text"]),
+                    # эталон Gazeta — редакторский реферат датасета (поле summary,
+                    # решение E7-D1 от 24.12.2026); поле reference допустимо как
+                    # переопределение
+                    reference=str(data.get("reference", data.get("summary", ""))),
                 )
             )
 
