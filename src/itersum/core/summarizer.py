@@ -317,7 +317,6 @@ class IterativeSummarizer:
                 {"role": "user", "content": prompt},
             ],
             config.temperatures_for(config.n_candidates_final),
-            final=True,
         )
 
     def _next_level_chunks(

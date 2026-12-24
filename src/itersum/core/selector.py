@@ -82,7 +82,7 @@ class CandidateSelector:
 
     def _truncation_warning(self) -> str:
         return (
-            f"final summary reached the completion limit "
+            f"candidate reached the completion limit "
             f"({self._config.max_completion_tokens} tokens); the output may be truncated"
         )
 
@@ -90,7 +90,6 @@ class CandidateSelector:
         self,
         messages: list[dict[str, str]],
         temperatures: tuple[float, ...],
-        final: bool = False,
     ) -> CandidateResult:
         """Generate all candidates at `temperatures`, reject defective ones and
         select the winner by the composite score (I4: ties resolve to the lower
@@ -98,9 +97,9 @@ class CandidateSelector:
         all are rejected, one recovery candidate runs at temperature 0.2 (N=1);
         a rejected recovery candidate raises `AllCandidatesRejectedError`.
 
-        ``final=True`` is the final-fold call (E6-D1): a completion of exactly
-        `max_completion_tokens` tokens is accepted with a warning instead of
-        being rejected, because the task budget is a hard cap.
+        A completion of exactly `max_completion_tokens` tokens is **accepted
+        with a warning**, not rejected: under lm-eval task budgets the cap is
+        the target length, not a defect signal (D1 revision 2026-12-24).
         """
         completions: list[Completion] = []
         rejected: list[str] = []
@@ -111,12 +110,11 @@ class CandidateSelector:
             reason = reject_candidate(
                 completion.text, self._config.max_completion_tokens, self._counter
             )
-            if reason is None:
-                accepted.append((temperature, completion, network_retried, ()))
-            elif final and reason == "truncated":
-                accepted.append(
-                    (temperature, completion, network_retried, (self._truncation_warning(),))
+            if reason is None or reason == "truncated":
+                candidate_warnings: tuple[str, ...] = (
+                    (self._truncation_warning(),) if reason == "truncated" else ()
                 )
+                accepted.append((temperature, completion, network_retried, candidate_warnings))
             else:
                 rejected.append(reason)
         if not accepted:
@@ -125,22 +123,17 @@ class CandidateSelector:
             reason = reject_candidate(
                 completion.text, self._config.max_completion_tokens, self._counter
             )
-            if reason is None:
-                return CandidateResult(
-                    text=completion.text,
-                    retried=True,
-                    completions=tuple(completions),
-                    rejected=tuple(rejected),
-                    accepted=0,
+            if reason is None or reason == "truncated":
+                candidate_warnings = (
+                    (self._truncation_warning(),) if reason == "truncated" else ()
                 )
-            if final and reason == "truncated":
                 return CandidateResult(
                     text=completion.text,
                     retried=True,
                     completions=tuple(completions),
                     rejected=tuple(rejected),
                     accepted=0,
-                    warnings=(self._truncation_warning(),),
+                    warnings=candidate_warnings,
                 )
             rejected.append(reason)
             raise AllCandidatesRejectedError(

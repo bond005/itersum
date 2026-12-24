@@ -143,27 +143,25 @@ class TestSelector:
         assert result.rejected == ("empty", "repeated-final-sentence")
         assert len(result.completions) == 3
 
-    async def test_final_accepts_cap_hit_with_warning(self) -> None:
+    async def test_cap_hit_is_accepted_with_warning(self) -> None:
         config = make_config(n_candidates=1)
         selector, _ = make_selector(config, [text_with_tokens(512)])
-        result = await selector.select(messages(), config.temperatures_for(1), final=True)
+        result = await selector.select(messages(), config.temperatures_for(1))
         assert result.text == text_with_tokens(512)
         assert result.rejected == ()
         assert result.warnings == (
-            "final summary reached the completion limit (512 tokens); "
+            "candidate reached the completion limit (512 tokens); "
             "the output may be truncated",
         )
 
-    async def test_final_false_rejects_cap_hit(self) -> None:
+    async def test_cap_hit_does_not_trigger_recovery(self) -> None:
+        # Упор в потолок — не дефект: восстановление не запускается,
+        # кандидат принимается с предупреждением.
         config = make_config(n_candidates=1)
-        selector, temperatures = make_selector(config, [text_with_tokens(512), "итог."])
+        selector, temperatures = make_selector(config, [text_with_tokens(512)])
         result = await selector.select(messages(), config.temperatures_for(1))
-        # не финальная свёртка: обрыв — брак, далее восстановление
-        assert result.text == "итог."
-        assert result.retried is True
-        assert result.rejected == ("truncated",)
-        assert result.warnings == ()
-        assert temperatures == [0.3, 0.2]
+        assert result.retried is False
+        assert temperatures == [0.3]
 
     async def test_all_rejected_raises(self) -> None:
         config = make_config(n_candidates=2)
