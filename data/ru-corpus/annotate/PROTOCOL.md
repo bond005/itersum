@@ -24,8 +24,9 @@ directly on how carefully you write.
 
 ## Summary rules
 
-- **Length**: at most 500 tokens — roughly 250–350 words, half a page at
-  most. Shorter is fine, longer is not.
+- **Length**: at most **350 words** (about one page of text). Shorter is
+  fine, longer is not. No token counting is needed — length is checked
+  automatically.
 - **Facts only**: the document's content. No judgments ("the document is
   good"), no commentary, no recommendations, no personal opinions.
 - **Your own words**: a coherent paraphrase. Do not copy whole phrases from
@@ -71,7 +72,7 @@ forbidden.
 - **Adjudicator** (one per document): reads the document and both
   summaries, then writes the final reference into `final.md` — keep one
   summary entirely, merge parts of both, or rewrite. No judgments; the
-  500-token limit stays.
+  350-word limit stays.
 
 ## FAQ
 
