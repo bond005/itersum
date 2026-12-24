@@ -227,6 +227,11 @@ __marimo__/
 # LLM response cache (RAGU pattern)
 llm_cache/
 
+# E6 local ladder data: raw InfiniteBench jsonl and converted parquet
+# (provenance and hashes are committed in data/ladder-data/infinitebench/meta.json)
+data/ladder-data/*.jsonl
+data/ladder-data/*.parquet
+
 # mutation testing artifacts (reports/<ID>-mutatest.md is the canonical report)
 reports/mutatest2.*
 reports/mutatest2.rst

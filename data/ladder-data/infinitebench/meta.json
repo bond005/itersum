@@ -1,0 +1,11 @@
+{
+  "dataset": "xinrongzhang2022/InfiniteBench",
+  "commit": "90f0394333616266d9fe85824ceaf505093cbaa5",
+  "source_url": "https://huggingface.co/datasets/xinrongzhang2022/InfiniteBench/resolve/90f0394333616266d9fe85824ceaf505093cbaa5/longbook_sum_eng.jsonl",
+  "downloaded": "2026-12-24",
+  "raw_jsonl_sha256": "4e4279cc06c07778f646cda1335755cf5ccdcc38fe9c8a62f1631642fc031027",
+  "parquet_sha256": "e65e742e5464a98660ac6e32c958fb144ed17997b598a4ec51e090b92e825998",
+  "conversion_script": "scripts/prepare_longbook_data.py",
+  "rows": 103,
+  "note": "Скриптовый датасет на закреплённом коммите не читается datasets >= 3.0 и не имеет parquet-экспорта; сырой jsonl скачан с коммита и конвертирован в parquet локально. Бинарные файлы в git не хранятся (см. .gitignore); для воспроизведения перескачать по source_url и сверить sha256."
+}

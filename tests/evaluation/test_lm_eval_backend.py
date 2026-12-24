@@ -148,13 +148,18 @@ def test_missing_lm_eval_raises_pinned_revision(monkeypatch: pytest.MonkeyPatch)
         backend._load_lm_eval()  # noqa: SLF001 — the guarded entry point
 
 
-# -- include-pack templates (E5 example 5) --
+# -- локальная задача longbook_sum_eng (E6 example 5) --
 
 
 def test_include_pack_yaml_contract() -> None:
     longbook = (TASKS_DIR / "longbook_sum_eng.yaml").read_text(encoding="utf-8")
-    assert "include: infinitebench_longbook_sum_en" in longbook
-    assert "test_split: longbook_sum_eng" in longbook
+    # Самодостаточная локальная задача (вместо include-пака — отклонение
+    # записано в E6-D1): json/parquet-билдер, локальный файл данных и
+    # нативная метрика rougeLsum.
+    assert "dataset_path: parquet" in longbook
+    assert "data_files: data/ladder-data/infinitebench/longbook_sum_eng.parquet" in longbook
+    assert "test_split: train" in longbook
+    assert "process_results: !function utils.process_results_rouge" in longbook
     # QMSum needs no override: the native longbench_qmsum task already renders
     # the query into doc_to_text (verified against the pinned harness).
     assert not (TASKS_DIR / "qmsum_query.yaml").exists()
