@@ -1,9 +1,18 @@
-"""E3: windowed BERTScore for long outputs (spec v1.4 §7.6, long-input limit).
+"""E3 (E3-D5): chunked full-matrix BERTScore for long pairs.
 
-Summaries longer than the embedder's 512-token limit are segmented into
-510-token windows with stride 460 (overlap 50); window pairs are scored by the
-E2 scorer and aggregated into a length-weighted F1. Окна считаются в токенах
-того же токенизатора, которым эмбеддит скорер.
+Pairs longer than the embedder's 512-token limit are scored by chunking each
+side into model-sized pieces with overlap, assembling one embedding matrix per
+side (every token contributes exactly one row; overlap tokens take the row
+from the most central chunk), and running the paper's greedy token matching
+(arxiv 1904.09675) over the complete token sets: precision = mean over
+candidate tokens of the max cosine to a reference token, recall = the
+symmetric mean over reference tokens, F1 = 2PR/(P+R). The retired windowed
+algorithm (E3-D1..D4) is kept in the spec as the historical record.
+
+Чанки считаются в токенах того же токенизатора, которым эмбеддит скорер;
+материализуется матрица сходств float32 (наши пары не длиннее нескольких
+тысяч токенов на сторону). Rescale применяет вызывающий (E4-D2) — функция
+возвращает сырой F1.
 """
 
 from __future__ import annotations
@@ -13,9 +22,9 @@ from typing import Any
 
 from itersum.exceptions import InvalidConfigError
 
-WINDOW = 510
-STRIDE = 460
-_WINDOWED_TAG = f"bertscore-windowed:{WINDOW}/{STRIDE}"
+CHUNK = 510
+OVERLAP = 50
+_CHUNKED_TAG = f"bertscore-chunked:{CHUNK}/{OVERLAP}"
 
 
 def safe_token_ids(tokenizer: Any, text: str) -> list[Any]:
@@ -31,123 +40,197 @@ def safe_token_ids(tokenizer: Any, text: str) -> list[Any]:
 
 def safe_token_count(tokenizer: Any, text: str) -> int:
     """Число токенов СО спецсимволами — тот же счёт, которым BERTScorer
-    проверяет лимит 512 (решение об окнах обязано совпадать с ним)."""
+    проверяет лимит 512 (решение о чанках обязано совпадать с ним)."""
     limit = getattr(tokenizer, "model_max_length", None)
     if limit is not None and limit > 10**8:
         tokenizer.model_max_length = 10**7
     return len(tokenizer.encode(text, add_special_tokens=True))
 
 
-def _windows_and_weights(
-    token_ids: Sequence[Any], window: int, stride: int
-) -> tuple[list[list[Any]], list[int]]:
-    """Нарезать токены на окна и вычислить novel-веса (E3-D2).
-
-    Окно i занимает позиции ``[stride·i, min(stride·i + window, L))``;
-    перекрытие засчитывается более раннему окну, поэтому novel-участок окна i
-    начинается в ``stride·i + (window − stride)`` при i > 0. Веса (длины
-    novel-участков) в сумме дают длину текста.
-    """
-    length = len(token_ids)
+def _chunk_spans(length: int, chunk: int, stride: int) -> list[tuple[int, int]]:
+    """Полупромежутки чанков: ``[stride·i, min(stride·i + chunk, length))``
+    (E3-D5). Сторона ≤ chunk токенов — один чанк; пустая — ноль чанков."""
     if length == 0:
-        return [], []
-    if length <= window:
-        return [list(token_ids)], [length]
-    overlap = window - stride
-    windows: list[list[Any]] = []
-    novels: list[int] = []
+        return []
+    spans: list[tuple[int, int]] = []
     start = 0
     while start < length:
-        end = min(start + window, length)
-        windows.append(list(token_ids[start:end]))
-        novel_start = start + (overlap if start > 0 else 0)
-        novels.append(end - novel_start)
+        end = min(start + chunk, length)
+        spans.append((start, end))
+        if end == length:
+            break
         start += stride
-    return windows, novels
+    return spans
 
 
-def _aligned_pairs(candidate_windows: int, reference_windows: int) -> list[tuple[int, int]]:
-    """Пропорциональное выравнивание неравного числа окон (E3-D3).
+def _dedup_provenance(length: int, spans: Sequence[tuple[int, int]]) -> list[int]:
+    """Для каждой позиции — индекс чанка, дающего её строку (E3-D5).
 
-    Окно кандидата i связывается с окнами эталона
-    ``j ∈ [⌊i·R/C⌋, ⌈(i+1)·R/C⌉)`` — обе стороны покрыты полностью.
+    Перекрытие отдаётся более центральному чанку: максимизируется
+    ``min(p − start, end − p)``; при равенстве остаётся более ранний чанк.
     """
-    pairs: list[tuple[int, int]] = []
-    for i in range(candidate_windows):
-        low = (i * reference_windows) // candidate_windows
-        high = -((-(i + 1) * reference_windows) // candidate_windows)  # ceil
-        pairs.extend((i, j) for j in range(low, high))
-    return pairs
+    provenance: list[int | None] = [None] * length
+    for chunk_index, (start, end) in enumerate(spans):
+        for position in range(start, end):
+            current = provenance[position]
+            if current is None:
+                provenance[position] = chunk_index
+                continue
+            old_start, old_end = spans[current]
+            old_centrality = min(position - old_start, old_end - position)
+            new_centrality = min(position - start, end - position)
+            if new_centrality > old_centrality:
+                provenance[position] = chunk_index
+    return [index for index in provenance if index is not None]
 
 
-def _aggregate(
-    pair_f1: Sequence[float],
-    cand_novels: Sequence[int],
-    ref_novels: Sequence[int],
-    pairs: Sequence[tuple[int, int]],
-) -> float:
-    """Длина-взвешенная свёртка оконных F1 с перенормировкой весов пар (E3-D4)."""
-    cand_total = sum(cand_novels)
-    ref_total = sum(ref_novels)
-    weighted = 0.0
-    weight_sum = 0.0
-    for (i, j), f1 in zip(pairs, pair_f1, strict=False):
-        weight = (cand_novels[i] / cand_total) * (ref_novels[j] / ref_total)
-        weighted += weight * f1
-        weight_sum += weight
-    return weighted / weight_sum if weight_sum > 0.0 else 0.0
+def _side_plan(
+    ids: Sequence[Any],
+    spans: Sequence[tuple[int, int]],
+    provenance: Sequence[int],
+    tokenizer: Any,
+) -> tuple[list[list[Any]], list[tuple[int, int]]]:
+    """Собрать чанк-списки ID со спецсимволами и план строк стороны (E3-D5).
+
+    Строки по порядку: ``[CLS чанка 0]`` + содержательные позиции по порядку
+    (дедуплицированные) + ``[SEP последнего чанка]``. Для стороны из одного
+    чанка сборка тождественна ``tokenizer.encode(text, add_special_tokens=True)``.
+    """
+    builder = getattr(tokenizer, "build_inputs_with_special_tokens", None)
+    if builder is None:
+        cls = (
+            tokenizer.cls_token_id
+            if tokenizer.cls_token_id is not None
+            else tokenizer.bos_token_id
+        )
+        sep = (
+            tokenizer.sep_token_id
+            if tokenizer.sep_token_id is not None
+            else tokenizer.eos_token_id
+        )
+
+        def builder(ids: Sequence[Any]) -> list[Any]:
+            return [cls, *ids, sep]
+
+    chunks = [list(builder(ids[start:end])) for start, end in spans]
+    plan: list[tuple[int, int]] = [(0, 0)]  # CLS первого чанка
+    for position in range(len(ids)):
+        chunk_index = provenance[position]
+        start = spans[chunk_index][0]
+        plan.append((chunk_index, 1 + position - start))
+    plan.append((len(chunks) - 1, len(chunks[-1]) - 1))  # SEP последнего чанка
+    return chunks, plan
 
 
-def _windowed_score(
+def _embed_batch(scorer: Any, batch_ids: list[list[Any]]) -> tuple[Any, Any]:
+    """Эмбеддить батч чанков конвейером bert_score (E3-D5).
+
+    Возвращает ``(embeddings, mask)``: последнее скрытое состояние усечённой
+    по слоям модели скорера (той же, что использует ``scorer.score``).
+    """
+    from bert_score.utils import bert_encode, padding
+
+    pad_token = scorer._tokenizer.pad_token_id
+    padded, _, mask = padding(batch_ids, pad_token)
+    device = getattr(scorer, "device", None)
+    if device is not None:
+        padded = padded.to(device)
+        mask = mask.to(device)
+    embeddings = bert_encode(scorer._model, padded, attention_mask=mask, all_layers=False)
+    return embeddings, mask
+
+
+def _greedy_f1(
+    candidate_rows: Any,
+    reference_rows: Any,
+    candidate_weights: Sequence[float],
+    reference_weights: Sequence[float],
+) -> tuple[float, float, float]:
+    """Жадный матчинг из статьи 1904.09675 (E3-D5): сырые P, R, F1.
+
+    Веса воспроизводят idf-семантику bert_score без idf: содержательные токены
+    имеют вес 1, CLS/SEP — вес 0 (они остаются целями матчинга, но не входят
+    в агрегацию).
+    """
+    import torch
+
+    candidate_rows = torch.nn.functional.normalize(candidate_rows, dim=-1)
+    reference_rows = torch.nn.functional.normalize(reference_rows, dim=-1)
+    similarity = candidate_rows @ reference_rows.transpose(0, 1)
+    candidate_max = similarity.max(dim=1).values
+    reference_max = similarity.max(dim=0).values
+    candidate_weights_t = torch.as_tensor(
+        candidate_weights, dtype=candidate_max.dtype, device=candidate_max.device
+    )
+    reference_weights_t = torch.as_tensor(
+        reference_weights, dtype=reference_max.dtype, device=reference_max.device
+    )
+    precision = (candidate_max * candidate_weights_t).sum() / candidate_weights_t.sum()
+    recall = (reference_max * reference_weights_t).sum() / reference_weights_t.sum()
+    f1 = 2 * precision * recall / (precision + recall)
+    if torch.isnan(f1):
+        f1 = torch.zeros_like(f1)
+    return float(precision), float(recall), float(f1)
+
+
+def chunked_bertscore(
     candidate: str,
     reference: str,
     scorer: Any,
-    tokenize: Callable[[str], list[Any]],
-    decode: Callable[[list[Any]], str],
-    window: int,
-    stride: int,
-) -> float:
-    if not candidate or not reference:
-        return 0.0
-    cand_windows, cand_novels = _windows_and_weights(tokenize(candidate), window, stride)
-    ref_windows, ref_novels = _windows_and_weights(tokenize(reference), window, stride)
-    if len(cand_windows) == 1 and len(ref_windows) == 1:
-        _, _, f1 = scorer.score([candidate], [reference], verbose=False, batch_size=1)
-        return float(f1[0])
-    pairs = _aligned_pairs(len(cand_windows), len(ref_windows))
-    cand_texts = [decode(cand_windows[i]) for i, _ in pairs]
-    ref_texts = [decode(ref_windows[j]) for _, j in pairs]
-    _, _, f1 = scorer.score(cand_texts, ref_texts, verbose=False, batch_size=len(pairs))
-    return _aggregate([float(value) for value in f1], cand_novels, ref_novels, pairs)
-
-
-def windowed_bertscore(
-    candidate: str,
-    reference: str,
-    scorer: Any,
-    window: int = WINDOW,
-    stride: int = STRIDE,
     tokenize: Callable[[str], list[Any]] | None = None,
-    decode: Callable[[list[Any]], str] | None = None,
+    chunk: int = CHUNK,
+    overlap: int = OVERLAP,
 ) -> float:
-    """Оконный BERTScore пары (кандидат, эталон) (E3).
+    """Сырой F1 пары через чанковый полноматричный матчинг (E3-D5).
 
-    По умолчанию окна считаются токенизатором скорера (``scorer._tokenizer``,
-    тот же, которым эмбеддит BERTScore). Пустая сторона даёт 0.0. Обе стороны
-    короче ``window`` токенов → один вызов скорера на полных текстах.
+    Пустая сторона даёт 0.0. Токенизация — явная ``tokenize`` или токенизатор
+    скорера (``scorer._tokenizer``, тот же, которым эмбеддит BERTScore).
     """
     if not candidate or not reference:
         return 0.0
-    if tokenize is None or decode is None:
-        tokenizer = getattr(scorer, "_tokenizer", None)
-        if tokenizer is None:
-            raise InvalidConfigError(
-                "windowed BERTScore needs a scorer exposing a tokenizer "
-                "(scorer._tokenizer); pass tokenize/decode explicitly or "
-                "windowed=False to disable the long-output routing"
-            )
+    tokenizer = getattr(scorer, "_tokenizer", None)
+    if tokenizer is None:
+        raise InvalidConfigError(
+            "chunked BERTScore needs a scorer exposing a tokenizer "
+            "(scorer._tokenizer); pass tokenize explicitly or use a "
+            "bert_score BERTScorer"
+        )
+    if tokenize is None:
         def tokenize(text: str) -> Any:
             return safe_token_ids(tokenizer, text)
 
-        decode = tokenizer.decode
-    return _windowed_score(candidate, reference, scorer, tokenize, decode, window, stride)
+    candidate_ids = list(tokenize(candidate))
+    reference_ids = list(tokenize(reference))
+    if not candidate_ids or not reference_ids:
+        return 0.0
+
+    stride = chunk - overlap
+    candidate_spans = _chunk_spans(len(candidate_ids), chunk, stride)
+    reference_spans = _chunk_spans(len(reference_ids), chunk, stride)
+    candidate_provenance = _dedup_provenance(len(candidate_ids), candidate_spans)
+    reference_provenance = _dedup_provenance(len(reference_ids), reference_spans)
+    candidate_chunks, candidate_plan = _side_plan(
+        candidate_ids, candidate_spans, candidate_provenance, tokenizer
+    )
+    reference_chunks, reference_plan = _side_plan(
+        reference_ids, reference_spans, reference_provenance, tokenizer
+    )
+
+    import torch
+
+    embeddings, _ = _embed_batch(scorer, [*candidate_chunks, *reference_chunks])
+    candidate_rows = torch.stack(
+        [embeddings[chunk_index, row] for chunk_index, row in candidate_plan]
+    )
+    reference_rows = torch.stack(
+        [
+            embeddings[len(candidate_chunks) + chunk_index, row]
+            for chunk_index, row in reference_plan
+        ]
+    )
+    # Веса воспроизводят bert_score: CLS (первая строка) и SEP (последняя)
+    # имеют idf-вес 0 — они остаются целями матчинга, но не агрегируются.
+    candidate_weights = [0.0] + [1.0] * (len(candidate_plan) - 2) + [0.0]
+    reference_weights = [0.0] + [1.0] * (len(reference_plan) - 2) + [0.0]
+    _, _, f1 = _greedy_f1(candidate_rows, reference_rows, candidate_weights, reference_weights)
+    return f1

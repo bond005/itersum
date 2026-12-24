@@ -1,14 +1,25 @@
-# E3: Windowed BERTScore for long outputs
+# E3: Chunked BERTScore for long outputs
 
 [Русский](E3-windows_ru.md) · PLAN row E3 · Spec v1.4: §7.6 (long-input limit)
 
-Goal: summaries longer than the embedder's 512-token limit are scored by segmenting both sides into 510-token windows with stride 460 (overlap 50), scoring window pairs and aggregating a length-weighted F1 (`evaluation/windows.py`). The unequal-window alignment and the overlap weighting are specified here before coding, as PLAN E3 requires.
+Goal: pairs longer than the embedder's 512-token limit are scored by chunking
+each side into model-sized pieces with overlap, assembling one embedding matrix
+per side, and running the paper's greedy token matching (arxiv 1904.09675) over
+the complete token sets — precision/recall/F1 exactly as BERTScore defines them
+(`evaluation/windows.py`).
+
+> E3-D1..D4 (window-pair aggregation: 510/460 windows, proportional alignment,
+> length-weighted mean of per-pair F1s) are **retired** by E3-D5 and kept here
+> as the historical record. The chunked full-matrix scoring replaces them.
 
 ## Dependencies
 
-E2 (scorer, config hash, per-pair scoring); §7.6 long-input paragraph.
+E2 (scorer, config hash, per-pair scoring), E4 (rescale application);
+§7.6 long-input paragraph.
 
 ## Decisions (E3-D1)
+
+[Historical — the windowed algorithm retired by E3-D5.]
 
 - **Window boundaries.** Each side is tokenized with the scorer's tokenizer (the one BERTScore embeds). Window i of a side of length L spans token positions `[460·i, min(460·i + 510, L))`; text windows are decoded back from the token spans. A side of ≤ 510 tokens has exactly one window. The windowing decision counts tokens *with* special symbols (the same count BERTScorer uses against its 512 limit); the window spans themselves are built from ids without special symbols.
 - **Overlap weighting.** The 50-token overlap is credited to the *earlier* window. The novel span of window i is `[460·i + 50·(i > 0), min(460·i + 510, L))`; its weight `w_i = novel_len / L`. Weights sum to 1; every token is counted exactly once; the tail window takes the remaining tokens.
@@ -30,4 +41,84 @@ E2 (scorer, config hash, per-pair scoring); §7.6 long-input paragraph.
 
 ## Acceptance (PLAN E3)
 
-For 510/511/1200-token candidates and a short reference verify tail coverage and agreement with hand calculations.
+For 510/511/1200-token candidates and a short reference verify tail coverage
+and agreement with hand calculations (now DICE-based via one-hot stub
+embeddings, examples 1–2 below); the short-pair equivalence (example 6) is the
+correctness gate for the chunked path.
+
+## Decision (E3-D5): chunked full-matrix matching (2026-12-25)
+
+- **Principle.** For a pair longer than the embedder limit, each side is
+  chunked into model-sized pieces with overlap; every token of the full side
+  contributes exactly one embedding row (overlap tokens take the row from the
+  most central chunk). The two full token-embedding matrices are then scored
+  with the paper's greedy matching: precision = mean over candidate tokens of
+  the max cosine to a reference token; recall = the symmetric mean over
+  reference tokens; F1 = 2PR/(P+R). Distant tokens can now match each other and
+  no token is double-counted — both defects of the retired windowed algorithm.
+- **Chunk geometry.** Content tokens only (no specials). Chunk i of a side of
+  length L spans content positions `[460·i, min(460·i + 510, L))`:
+  `CHUNK = 510`, `OVERLAP = 50`, stride 460. A side of ≤ 510 tokens is one
+  chunk. The routing decision counts tokens *with* specials, as before.
+- **Overlap dedup.** Position p covered by several chunks: keep the chunk
+  maximizing `min(p − start, end − p)` (distance to the nearer chunk edge);
+  ties go to the earliest chunk. Deterministic; every position contributes
+  exactly one row.
+- **Assembly per side.** Rows in order: `[CLS of chunk 0]` + content positions
+  in order (deduped) + `[SEP of the last chunk]`. For a single-chunk side this
+  equals `tokenizer.encode(text, add_special_tokens=True)` identically — the
+  property that makes the long path exactly equal to the official scorer on
+  short pairs.
+- **Embedding.** All chunks of a pair are embedded in one batch through
+  bert_score's own pipeline (`bert_encode` over the scorer's layer-truncated
+  model — the same model `scorer.score` uses; pinned bert-score 0.3.13). The
+  assembled matrix contains no padding rows.
+- **Matching.** L2-normalize rows; `sim = cand · refᵀ` (float32,
+  materialized — our pairs are ≤ a few thousand tokens per side, ≈ 36 MB at
+  3k×3k; block-wise maxima are the documented fallback if that ever grows).
+  Precision = mean over candidate content rows of the row max; recall = mean
+  over reference content rows of the column max; F1 = 2PR/(P+R); NaN → 0.0;
+  empty side → 0.0. The CLS/SEP rows stay in the matrix as matching targets
+  but carry zero weight in the aggregation — bert_score's idf semantics with
+  idf off (its scorer sets `idf[CLS] = idf[SEP] = 0`, every other token 1).
+- **Rescale stays outside the long path.** `chunked_bertscore` returns the raw
+  F1; the caller applies the configured rescale uniformly to both paths
+  (E4-D2). The short path therefore stops relying on bert_score's internal
+  rescale as well — one rescale implementation for both.
+- **Routing and cache.** `_bertscore_values` routes to the chunked path when
+  `max(candidate, reference) > CHUNK`; the cache tag `bertscore-chunked:510/50`
+  replaces `bertscore-windowed:510/460`; stale windowed entries are ignored.
+- **API.** `windowed_bertscore` is replaced by `chunked_bertscore` (same
+  signature pattern: explicit tokenize/decode or the scorer's tokenizer). The
+  evaluation extras are pre-release; no external consumers.
+- **Known approximation.** For multi-chunk sides the CLS/SEP rows come from the
+  first/last chunk (context-limited), not from a whole-text encoding — 2 rows
+  out of hundreds; recorded, not modeled.
+
+## Testable examples (E3-D5)
+
+1. Stub embedder with one-hot word embeddings: matching reduces to token
+   overlap — the CLS/SEP rows carry zero weight, so
+   `P = inter/n`, `R = inter/m`, `F1 = 2·inter/(n+m)` (the plain DICE
+   coefficient) — a 1200-token candidate vs a 40-token reference is
+   recomputable by hand.
+2. 511-token candidate: chunks `[0, 510)` and `[460, 511)`; the tail token 510
+   participates (chunk 1); per-position provenance (a provenance-marking stub)
+   matches the centrality rule: positions 460–485 keep chunk 0 (tie at 485 →
+   chunk 0), 486–510 take chunk 1 (handover at 486).
+3. Single-chunk assembly equals `tokenizer.encode(text, add_special_tokens=True)`
+   ids exactly.
+4. Empty side → 0.0; a scorer without a tokenizer → `InvalidConfigError`.
+5. `compute_metrics` routes long pairs through the chunked path and
+   `windowed=False` falls back to plain scoring (call tracking via stubs).
+6. Equivalence (marked `model`): for pairs with both sides ≤ 510 tokens the
+   chunked path reproduces `scorer.score` F1 within 1e-4 for the EN and RU
+   default models.
+
+## Data impact (E3-D5)
+
+BERTScore numbers computed with the retired algorithm must be recomputed:
+the paired-en deltas (63/150 long pairs), the RU legal-document scores, the
+ladder BERTScore column. LLM outputs are cached — a metric-only recompute. The
+E4 RU baseline (short sentence pairs) is unaffected; its sha256 and the E2
+config hash do not change.

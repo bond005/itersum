@@ -14,7 +14,7 @@ from itersum.evaluation.metrics import (
     preprocess_for_rouge,
     resolve_berts_config,
 )
-from itersum.evaluation.windows import windowed_bertscore
+from itersum.evaluation.windows import chunked_bertscore
 
 # Директория include-пака YAML для lm-eval (E5); устанавливается вместе с wheel.
 TASKS_DIR = Path(__file__).with_name("tasks")
@@ -23,8 +23,8 @@ __all__ = [
     "BertsConfig",
     "TASKS_DIR",
     "berts_config_hash",
+    "chunked_bertscore",
     "compute_metrics",
     "preprocess_for_rouge",
     "resolve_berts_config",
-    "windowed_bertscore",
 ]

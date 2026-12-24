@@ -300,20 +300,83 @@ def test_en_rescale_official_tag() -> None:
     assert metrics.berts_config_hash(cfg, "en") == official
 
 
-def test_rescale_explicit_baseline_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    baseline = tmp_path / "baseline.json"
-    baseline.write_text('{"mean": 1.0, "std": 0.1}')
+def test_rescale_factory_never_passes_baseline_args(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """E4-D2: the scorer is always raw; rescale is the caller's job."""
     constructed, _ = install_fake_bert_score(monkeypatch, [[0.5]])
+    cfg = metrics.BertsConfig(rescale_with_baseline=True)
+    with pytest.raises(InvalidConfigError, match="baseline"):
+        metrics.compute_metrics(
+            "a", "b", "en", metrics=("bertscore",), berts_config=cfg, cache_dir=tmp_path
+        )
+    assert "rescale_with_baseline" not in constructed[0]
+    assert "baseline_path" not in constructed[0]
+
+
+def test_rescale_en_explicit_tsv_baseline(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """E4-D2: an explicit EN baseline is a bert-score tsv; the layer row's F1
+    column rescales (f1 − b) / (1 − b)."""
+    baseline = tmp_path / "baseline.tsv"
+    rows = ["layer,precision,recall,f1"]
+    rows += [f"{i},0.5,0.5,0.4" for i in range(25)]
+    baseline.write_text("\n".join(rows) + "\n")
+    install_fake_bert_score(monkeypatch, [[0.5]])
     cfg = metrics.BertsConfig(rescale_with_baseline=True, baseline_path=str(baseline))
     result = metrics.compute_metrics(
         "a", "b", "en", metrics=("bertscore",), berts_config=cfg, cache_dir=tmp_path
     )
-    assert constructed[0]["rescale_with_baseline"] is True
-    assert constructed[0]["baseline_path"] == str(baseline)
-    assert result["bertscore"] == pytest.approx(0.5)
+    assert result["bertscore"] == pytest.approx((0.5 - 0.4) / (1 - 0.4))
     first_hash = metrics.berts_config_hash(cfg, "en")
-    baseline.write_text('{"mean": 2.0, "std": 0.2}')
+    baseline.write_text("\n".join(rows[:24] + ["19,0.5,0.5,0.3"]) + "\n")
     assert metrics.berts_config_hash(cfg, "en") != first_hash
+
+
+def test_rescale_ru_uses_bundled_mean(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """E4-D2: RU rescale applies the bundled baseline mean to F1."""
+    install_fake_bert_score(monkeypatch, [[0.9]])
+    cfg = metrics.BertsConfig(rescale_with_baseline=True)
+    result = metrics.compute_metrics(
+        "a", "b", "ru", metrics=("bertscore",), berts_config=cfg, cache_dir=tmp_path
+    )
+    import json
+
+    bundled = json.loads(
+        Path(metrics._BUNDLED_BASELINE).read_text(encoding="utf-8")
+    )
+    mean = float(bundled["mean"])
+    assert result["bertscore"] == pytest.approx((0.9 - mean) / (1 - mean))
+
+
+def test_rescale_en_official_baseline_via_scorer(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """E4-D2: without an explicit path, EN uses the scorer's baseline F1."""
+    constructed: list[dict[str, object]] = []
+
+    class FakeScorer:
+        baseline_vals = [0.5, 0.5, 0.4]
+
+        def __init__(self, **kwargs: object) -> None:
+            constructed.append(dict(kwargs))
+
+        def score(
+            self, cands: list[str], refs: list[str], **kwargs: object
+        ) -> tuple[object, object, list[float]]:
+            return None, None, [0.5 for _ in cands]
+
+    monkeypatch.setattr(
+        metrics, "_load_bert_score", lambda: SimpleNamespace(BERTScorer=FakeScorer)
+    )
+    cfg = metrics.BertsConfig(rescale_with_baseline=True)
+    result = metrics.compute_metrics(
+        "a", "b", "en", metrics=("bertscore",), berts_config=cfg, cache_dir=tmp_path
+    )
+    assert result["bertscore"] == pytest.approx((0.5 - 0.4) / (1 - 0.4))
 
 
 # -- cache robustness (E2-D6) --

@@ -22,12 +22,10 @@ from typing import Any
 
 from itersum.config import detect_language
 from itersum.evaluation.windows import (
-    _WINDOWED_TAG,
-    STRIDE,
-    WINDOW,
-    _windowed_score,
+    _CHUNKED_TAG,
+    CHUNK,
+    chunked_bertscore,
     safe_token_count,
-    safe_token_ids,
 )
 from itersum.exceptions import InvalidConfigError
 
@@ -184,15 +182,57 @@ def _get_bert_scorer(berts_config: BertsConfig, lang: str) -> Any:
     scorer = _SCORERS.get(key)
     if scorer is None:
         module = _load_bert_score()
+        # E4-D2: rescale applied by the caller, never by bert_score — its
+        # baseline_path reader can only consume tsv tables, while the bundled
+        # RU baseline is JSON (verified crash: pd.read_csv(...).iloc[layer]).
         scorer = module.BERTScorer(
             model_type=berts_config.model,
             num_layers=berts_config.num_layers,
             lang=lang,
-            rescale_with_baseline=berts_config.rescale_with_baseline,
-            baseline_path=_resolved_baseline_path(berts_config, lang),
         )
         _SCORERS[key] = scorer
     return scorer
+
+
+def _bert_rescale_baseline(berts_config: BertsConfig, lang: str, scorer: Any) -> float | None:
+    """Значение F1-бейзлайна для rescale (E4-D2): None, если rescale выключен.
+
+    ru → среднее поставляемого JSON-бейзлайна; en → официальный пометричный
+    бейзлайн модели (свойство ``baseline_vals`` скорера, колонка F1); явный
+    ``baseline_path`` для en — tsv-строка слоя, как её читает bert_score.
+    """
+    if not berts_config.rescale_with_baseline:
+        return None
+    if lang == "ru":
+        path = _resolved_baseline_path(berts_config, lang)
+        if path is None:
+            raise InvalidConfigError("RU rescale requires the bundled baseline file")
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        return float(data["mean"])
+    if berts_config.baseline_path is not None:
+        import pandas  # type: ignore[import-untyped]
+
+        row = (
+            pandas.read_csv(berts_config.baseline_path)
+            .iloc[berts_config.num_layers]
+            .to_numpy()[1:]
+        )
+        return float(row[2])
+    baseline = getattr(scorer, "baseline_vals", None)
+    if baseline is None:
+        raise InvalidConfigError(
+            f"no official BERTScore rescale baseline for model "
+            f"{berts_config.model!r}; pass an explicit baseline_path"
+        )
+    return float(baseline[2])
+
+
+def _apply_bert_rescale(f1: float, berts_config: BertsConfig, lang: str, scorer: Any) -> float:
+    """Единый rescale обоих путей BERTScore (E4-D2): (f1 − b) / (1 − b)."""
+    baseline = _bert_rescale_baseline(berts_config, lang, scorer)
+    if baseline is None:
+        return f1
+    return (f1 - baseline) / (1 - baseline)
 
 
 def _get_rouge_scorer(lang: str) -> Any:
@@ -307,10 +347,10 @@ def _rouge_values(
     return values
 
 
-def _needs_windows(tokenizer: Any, candidate: str, reference: str) -> bool:
+def _needs_chunks(tokenizer: Any, candidate: str, reference: str) -> bool:
     cand_len = safe_token_count(tokenizer, candidate)
     ref_len = safe_token_count(tokenizer, reference)
-    return max(cand_len, ref_len) > WINDOW
+    return max(cand_len, ref_len) > CHUNK
 
 
 def _bertscore_values(
@@ -329,24 +369,16 @@ def _bertscore_values(
         if not candidate or not reference:
             values.append(0.0)  # вырожденные саммари дают ноль без вызова модели
             continue
-        long_pair = tokenizer is not None and _needs_windows(tokenizer, candidate, reference)
-        tag = _WINDOWED_TAG if long_pair else "bertscore"
+        long_pair = tokenizer is not None and _needs_chunks(tokenizer, candidate, reference)
+        tag = _CHUNKED_TAG if long_pair else "bertscore"
         key = _cache_key(tag, config_hash, candidate, reference)
         cached = _cache_get(cache, key)
         if cached is not None:
             values.append(cached)
         elif long_pair:
-            assert tokenizer is not None
-            # E3: пара длиннее лимита эмбеддера → оконный скоринг
-            value = _windowed_score(
-                candidate,
-                reference,
-                scorer,
-                lambda text: safe_token_ids(tokenizer, text),
-                tokenizer.decode,
-                WINDOW,
-                STRIDE,
-            )
+            # E3-D5: пара длиннее лимита эмбеддера → чанковый полноматричный матчинг
+            raw = chunked_bertscore(candidate, reference, scorer)
+            value = _apply_bert_rescale(raw, berts_config, lang, scorer)
             values.append(value)
             _cache_put(cache, key, value)
         else:
@@ -360,7 +392,7 @@ def _bertscore_values(
             batch_size=len(miss_indices),
         )
         for position, index in enumerate(miss_indices):
-            value = float(f1[position])
+            value = _apply_bert_rescale(float(f1[position]), berts_config, lang, scorer)
             values[index] = value
             candidate, reference = pairs[index]
             _cache_put(cache, _cache_key("bertscore", config_hash, candidate, reference), value)
