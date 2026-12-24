@@ -58,4 +58,7 @@ reference:
 - `annotations/<doc_id>/final.md` — adjudicator's final reference
 - annotation IDs recorded in `manifest.json`
 
-See the protocol in [PROTOCOL.md](annotate/PROTOCOL.md) / [PROTOCOL_ru.md](annotate/PROTOCOL_ru.md).
+See the self-contained participant instructions in
+[PROTOCOL.md](annotate/PROTOCOL.md) / [PROTOCOL_ru.md](annotate/PROTOCOL_ru.md)
+and the task list with volumes and reading-time estimates in
+[TASKS_ru.md](annotate/TASKS_ru.md).

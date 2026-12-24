@@ -1,51 +1,93 @@
-# RU corpus annotation protocol (E7)
+# Legal document annotation: participant instructions
 
-Spec: `specifications/E7-ru-corpus.md` (E7-D1 decisions). Goal: gold
-references for summarization evaluation — **20 legal documents**, two
-independent annotator drafts and one final adjudicated reference each.
+## What this work is
 
-## Annotator rules
+You read a legal document and write its **summary (reference)** — a few
+paragraphs in your own words. These references become the gold standard for
+evaluating automatic summarization systems: a system is judged good when its
+summary is close to your reference. The honesty of that evaluation depends
+directly on how carefully you write.
 
-1. **Length**: ≤ 500 tokens (~250–350 words, about half a page). Shorter is
-   fine, longer is not.
-2. **Facts only**: the document's content, no evaluation ("the document is
-   good"), no meta-commentary, no recommendations.
-3. **Style**: coherent abstractive Russian text, no bullet markers
-   ("Firstly…"), no copying of whole source phrases (paraphrase). Names,
-   numbers and dates exactly as in the source.
-4. **Structure**: what the document is and its subject first; the main
-   provisions/conclusions in order of importance; the most significant
-   details (thresholds, deadlines, exceptions) last if they matter.
-5. **No peeking**: annotators work independently; discussion happens only
-   at the adjudication stage.
+## Step by step
 
-## Adjudicator rules
+1. Open the task list: `TASKS_ru.md` in this folder. Find your documents.
+2. Open the document text: `../legal/<code>.txt` (the code comes from the
+   list, e.g. `fz-99-licenzirovanie`). Plain UTF-8 text.
+3. Read the document. Read all of it, but you don't need to memorize
+   details: the goal is to understand the subject, the main provisions and
+   the key details.
+4. Write the summary following the rules below.
+5. Save it into the **already created** template file:
+   `../annotations/<code>/a1.md` (first annotator) or `a2.md` (second).
+   Nothing needs to be created or renamed.
+6. Replace `______` in the template with your ID (initials or a name).
 
-- Read the document and both drafts, then write `final.md` — the final
-  reference.
-- Allowed: keep one draft entirely (if the other is not better), merge parts,
-  rewrite. Not allowed: exceeding 500 tokens, adding evaluations.
-- Record both annotator IDs and the adjudicator name in `manifest.json`.
+## Summary rules
 
-## File layout
+- **Length**: at most 500 tokens — roughly 250–350 words, half a page at
+  most. Shorter is fine, longer is not.
+- **Facts only**: the document's content. No judgments ("the document is
+  good"), no commentary, no recommendations, no personal opinions.
+- **Your own words**: a coherent paraphrase. Do not copy whole phrases from
+  the source; paraphrase. Exact names, numbers, dates and terms (bodies,
+  article numbers, thresholds) must stay exactly as in the source.
+- **Structure**:
+  1. first sentence — what the document is and what it is about;
+  2. then — the main provisions and conclusions in order of importance;
+  3. at the end — the most significant details (deadlines, thresholds,
+     exceptions) if they matter.
+- **Neutral style**: no "firstly", no "it is worth noting", no exclamation
+  marks, no unnecessary officialese.
 
-- Drafts: `data/ru-corpus/annotations/<doc_id>/a1.md`, `a2.md`.
-- Final reference: `data/ru-corpus/annotations/<doc_id>/final.md`.
-- Provenance is already recorded in `data/ru-corpus/legal/README.md`
-  (URL, retrieval date, kind, art. 1259 of the Civil Code).
+## Example (illustrative, not from the corpus)
 
-## Completeness check
+Document:
 
-The `load_ru_manifest` loader (tests in `tests/evaluation/test_ru_corpus.py`)
-requires: exactly 20 documents, 2 annotator IDs + an adjudicator each,
-`source_url` and `rights_note` everywhere, tokens within [20k, 80k]. The
-manifest fails validation until the annotations are recorded — that failure
-is the readiness marker of the corpus.
+> Plant director's order No. 14 of 03.03.2024 "On the procedure for issuing
+> passes". Passes are issued at the pass office from 8:00 to 17:00 upon
+> presenting a passport. One-day temporary passes are issued upon a request
+> from a department head filed no later than 16:00 of the previous day.
+> Losing a pass incurs a fine of 500 roubles. Warehouse workers receive
+> passes around the clock through security.
 
-## Draft template (a1.md / a2.md)
+Good summary:
 
-```markdown
-# <doc_id>: <short document title>
+> The plant director's order of 03.03.2024 No. 14 defines the procedure for
+> issuing passes at the enterprise. Passes are issued at the pass office
+> from 8:00 to 17:00 against a passport; a one-day temporary pass is issued
+> upon a department head's request filed before 16:00 of the previous day.
+> Losing a pass is fined 500 roubles. Warehouse workers receive passes
+> around the clock through security.
 
-<Coherent abstractive summary, ≤ 500 tokens, facts only.>
-```
+Bad summary (don't do this): "The order seems reasonable and generally
+useful. Firstly, it says how to get passes…" — judgments and markers are
+forbidden.
+
+## Roles
+
+- **Annotators** (two per document): each writes their summary
+  **independently**, without consulting the other annotator. The document
+  may be discussed only at the adjudication stage.
+- **Adjudicator** (one per document): reads the document and both
+  summaries, then writes the final reference into `final.md` — keep one
+  summary entirely, merge parts of both, or rewrite. No judgments; the
+  500-token limit stays.
+
+## FAQ
+
+- **The document is very long.** That's normal: the summary is still short.
+  Read section by section and note the essentials. Reading time estimates
+  are in the task list.
+- **A term is unclear.** Convey the meaning as you understand it; when in
+  doubt, keep the term as-is. The adjudicator will check.
+- **May I quote?** Short exact formulations (names, numbers, amounts) —
+  yes, keep them. Whole paragraphs — no.
+- **What to write as ID?** Any clear signature (initials, name,
+  "annotator-1"). Just use the same ID in all your files.
+
+## Where things are
+
+- Task list and volumes: `TASKS_ru.md` (next to this file).
+- Document texts: `../legal/<code>.txt`.
+- Your files: `../annotations/<code>/a1.md`, `a2.md`, `final.md`.
+- Leave everything else in `legal/` and `annotations/` untouched.
