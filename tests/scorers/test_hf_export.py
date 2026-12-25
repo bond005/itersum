@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import pytest
+from train.hf_export import build_hf_dataset, label_names
 
 from itersum.exceptions import InvalidConfigError
-from train.hf_export import build_hf_dataset, label_names
 
 RECORDS = [
     {"text": "Студент читает интересную книгу", "p": 0.9, "p_grammar": 0.95,
@@ -32,8 +32,8 @@ def test_dataset_schema_and_splits() -> None:
     dataset = build_hf_dataset(RECORDS, "ru", seed=7)
     assert dataset.features["text"].dtype == "string"
     assert dataset.features["p"].dtype == "float32"
-    assert dataset.features["p_grammar"].dtype == "float32"
-    assert dataset.features["p_readability"].dtype == "float32"
+    assert "p_grammar" not in dataset.features
+    assert "p_readability" not in dataset.features
     assert dataset.features["split"].dtype == "string"
     assert dataset.features["label"].names == ["unacceptable", "acceptable"]
     assert len(dataset) == len(RECORDS)

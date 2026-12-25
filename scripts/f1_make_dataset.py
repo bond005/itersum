@@ -82,9 +82,6 @@ print(data["train"].features["label"].names)  # ["unacceptable", "acceptable"]
 - `p` (float32): the combined teacher probability (harmonic mean of the
   grammar and the readability teacher). Diagnostic only.
   Training uses the hard label.
-- `p_grammar` (float32): the grammar teacher's positive-class probability.
-- `p_readability` (float32): the readability teacher's positive-class
-  probability.
 - `split` (string): `train`, `calibration` or `acceptance`.
 - `label` (ClassLabel): the hard label, `round(Bernoulli(p))` with the seed
   listed above.

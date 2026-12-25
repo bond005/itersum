@@ -50,7 +50,14 @@ def build_hf_dataset(
     from datasets import ClassLabel, Dataset, Features, Value  # type: ignore[import-not-found]
 
     negative, positive = label_names(model)
-    tagged = [dict(record, split="") for record in records]
+    # p_grammar/p_readability — внутренние компоненты комбинации (F1-D3):
+    # остаются в локальных файлах разметки для диагностики F2, в публичный
+    # датасет не попадают.
+    tagged = [
+        {key: value for key, value in record.items() if key in ("text", "p", "label")}
+        for record in records
+    ]
+    tagged = [dict(record, split="") for record in tagged]
     splits = split_records(tagged, seed, text_of=lambda record: str(record["text"]))
     for name, group in (
         ("train", splits.train),
@@ -63,8 +70,6 @@ def build_hf_dataset(
         {
             "text": Value("string"),
             "p": Value("float32"),
-            "p_grammar": Value("float32"),
-            "p_readability": Value("float32"),
             "split": Value("string"),
             "label": ClassLabel(names=[negative, positive]),
         }
