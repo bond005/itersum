@@ -36,8 +36,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scorers"))
 from train.hf_export import label_names  # noqa: E402
 from train.split import split_records  # noqa: E402
 
-EXPECTED_SHARES = {"ru": 0.639, "en": 0.581}
-EXPECTED_SIZES = {"ru": 232_020, "en": 276_883}
+EXPECTED_SHARES = {"ru": 0.639, "en": 0.580}
 SPLIT_NAMES = {"train", "calibration", "acceptance"}
 SEED = 42
 
@@ -135,10 +134,19 @@ def verify_config(model: str, model_dir: Path) -> None:
         f"инварианты строк: {bad}, дубликатов текста {duplicates}",
     )
 
-    check(
-        len(dataset) == EXPECTED_SIZES[model],
-        f"размер {len(dataset)} == {EXPECTED_SIZES[model]}",
-    )
+    # Размер сверяем с файлом разметки (источник экспорта), а не с константой:
+    # корпуса пересобираются, и захардкоженное число устаревает первым.
+    labels_path = model_dir.parents[2] / model / f"{model}.labels.jsonl"
+    if labels_path.exists():
+        expected_size = sum(
+            1 for line in labels_path.read_text(encoding="utf-8").splitlines() if line.strip()
+        )
+        check(
+            len(dataset) == expected_size,
+            f"размер {len(dataset)} == строк разметки {expected_size}",
+        )
+    else:
+        check(len(dataset) > 0, f"размер {len(dataset)} > 0")
 
     # 4. Детерминизм сплитов: пересчёт должен совпасть построчно.
     records = [{"text": row["text"]} for row in dataset]

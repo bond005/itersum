@@ -200,6 +200,30 @@ A3 (packaging), F2 (the comparison that decides publication).
   The label schema (`grammatical`/`ungrammatical`, `readable`/`unreadable`)
   mirrors D2/D3 exactly so the library can call the student without changes.
 
+## Decision (F1-D5): cross-source deduplication and the clean-shorts holdout (2026-12-26)
+
+- **What failed.** The first local verification of the assembled dataset
+  found 5008 (ru) and 10654 (en) duplicate sentence copies across sources.
+  The `clean_shorts` tail sampled the wiki share verbatim (the generator
+  returns exact sentences from its input), and a few summaries quoted wiki
+  sentences exactly. Identical texts could carry contradictory hard labels:
+  Bernoulli sampling is positional (one RNG over the corpus order), so two
+  copies of one sentence could draw different labels (1871 ru groups, 1500
+  en groups). Contradictory labels for identical texts are training noise.
+- **Fix.** The builders deduplicate across sources (first source wins:
+  wikipedia > llm_summaries > synthetic), and `clean_shorts` draws from a
+  stream holdout beyond the wiki cap — new sentences instead of copies.
+- **Resulting corpora.** ru 232 012 sentences (share 0.639), en 276 188
+  (share 0.580); both inside the 20–80% window. The dataset configs were
+  re-exported from the relabeled files.
+- **Publication gate.** `scripts/f1_verify_dataset.py` runs locally before
+  any push: load via `datasets`, schema, row invariants, zero duplicates,
+  split recomputation against the hash assignment, size against the label
+  file, double-read determinism, operations smoke (select/shuffle/map/
+  filter/iter), and a parquet round-trip emulating the Hub serving format.
+- **Superseded.** The corpus sizes recorded in D3 decisions and the F1
+  report (232 020 / 276 883) are replaced by the numbers above.
+
 ## Module contracts (scorers/train/)
 
 ```python
