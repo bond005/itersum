@@ -80,6 +80,16 @@ A3 (packaging), F2 (the comparison that decides publication).
   seed recorded; sha256 per file at build time. Generation runs after the E6
   ladder releases the endpoints, so as not to collide with live evaluations.
   The E6 ladder outputs remain an additional EN source with full provenance.
+- **Generation outcome (final, 2026-12-25).** The multi-model plan was
+  partially executed: meno-lite-0.2 (EN, 1471 records) and T-lite-it-2.1
+  (EN, 1258 records) produced the EN summary volume; the other EN and RU
+  models produced nothing usable because the neighbouring project cycled the
+  serving fleet and the workstation tunnels wedged repeatedly, and the
+  generators aborted by design (restart-window backoff exhausted). The RU
+  LLM-share source stays the existing 135k-record meno-lite-0.2 file; the EN
+  LLM share is smaller than planned (~15–25k sentences from two models), and
+  the corpus mix relies on the synthetic tails to hold the share window.
+  This deviation is recorded here instead of blocking the distillation.
 - **Executed roster and output caps (revision 2026-12-25).** The generation
   runs against the operator's serving fleet on the cluster: EN — meno-lite-0.2,
   Qwen3-8B (non-thinking), T-lite-it-2.1, GigaChat3.1-10B-A1.8B, T-pro-it-2.1,
