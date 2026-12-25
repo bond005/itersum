@@ -87,10 +87,20 @@ recorded here so the track reproduces.
   repeated hub 429s. Fixed by memoizing the counter per engine
   (commit c58d8cb, regression test `test_token_counter_created_once_across_calls`);
   the earlier per-task runs died of this, not of the task count.
+- **CUDA OOM in the metric phase.** After the counter fix the generation
+  phases completed, but the metric phase of every remaining task died with
+  `torch.OutOfMemoryError` (3.9/2.3/4.7 GiB allocation attempts): the native
+  `bert_score` metric (evaluate) and the `ours.*` BERTScore each load
+  roberta-large-mnli on the GPU, and the shared RTX 3060 additionally hosts
+  an unrelated 2.7 GB BGE server from another project. Attempt 6 reruns the
+  three tasks with `CUDA_VISIBLE_DEVICES=""` — generation replays from the
+  LLM cache, metrics run on the CPU.
 
 Run ledger: attempt 1 (combined, online) — OOM-killed during the
 chat-template fetch retry; attempt 2 (per-task, HF_HUB_OFFLINE=1) — all four
 tasks failed at load on the BLEURT cache lookup; attempt 3 (per-task, online)
 — mediqa passed, the other three OOM-killed on the per-call tokenizer load;
 attempt 4 (per-task, HF_EVALUATE_OFFLINE=1) — BLEURT checkpoint blocked by
-the offline guard; attempt 5 (per-task, online, counter fix) — running.
+the offline guard; attempt 5 (per-task, online, counter fix) — generation
+passed, metric phase CUDA-OOM; attempt 6 (per-task, online, CPU metrics) —
+running.
