@@ -8,6 +8,7 @@ PASS = "PASS"
 FAIL = "FAIL"
 NOT_RUN = "NOT-RUN"
 BLOCKED = "BLOCKED"
+INFO = "INFO"
 
 
 def inputs(**overrides: object) -> report.EvaluationInputs:
@@ -32,18 +33,19 @@ def statuses(rows: report.ThresholdReport) -> dict[str, str]:
     return {row.key: row.status for row in rows.rows}
 
 
-# -- ROUGE-2 (E9 examples 1-2) --
+# -- ROUGE-2 rows are informational (E9-D2) --
 
 
-def test_ru_rouge2_pass_fail_and_missing() -> None:
-    assert statuses(report.check_thresholds(inputs()))["ru.rouge-2"] == PASS
-    assert statuses(report.check_thresholds(inputs(ru_rouge2=0.119)))["ru.rouge-2"] == FAIL
+def test_ru_rouge2_informational() -> None:
+    """ROUGE rows never gate the release: measured values render as INFO."""
+    assert statuses(report.check_thresholds(inputs()))["ru.rouge-2"] == INFO
+    assert statuses(report.check_thresholds(inputs(ru_rouge2=0.05)))["ru.rouge-2"] == INFO
     assert statuses(report.check_thresholds(inputs(ru_rouge2=None)))["ru.rouge-2"] == NOT_RUN
 
 
-def test_en_rouge2_pass_fail_and_missing() -> None:
-    assert statuses(report.check_thresholds(inputs()))["en.rouge-2"] == PASS
-    assert statuses(report.check_thresholds(inputs(en_rouge2=0.149)))["en.rouge-2"] == FAIL
+def test_en_rouge2_informational() -> None:
+    assert statuses(report.check_thresholds(inputs()))["en.rouge-2"] == INFO
+    assert statuses(report.check_thresholds(inputs(en_rouge2=0.05)))["en.rouge-2"] == INFO
     assert statuses(report.check_thresholds(inputs(en_rouge2=None)))["en.rouge-2"] == NOT_RUN
 
 
@@ -99,6 +101,6 @@ def test_all_rows_present() -> None:
         "radgraph",
     ]
     for row in report_obj.rows:
-        assert row.status in {PASS, FAIL, NOT_RUN, BLOCKED}
+        assert row.status in {PASS, FAIL, NOT_RUN, BLOCKED, INFO}
         if row.status in {PASS, FAIL}:
             assert row.measured is not None

@@ -37,6 +37,7 @@ scoring = [
 eval = [
     "bert-score>=0.3.13",
     "rouge-score>=0.1.2",
+    "snowballstemmer>=2.2",
 ]
 med-eval = [
     "radgraph>=0.2.1",
@@ -94,7 +95,7 @@ warn_unused_ignores = false
 # Evaluation extras are untyped third-party packages (no stubs / py.typed):
 # with them installed the imports are fine, without them they must not error.
 [[tool.mypy.overrides]]
-module = ["bert_score", "bert_score.*", "rouge_score", "rouge_score.*", "lm_eval", "lm_eval.*", "pyarrow", "pyarrow.*"]
+module = ["bert_score", "bert_score.*", "rouge_score", "rouge_score.*", "lm_eval", "lm_eval.*", "pyarrow", "pyarrow.*", "snowballstemmer"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

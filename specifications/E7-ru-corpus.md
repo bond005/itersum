@@ -17,6 +17,14 @@ E1 (paired harness), E2 (metrics, ROUGE preprocessing), E9 (thresholds); §9.2 b
 - **Nonempty-match check.** Before a run, a self-test computes ROUGE on an identical RU pair and fails the run if preprocessing produces zero matches or rouge-1 F1 < 1.0.
 - **Runner.** `scripts/run_ru_eval.py`: reads the manifest, runs E1's paired harness over both sub-corpora, writes `ru_results.jsonl` and the Markdown report (E9 consumes it).
 
+## Decision (E7-D3): the fiction sub-corpus as a task-focused track (2026-12-25)
+
+- **Corpus.** Public-domain Russian novels (authors deceased ≥ 70 years; e.g. Tolstoy, Dostoevsky, Gogol, Turgenev, Goncharov, Leskov), whole texts from **ru.wikisource**; per-document provenance (URL, edition/revision, retrieval date, rights note) in the manifest. Token sizes run far above the legal tier (up to ~500k cl100k tokens) — the hierarchy is exercised harder than anywhere else in the RU track.
+- **References.** Plot summaries from RU Wikipedia articles («Сюжет» sections), CC BY-SA with provenance — the standard book-summarization convention; the references define a *plot* summary, not a general summary of the text.
+- **Task formulation (plot retelling).** The fiction track is a **task-focused variant**: a dedicated RU prompt pack (via `extra_prompts`: `system`/`leaf`/`final`) instructs the model to retell the storyline — events in chronological order, omit style analysis, digressions and commentary; no per-book content hints. The **same pack drives both arms** of the E1 paired harness, so the truncated-head baseline is instructed identically — the comparison measures plot coverage of the whole text against plot coverage of the head, which is exactly the "smeared semantics" hypothesis. Results generalize to plot-retelling summarization only, not to general RU summarization; the scoping is recorded in the fiction report.
+- **Alignment rationale.** Matching the task wording to the reference type keeps the metric honest: a generic-summary prompt against plot references would measure prompt/reference mismatch rather than summarization quality (the QMSum query-focused precedent).
+- **Runner integration.** The fiction documents enter `run_ru_eval.py` as a second manifest (separate `data/ru-corpus/fiction/` tree and manifest file); the prompt pack ships as a config JSON with provenance recorded in the manifest.
+
 ## Testable examples
 
 1. Cyrillic preprocessing: "Мама мыла РАМУ!!!" → "мама мыла раму"; two case/punctuation variants of the same sentence → identical output; an empty result → rouge-1 F1 = 0 handled without crash.

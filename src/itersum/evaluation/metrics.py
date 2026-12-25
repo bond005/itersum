@@ -33,23 +33,40 @@ _LANGUAGES = ("ru", "en", "auto")
 _METRICS = ("rouge-1", "rouge-2", "rouge-l", "bertscore")
 _ROUGE_KEYS = {"rouge-1": "rouge1", "rouge-2": "rouge2", "rouge-l": "rougeL"}
 # Cache-key tag for the ROUGE path; bumped when the implementation changes.
-_ROUGE_IMPLEMENTATION = "rouge-score:2"
+# rouge-score:3 — the RU tokenizer stems with the Russian Snowball stemmer (E2-D3).
+_ROUGE_IMPLEMENTATION = "rouge-score:3"
 
 _UNICODE_SPLIT_RE = re.compile(r"[^\w]+", re.UNICODE)
 
+_RU_STEMMER: Any | None = None
+
+
+def _ru_stemmer() -> Any:
+    """Русский Snowball-стеммер (ленивый импорт; extra [eval], E2-D3)."""
+    global _RU_STEMMER
+    if _RU_STEMMER is None:
+        import snowballstemmer  # ленивый extra
+
+        _RU_STEMMER = snowballstemmer.stemmer("russian")
+    return _RU_STEMMER
+
 
 class _UnicodeRougeTokenizer:
-    """rouge_score-совместимый токенизатор, сохраняющий юникодные буквы (E7-D2).
+    """rouge_score-совместимый токенизатор, сохраняющий юникодные буквы (E7-D2, E2-D3).
 
     Дефолтный токенизатор rouge_score режет всё вне [a-z0-9] — включая
-    кириллицу, — поэтому RU-совпадения были бы пустыми. Стемминг отключён
-    намеренно: стеммер Портера англоязычный; обе стороны пары проходят один
-    конвейер, так что скоры остаются симметричными и сравнимыми.
+    кириллицу, — поэтому RU-совпадения были бы пустыми. Стемминг Портера
+    отключён намеренно: стеммер англоязычный. Вместо него токены проходят
+    русский Snowball-стеммер (E2-D3): словоформы («книга/книги/книгой»)
+    сворачиваются к одной основе, и обе стороны пары проходят один конвейер,
+    так что скоры остаются симметричными и сравнимыми.
     """
 
     def tokenize(self, text: str) -> list[str]:
         normalized = _UNICODE_SPLIT_RE.sub(" ", text.lower())
-        return [token for token in normalized.split() if token]
+        tokens = [token for token in normalized.split() if token]
+        stemmer = _ru_stemmer()
+        return [stemmer.stemWord(token) for token in tokens]
 
 # Spec v1.4 table 9: language-specific BERTScore configurations. The EN
 # default deviates from table 9's deberta-xlarge-mnli (recorded in PLAN):

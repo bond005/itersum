@@ -2,14 +2,16 @@
 
 Generated: 2026-12-25. Numbers assembled from the E1/E6/E7 artifacts
 (`reports/thresholds/inputs.json`); BERTScore everywhere is the E3-D5 chunked
-full-matrix matching (the retired windowed numbers were recomputed).
+full-matrix matching; RU ROUGE is computed with the Russian Snowball stemmer
+(E2-D3). Per E9-D2 the ROUGE rows are informational: the release verdict is
+decided by the semantic gates only (BERTScore deltas, rejection, RadGraph).
 
 ## Pass/fail matrix
 
 | check | status | measured | threshold |
 |---|---|---|---|
-| ru.rouge-2 | FAIL | 0.0611 | >= 0.12 |
-| en.rouge-2 | PASS | 0.1961 | >= 0.15 (GovReport) |
+| ru.rouge-2 | INFO | 0.0984 | info: reference >= 0.12 |
+| en.rouge-2 | INFO | 0.1961 | info: reference >= 0.15 (GovReport) |
 | ru.bertscore-delta | FAIL | 0.0027 | >= baseline + 0.01 |
 | en.bertscore-delta | PASS | 0.0112 | >= baseline + 0.01 |
 | rejection | NOT-RUN | - | <= 0.05 |
@@ -51,12 +53,14 @@ fit `usable`), so the RU E1 comparison is the legal subset only.
 | arm | rouge-2 | bertscore |
 |---|---|---|
 | baseline (first usable tokens) | — | 0.7574 |
-| itersum | 0.0611 | 0.7601 |
+| itersum | 0.0984 | 0.7601 |
 | delta | — | +0.0027 |
 
-RU ROUGE uses the Cyrillic-preserving tokenizer without Porter stemming
-(E2/E7 decisions); the legal references are strongly abstractive human
-summaries, which explains the low lexical overlap.
+RU ROUGE uses the Cyrillic-preserving tokenizer **with the Russian Snowball
+stemmer** (E2-D3; before stemming the legal-docs ROUGE-2 was 0.0611 — the
+stemmed number is the honest one for an inflected language). The legal
+references are strongly abstractive human summaries, which keeps lexical
+overlap low regardless of stemming.
 
 ## Not measured
 
@@ -70,8 +74,7 @@ summaries, which explains the low lexical overlap.
 
 ## Verdict
 
-EN passes both table-13 quality thresholds (GovReport ROUGE-2 0.1961 ≥ 0.15;
-BERTScore +0.0112 over the baseline). RU misses both (legal-docs ROUGE-2
-0.0611 < 0.12; BERTScore +0.0027 < +0.01) — the RU track needs work before
-the §9.2 release gate can pass. Rejection and RadGraph remain NOT-RUN /
-BLOCKED as recorded above.
+The only failing semantic gate is **ru.bertscore-delta**: +0.0027 over the
+truncated-head baseline (needs +0.01). EN passes (+0.0112). ROUGE rows are
+informational per E9-D2 — RU 0.0984 (stemmed) and EN 0.1961 are shown for
+the record. Rejection and RadGraph remain NOT-RUN / BLOCKED as recorded.

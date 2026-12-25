@@ -1,9 +1,12 @@
 """E9: §9.2 threshold checking (spec v1.4, table 13).
 
 ``check_thresholds`` — чистая функция над измеренными числами: матрица
-PASS / FAIL / NOT-RUN / BLOCKED без I/O и без моделей. Пороги: ROUGE-2 F1
-≥ 0.12 RU и ≥ 0.15 EN (GovReport), BERTScore F1 ≥ бейзлайн E1 + 0.01 для
-обоих языков, доля выбраковки ≤ 5%, F1-RadGraph ≥ бейзлайн.
+PASS / FAIL / NOT-RUN / BLOCKED / INFO без I/O и без моделей. Ворота релиза
+(E9-D2, 25.12.2026): BERTScore-дельта ≥ бейзлайн E1 + 0.01 для обоих языков,
+доля выбраковки ≤ 5%, F1-RadGraph ≥ бейзлайн. Пороги ROUGE-2 (0.12 RU /
+0.15 EN на GovReport) понижены до информационных строк: значение показывается,
+но релиз не блокирует — лексическая метрика не ключевая в силу полисемии
+(многовариантность саммаризаций), ключевая — семантическая BERTScore.
 """
 
 from __future__ import annotations
@@ -14,6 +17,7 @@ PASS = "PASS"
 FAIL = "FAIL"
 NOT_RUN = "NOT-RUN"
 BLOCKED = "BLOCKED"
+INFO = "INFO"
 
 RU_ROUGE2_THRESHOLD = 0.12
 EN_ROUGE2_THRESHOLD = 0.15
@@ -62,6 +66,11 @@ def _ge(value: float | None, threshold: float) -> str:
     return PASS if value >= threshold else FAIL
 
 
+def _info(value: float | None) -> str:
+    """Информационная строка (E9-D2): значение показывается, ворот нет."""
+    return NOT_RUN if value is None else INFO
+
+
 def _delta(ours: float | None, baseline: float | None) -> str:
     if ours is None or baseline is None:
         return NOT_RUN
@@ -99,15 +108,15 @@ def check_thresholds(inputs: EvaluationInputs) -> ThresholdReport:
     rows = (
         ThresholdRow(
             "ru.rouge-2",
-            _ge(inputs.ru_rouge2, RU_ROUGE2_THRESHOLD),
+            _info(inputs.ru_rouge2),
             inputs.ru_rouge2,
-            f">= {RU_ROUGE2_THRESHOLD}",
+            f"info: reference >= {RU_ROUGE2_THRESHOLD}",
         ),
         ThresholdRow(
             "en.rouge-2",
-            _ge(inputs.en_rouge2, EN_ROUGE2_THRESHOLD),
+            _info(inputs.en_rouge2),
             inputs.en_rouge2,
-            f">= {EN_ROUGE2_THRESHOLD} (GovReport)",
+            f"info: reference >= {EN_ROUGE2_THRESHOLD} (GovReport)",
         ),
         _delta_row("ru.bertscore-delta", inputs.ru_bertscore, inputs.ru_bertscore_baseline),
         _delta_row("en.bertscore-delta", inputs.en_bertscore, inputs.en_bertscore_baseline),

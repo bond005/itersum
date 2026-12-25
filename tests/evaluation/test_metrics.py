@@ -200,6 +200,34 @@ def test_preprocess_for_rouge() -> None:
     assert metrics.preprocess_for_rouge("Hello,  World!", "en") == "Hello,  World!"
 
 
+def test_ru_tokenizer_stems_with_snowball() -> None:
+    """E2-D3: inflected word forms share one stem, so both sides match."""
+    tokenizer = metrics._UnicodeRougeTokenizer()
+    assert tokenizer.tokenize("Книга книги книгой") == ["книг", "книг", "книг"]
+    assert tokenizer.tokenize("Читает читал читаю") == ["чита", "чита", "чита"]
+
+
+def test_rouge_ru_stemmed_hand_value(tmp_path: Path) -> None:
+    """E2-D3 (real rouge-score): the inflected pair scores the stem overlap.
+
+    "Книга лежит на столе." vs "Книги лежали на столах.": stems are
+    книг/леж(а)/на/стол — the intersection is {книг, на, стол} of 4 tokens,
+    so rouge-1 F1 = 2·(3/4·3/4)/(3/4+3/4) = 0.75. Without stemming the only
+    match is "на" → 0.25.
+    """
+    pytest.importorskip("rouge_score")
+    result = metrics.compute_metrics(
+        "Книга лежит на столе.",
+        "Книги лежали на столах.",
+        "ru",
+        metrics=("rouge-1", "rouge-2", "rouge-l"),
+        cache_dir=tmp_path,
+    )
+    assert result["rouge-1"] == pytest.approx(0.75)
+    assert result["rouge-2"] > 0.0
+    assert result["rouge-l"] > 0.5
+
+
 def test_en_rouge_uses_default_tokenizer(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
