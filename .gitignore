@@ -238,3 +238,4 @@ reports/mutatest2.rst
 # F1 corpora are reproducible from the developer's local files via scripts/f1_build_ru.py;
 # only the hashes are recorded in the F1 report.
 data/f1-corpora/*.jsonl
+data/f1-corpora/hf/
