@@ -82,9 +82,12 @@ A3 (packaging), F2 (the comparison that decides publication).
   The E6 ladder outputs remain an additional EN source with full provenance.
 - **Executed roster and output caps (revision 2026-12-25).** The generation
   runs against the operator's serving fleet on the cluster: EN — meno-lite-0.2,
-  Qwen3-8B (thinking and non-thinking instances), T-lite-it-2.1,
-  GigaChat3.1-10B-A1.8B, T-pro-it-2.1, Qwen3.5-9B; RU — the existing
-  meno-lite-0.2 file plus fresh GigaChat3.1-10B-A1.8B and T-pro-it-2.1. The
+  Qwen3-8B (non-thinking), T-lite-it-2.1, GigaChat3.1-10B-A1.8B, T-pro-it-2.1,
+  Qwen3.5-9B; RU — the existing meno-lite-0.2 file plus fresh
+  GigaChat3.1-10B-A1.8B, T-pro-it-2.1 and Qwen3-8B (non-thinking). The
+  Qwen3-8B thinking instance was dropped: the reasoning mode slows generation
+  severalfold. The RU Qwen3-8B is kept because it occasionally emits Chinese
+  characters, which adds tail diversity to the corpus. The
   originally planned models (ruadapt-7B, gemma4, qwen3.5-35b) are not served;
   the executed roster is recorded in the per-file metadata. Each run
   generates 3000 articles with **a different `max_completion_tokens`**
