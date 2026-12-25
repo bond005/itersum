@@ -147,10 +147,15 @@ class CachedAsyncOpenAI:
         self._cfg = cfg
         self._sleep = sleep
         self._cache = cache
+        # Явный таймаут: после обрыва туннеля к эндпоинту пул держит
+        # полуоткрытые соединения, и дефолтные 600 с read-timeout openai
+        # превращали каждый запрос в 10-минутное зависание (E7-D3: прогон
+        # прозы встал на 2 часа без единого запроса).
         self._client = openai.AsyncOpenAI(
             base_url=cfg.base_url,
             api_key=cfg.api_key,
             max_retries=0,
+            timeout=300.0,
             http_client=http_client,
         )
         self._limiter = RateLimiter(

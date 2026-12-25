@@ -36,6 +36,19 @@ class TestConstruction:
         with pytest.raises(InvalidConfigError, match="OPENAI_BASE_URL"):
             CachedAsyncOpenAI(ClientConfig(model="gpt-4o-mini", api_key="k"))
 
+    def test_client_uses_an_explicit_timeout(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """B3 hardening (E7-D3): после обрыва туннеля полуоткрытые соединения
+        пула не должны зависать на дефолтных 600 с openai."""
+        constructed: list[dict[str, object]] = []
+
+        class FakeAsyncOpenAI:
+            def __init__(self, **kwargs: object) -> None:
+                constructed.append(dict(kwargs))
+
+        monkeypatch.setattr(openai, "AsyncOpenAI", FakeAsyncOpenAI)
+        CachedAsyncOpenAI(make_client_cfg())
+        assert constructed[0]["timeout"] == 300.0
+
 
 class TestRetries:
     async def test_429_then_200_succeeds(self) -> None:
