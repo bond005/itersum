@@ -35,8 +35,10 @@ RU_SYSTEM = (
 WIKI_PATH = Path.home() / "datasets" / "cyclic_rlhf" / "summary.jsonl"
 
 _BATCH = 32
-_STALL_SECONDS = 20 * 60
+_STALL_SECONDS = 60 * 60
 _CONSECUTIVE_FAILURE_LIMIT = 60
+_RESTART_WAIT_SECONDS = 300
+_RESTART_ROUNDS_LIMIT = 6
 
 
 def stream_articles(limit: int, seed: int):
@@ -84,11 +86,12 @@ async def generate(
 ) -> int:
     count = 0
     consecutive = 0
+    restart_rounds = 0
     last_success = time.monotonic()
     pending: list[str] = []
 
     async def flush(batch: list[str]) -> bool:
-        nonlocal count, consecutive, last_success
+        nonlocal count, consecutive, last_success, restart_rounds
         results = await asyncio.gather(
             *[summarize_async(query, config) for query in batch],
             return_exceptions=True,
@@ -97,7 +100,17 @@ async def generate(
             if isinstance(result, BaseException) or not getattr(result, "text", "").strip():
                 consecutive += 1
                 if consecutive >= _CONSECUTIVE_FAILURE_LIMIT:
-                    return False
+                    restart_rounds += 1
+                    if restart_rounds >= _RESTART_ROUNDS_LIMIT:
+                        return False
+                    print(
+                        f"endpoint down ({consecutive} consecutive failures); "
+                        f"waiting {_RESTART_WAIT_SECONDS}s (round {restart_rounds})",
+                        flush=True,
+                    )
+                    await asyncio.sleep(_RESTART_WAIT_SECONDS)
+                    consecutive = 0
+                    continue
                 continue
             consecutive = 0
             last_success = time.monotonic()
