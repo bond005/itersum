@@ -5,6 +5,9 @@ queries from `~/datasets/cyclic_rlhf/summary.jsonl` (instruction + article),
 summarizes with the itersum pipeline and writes a JSONL plus a provenance
 sidecar. The RU system prompt is the one recorded in the existing RU file.
 
+Robustness: concurrent batches, skipped failures, abort after 60 consecutive
+failures or 20 minutes without success; restarts resume without duplicates.
+
 Usage:
     python scripts/f1_generate_summaries_ru.py \
         --config data/config_ru_giga31.json --articles 3000 \
@@ -18,6 +21,7 @@ import asyncio
 import hashlib
 import json
 import sys
+import time
 from pathlib import Path
 
 from itersum.api import summarize_async
@@ -29,6 +33,10 @@ RU_SYSTEM = (
 )
 
 WIKI_PATH = Path.home() / "datasets" / "cyclic_rlhf" / "summary.jsonl"
+
+_BATCH = 32
+_STALL_SECONDS = 20 * 60
+_CONSECUTIVE_FAILURE_LIMIT = 60
 
 
 def stream_articles(limit: int, seed: int):
@@ -54,6 +62,76 @@ def stream_articles(limit: int, seed: int):
                 break
 
 
+def load_seen_queries(path: Path) -> set[str]:
+    if not path.exists():
+        return set()
+    seen: set[str] = set()
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        try:
+            record = json.loads(line)
+            query = record.get("query")
+            if isinstance(query, str):
+                seen.add(query)
+        except ValueError:
+            continue
+    return seen
+
+
+async def generate(
+    articles, config: SummarizerConfig, handle, total: int, seen: set[str]
+) -> int:
+    count = 0
+    consecutive = 0
+    last_success = time.monotonic()
+    pending: list[str] = []
+
+    async def flush(batch: list[str]) -> bool:
+        nonlocal count, consecutive, last_success
+        results = await asyncio.gather(
+            *[summarize_async(query, config) for query in batch],
+            return_exceptions=True,
+        )
+        for query, result in zip(batch, results, strict=True):
+            if isinstance(result, BaseException) or not getattr(result, "text", "").strip():
+                consecutive += 1
+                if consecutive >= _CONSECUTIVE_FAILURE_LIMIT:
+                    return False
+                continue
+            consecutive = 0
+            last_success = time.monotonic()
+            handle.write(
+                json.dumps(
+                    {"system": RU_SYSTEM, "query": query, "response": result.text},
+                    ensure_ascii=False,
+                )
+                + "\n"
+            )
+            count += 1
+            if count % 50 == 0:
+                print(f"generated {count}/{total}", flush=True)
+        return True
+
+    for query in articles:
+        if query in seen:
+            continue
+        pending.append(query)
+        if len(pending) >= _BATCH:
+            if not await flush(pending):
+                print(f"aborting: {_CONSECUTIVE_FAILURE_LIMIT} consecutive failures", flush=True)
+                return count
+            pending = []
+            if time.monotonic() - last_success > _STALL_SECONDS:
+                print("aborting: no success for 20 minutes", flush=True)
+                return count
+        if count >= total:
+            break
+    if pending:
+        await flush(pending)
+    return count
+
+
 async def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", required=True)
@@ -65,34 +143,21 @@ async def main() -> int:
     config = SummarizerConfig.from_json(json.loads(Path(args.config).read_text()))
     out_path = Path(args.out)
     out_path.parent.mkdir(parents=True, exist_ok=True)
+    seen = load_seen_queries(out_path)
 
-    count = 0
-    failures = 0
-    with out_path.open("w", encoding="utf-8") as handle:
-        for query in stream_articles(args.articles, args.seed):
-            try:
-                result = await summarize_async(query, config)
-            except Exception as exc:  # noqa: BLE001 - сбой статьи не должен ронять прогон
-                failures += 1
-                if failures > 20:
-                    print(f"aborting after {failures} consecutive failures: {exc!r}", flush=True)
-                    return 2
-                continue
-            failures = 0
-            if not result.text.strip():
-                continue
-            handle.write(
-                json.dumps(
-                    {"system": RU_SYSTEM, "query": query, "response": result.text},
-                    ensure_ascii=False,
-                )
-                + "\n"
+    with out_path.open("a", encoding="utf-8") as handle:
+        try:
+            count = await generate(
+                stream_articles(args.articles, args.seed), config, handle, args.articles, seen
             )
-            count += 1
-            if count % 50 == 0:
-                print(f"generated {count}/{args.articles}", flush=True)
-            if count >= args.articles:
-                break
+        except Exception as exc:  # noqa: BLE001 - сбой стрима: финиш с частичным результатом
+            print(f"stream failed ({exc!r}); finishing with what was generated", flush=True)
+            handle.flush()
+            count = sum(
+                1
+                for line in out_path.read_text(encoding="utf-8").splitlines()
+                if line.strip()
+            )
 
     digest = hashlib.sha256(out_path.read_bytes()).hexdigest()
     meta = {
