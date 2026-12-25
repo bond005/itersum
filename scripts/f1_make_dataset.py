@@ -57,11 +57,13 @@ The name comes from linguistic **accept**ability, the property the
 grammaticality teachers estimate (cf. RuCoLA, the Russian Corpus of
 Linguistic Acceptability).
 
-## Usage
+## Intended use
 
 Load a configuration and train a text classifier on the `text`/`label`
-columns. The `split` column separates `train`, `calibration` and `acceptance`
-(80/10/10 of the rows).
+columns. The labels are sentence-level properties: at inference, split the
+candidate text into sentences, score each sentence with the classifier and
+average the positive probability. The `split` column separates `train`,
+`calibration` and `acceptance` (80/10/10 of the rows).
 
 ```python
 from datasets import load_dataset

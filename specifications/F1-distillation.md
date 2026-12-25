@@ -127,6 +127,29 @@ A3 (packaging), F2 (the comparison that decides publication).
   `ru` and `en`, with ClassLabel names `unacceptable`/`acceptable`.
 - **Rename.** The per-teacher configs (`grammar_ru`, `readability_ru`, …) are
   retired; the prepared data is re-labeled under the combined scheme.
+
+## Decision (F1-D4): the deployment contract — sentence-level labels, text-level aggregation (2026-12-25)
+
+- **What the scorers see.** The library scores candidate summaries, not
+  documents: intermediate fold outputs and the final summary, bounded by
+  `max_completion_tokens` (512 in the evaluation configs, about 10–20
+  sentences). The scorers never receive whole documents.
+- **Deployment contract.** The spaCy student is applied **per sentence**: the
+  backend splits the candidate text into sentences, scores each sentence with
+  the student and averages the positive probability. This mirrors the HF
+  `GrammarScorer` design, keeps the training distribution (single sentences)
+  identical to the inference distribution, and rules out data shift by
+  construction.
+- **Readability nuance.** The EN readability teacher (DeBERTa) is
+  sentence-scale. The RU readability proxy features (mean sentence length,
+  long-word share, lexical diversity) are meaningful over multi-sentence
+  texts and degenerate on single sentences; the teacher scores in this
+  dataset were computed per sentence for both languages, so the student
+  reproduces per-sentence readability. The divergence from the HF backend
+  (which scores the whole summary for readability) is documented in the
+  spacy-backend spec when it lands.
+- **Card.** The dataset card states this contract under "Intended use": split
+  the candidate text into sentences, score each, average.
 - **Wikipedia provenance.** Preferred: re-extract from the
   `wikimedia/wikipedia` dump with the revision recorded. If the dump is not
   re-fetchable locally, the E4-extracted sentences may be used with the
