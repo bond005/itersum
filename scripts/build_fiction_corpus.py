@@ -64,6 +64,12 @@ def api_get(url: str, params: dict[str, str]) -> dict:
                 time.sleep(10 * (attempt + 1))
                 continue
             raise
+        except (urllib.error.URLError, TimeoutError, OSError):
+            # временные сетевые сбои (SSL-рукопожатие, обрыв) — ретрай
+            if attempt < 7:
+                time.sleep(10 * (attempt + 1))
+                continue
+            raise
         time.sleep(1.0)
 
 
@@ -187,6 +193,42 @@ def plot_text(article: str) -> str:
     return "\n\n".join(parts)
 
 
+def _manifest_entry(
+    work_id: str,
+    text_path: Path,
+    reference_path: Path,
+    wikisource_main: str,
+    wikipedia_article: str,
+    retrieved: str,
+    source_revid: str,
+    source_timestamp: str,
+    ref_revid: str,
+    ref_timestamp: str,
+) -> dict[str, str]:
+    return {
+        "id": work_id,
+        "path": str(text_path),
+        "reference_path": str(reference_path),
+        "source_url": (
+            "https://ru.wikisource.org/w/index.php?title="
+            + urllib.parse.quote(wikisource_main.replace(" ", "_"))
+            + f"&oldid={source_revid}"
+        ),
+        "reference_url": (
+            "https://ru.wikipedia.org/w/index.php?title="
+            + urllib.parse.quote(wikipedia_article.replace(" ", "_"))
+            + f"&oldid={ref_revid}"
+        ),
+        "retrieved": retrieved,
+        "source_revision": source_revid,
+        "source_timestamp": source_timestamp,
+        "reference_revision": ref_revid,
+        "reference_timestamp": ref_timestamp,
+        "kind": "художественный роман",
+        "rights_note": RIGHTS_NOTE,
+    }
+
+
 def build() -> None:
     texts_dir = OUTPUT_DIR / "texts"
     references_dir = OUTPUT_DIR / "references"
@@ -195,6 +237,19 @@ def build() -> None:
     retrieved = date.today().isoformat()
     documents = []
     for work_id, wikisource_main, wikipedia_article in WORKS:
+        text_path = texts_dir / f"{work_id}.txt"
+        reference_path = references_dir / f"{work_id}.txt"
+        if text_path.exists() and reference_path.exists() and text_path.stat().st_size > 50_000:
+            print(f"=== {work_id}: already built, fetching revisions...", flush=True)
+            source_revid, source_timestamp = page_revision(WIKISOURCE_API, wikisource_main)
+            ref_revid, ref_timestamp = page_revision(WIKIPEDIA_API, wikipedia_article)
+            documents.append(
+                _manifest_entry(
+                    work_id, text_path, reference_path, wikisource_main, wikipedia_article,
+                    retrieved, source_revid, source_timestamp, ref_revid, ref_timestamp,
+                )
+            )
+            continue
         print(f"=== {work_id}: fetching the text...", flush=True)
         full_text, pages_used = fetch_text(wikisource_main)
         print(
@@ -208,28 +263,10 @@ def build() -> None:
         source_revid, source_timestamp = page_revision(WIKISOURCE_API, wikisource_main)
         ref_revid, ref_timestamp = page_revision(WIKIPEDIA_API, wikipedia_article)
         documents.append(
-            {
-                "id": work_id,
-                "path": str(texts_dir / f"{work_id}.txt"),
-                "reference_path": str(references_dir / f"{work_id}.txt"),
-                "source_url": (
-                    "https://ru.wikisource.org/w/index.php?title="
-                    + urllib.parse.quote(wikisource_main.replace(" ", "_"))
-                    + f"&oldid={source_revid}"
-                ),
-                "reference_url": (
-                    "https://ru.wikipedia.org/w/index.php?title="
-                    + urllib.parse.quote(wikipedia_article.replace(" ", "_"))
-                    + f"&oldid={ref_revid}"
-                ),
-                "retrieved": retrieved,
-                "source_revision": source_revid,
-                "source_timestamp": source_timestamp,
-                "reference_revision": ref_revid,
-                "reference_timestamp": ref_timestamp,
-                "kind": "художественный роман",
-                "rights_note": RIGHTS_NOTE,
-            }
+            _manifest_entry(
+                work_id, text_path, reference_path, wikisource_main, wikipedia_article,
+                retrieved, source_revid, source_timestamp, ref_revid, ref_timestamp,
+            )
         )
     manifest = {
         "documents": documents,
