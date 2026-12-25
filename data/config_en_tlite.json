@@ -1,0 +1,37 @@
+{
+  "max_input_tokens": 16384,
+  "max_completion_tokens": 1024,
+  "overlap_ratio": 0.1,
+  "max_depth": 8,
+  "n_candidates": 1,
+  "n_candidates_final": 1,
+  "sampling_temperatures": [
+    0.0
+  ],
+  "language": "en",
+  "prompt_lang": "en",
+  "weights": [
+    0.5,
+    0.5
+  ],
+  "min_compression_ratio": 0.95,
+  "trace": false,
+  "extra_prompts": {},
+  "scoring.backend": "auto",
+  "scoring.spacy_package": "itersum_scorers",
+  "client.base_url": "http://localhost:18204/v1",
+  "client.model": "t-lite",
+  "client.rate_min_delay": 0.5,
+  "client.rate_max_simultaneous": 16,
+  "client.rate_max_per_minute": 60,
+  "client.retry_times_sec": [
+    2,
+    2,
+    2,
+    2,
+    2
+  ],
+  "client.cache_dir": "/tmp/opencode/e8/llm-cache-t-lite",
+  "tokenizer.backend": "hf",
+  "tokenizer.name": "Qwen/Qwen2.5-7B-Instruct"
+}

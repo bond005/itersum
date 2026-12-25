@@ -80,6 +80,19 @@ A3 (packaging), F2 (the comparison that decides publication).
   seed recorded; sha256 per file at build time. Generation runs after the E6
   ladder releases the endpoints, so as not to collide with live evaluations.
   The E6 ladder outputs remain an additional EN source with full provenance.
+- **Executed roster and output caps (revision 2026-12-25).** The generation
+  runs against the operator's serving fleet on the cluster: EN — meno-lite-0.2,
+  Qwen3-8B (thinking and non-thinking instances), T-lite-it-2.1,
+  GigaChat3.1-10B-A1.8B, T-pro-it-2.1, Qwen3.5-9B; RU — the existing
+  meno-lite-0.2 file plus fresh GigaChat3.1-10B-A1.8B and T-pro-it-2.1. The
+  originally planned models (ruadapt-7B, gemma4, qwen3.5-35b) are not served;
+  the executed roster is recorded in the per-file metadata. Each run
+  generates 3000 articles with **a different `max_completion_tokens`**
+  (256–1024 tokens across the fleet), so the corpus covers summaries of
+  different lengths; the cap is recorded in the metadata config. The
+  engine's budget behaviour across caps (64–4096) is covered by the offline
+  suite: `usable` shrinks by exactly the cap increase, every request carries
+  the configured cap, and multi-fold runs terminate at every cap.
 - **Positive-share check.** Before full labeling, a 5 000-sentence sample is
   scored by the teacher; the Bernoulli-positive share must be within 20–80%.
   Outside the range the corpus mix is adjusted and the check rerun; a model
@@ -124,7 +137,11 @@ A3 (packaging), F2 (the comparison that decides publication).
   sentence carries both teacher scores; the Bernoulli label is sampled from
   the harmonic mean with the per-model seed.
 - **Dataset.** The Hugging Face dataset `bond005/accept` carries two configs,
-  `ru` and `en`, with ClassLabel names `unacceptable`/`acceptable`.
+  `ru` and `en`, with ClassLabel names `unacceptable`/`acceptable`. The public
+  schema is `text`, `p`, `split`, `label`; the per-teacher probabilities
+  (`p_grammar`, `p_readability`) stay in the local label files for F2
+  diagnostics and are not published (the legacy of the two-task scheme is not
+  exposed).
 - **Rename.** The per-teacher configs (`grammar_ru`, `readability_ru`, …) are
   retired; the prepared data is re-labeled under the combined scheme.
 

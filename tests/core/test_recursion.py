@@ -105,6 +105,77 @@ def test_token_counter_created_once_across_calls(
     assert len(made) == 1
 
 
+# -- max_completion_tokens across the range (usable shift, engine behavior) --
+
+
+def test_usable_shrinks_as_the_completion_cap_grows() -> None:
+    """Поднятие лимита выхода уменьшает полезную нагрузку чанка: движок
+    сам адаптируется к разным требованиям длины саммари."""
+    config = make_config(max_input_tokens=16384)
+    counter = summarizer_module.TokenCounter(
+        backend=config.tokenizer.backend,
+        tokenizer_name=config.tokenizer.name,
+        model_name=config.client.model,
+    )
+    usable_by_cap = {}
+    for cap in (64, 512, 1024, 4096):
+        variant = make_config(max_input_tokens=16384, max_completion_tokens=cap)
+        usable_by_cap[cap] = variant.payload_usable(counter)
+    assert usable_by_cap[64] > usable_by_cap[512] > usable_by_cap[1024] > usable_by_cap[4096]
+    # точная разница: рост лимита на Δ токенов уменьшает usable на Δ токенов
+    assert usable_by_cap[64] - usable_by_cap[1024] == 1024 - 64
+
+
+@pytest.mark.parametrize("cap", [64, 512, 1024, 4096])
+def test_engine_runs_across_completion_caps(cap: int) -> None:
+    import asyncio
+    import json
+
+    import httpx2 as httpx
+    from tests.helpers import chat_body, make_transport
+
+    bodies: list[dict[str, object]] = []
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        bodies.append(json.loads(request.content))
+        return httpx.Response(200, json=chat_body("ИТОГ"))
+
+    config = make_config(max_input_tokens=16384, max_completion_tokens=cap)
+    client = CachedAsyncOpenAI(config.client, http_client=make_transport(handler))
+    engine = IterativeSummarizer(config, client=client)
+    asyncio.run(engine.summarize("короткий текст документа"))
+    assert bodies
+    assert all(body["max_tokens"] == cap for body in bodies)
+
+
+@pytest.mark.parametrize("cap", [64, 512, 1024, 4096])
+def test_multi_fold_run_respects_the_cap_at_every_level(cap: int) -> None:
+    """Длинный текст (иерархия фолдов) при любом лимите выхода: движок
+    завершается, каждый запрос несёт ровно заданный ``max_tokens`` — бюджет
+    компенсируется уменьшением ``usable`` (A2), прорывов нет."""
+    import asyncio
+    import json
+
+    import httpx2 as httpx
+    from tests.helpers import chat_body, make_transport
+
+    bodies: list[dict[str, object]] = []
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        bodies.append(json.loads(request.content))
+        return httpx.Response(200, json=chat_body("ИТОГ"))
+
+    config = make_config(max_input_tokens=16384, max_completion_tokens=cap)
+    client = CachedAsyncOpenAI(config.client, http_client=make_transport(handler))
+    engine = IterativeSummarizer(config, client=client)
+    # текст длиннее usable даже при 4096-токенном лимите (usable ≈ 12 288)
+    text = "Длинный абзац документа со смыслом и фактами. " * 1200
+    result = asyncio.run(engine.summarize(text))
+    assert result.text == "ИТОГ"
+    assert len(bodies) > 1  # иерархия: больше одного запроса
+    assert all(body["max_tokens"] == cap for body in bodies)
+
+
 class TestTermination:
     async def test_merging_below_usable_finishes_with_final_fold(self) -> None:
         config = make_config()
