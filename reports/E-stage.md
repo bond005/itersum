@@ -64,13 +64,11 @@ remain operational steps (see "Remaining" below).
 
 ## Remaining (operational, not code)
 
-1. E8: the four unrestricted medical tasks (`mts_dialog`, `meqsum`,
-   `mediqa_qa2019`, `meddialog_qsumm`) are running per task against the
-   freed endpoint (attempt 3 — see the E8 report for the run ledger);
+1. E8: done — all four unrestricted tasks completed (attempt 7; results in
+   the E8 report §5, merged into `reports/med/med_results.json`);
    `mimic_repsum` stays BLOCKED.
 2. E9: done — `reports/thresholds/E9-thresholds.md` (+ru) with the pass/fail
    matrix. Verdict: EN passes (ROUGE-2 0.1961, BERTScore +0.0112); RU misses
    both quality thresholds (ROUGE-2 0.0611, BERTScore +0.0027); rejection
    NOT-RUN (counters post-date the runs); RadGraph BLOCKED.
-3. Housekeeping: commit the report artifacts and push `main` (now 27 commits
-   ahead of `origin/main`).
+3. Housekeeping: commit the report artifacts and push `main`.

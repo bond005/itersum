@@ -1,8 +1,7 @@
 # E8 report: medical track — permissions gate (2026-12-24, updated 2026-12-25)
 
-Plan row E8. Spec v1.4 §9.1 (table 11). Status: **mimic_repsum — BLOCKED**; the
-four unrestricted tasks run against the shared qwen endpoint (run 3 in
-progress, see §4).
+Plan row E8. Spec v1.4 §9.1 (table 11). Status: **mimic_repsum — BLOCKED**;
+the four unrestricted tasks completed (attempt 7, results in §5).
 
 ## 1. Permission statement (the gate outcome)
 
@@ -102,5 +101,21 @@ tasks failed at load on the BLEURT cache lookup; attempt 3 (per-task, online)
 — mediqa passed, the other three OOM-killed on the per-call tokenizer load;
 attempt 4 (per-task, HF_EVALUATE_OFFLINE=1) — BLEURT checkpoint blocked by
 the offline guard; attempt 5 (per-task, online, counter fix) — generation
-passed, metric phase CUDA-OOM; attempt 6 (per-task, online, CPU metrics) —
-running.
+passed, metric phase CUDA-OOM; attempt 6 (per-task, CPU metrics) — meqsum
+passed, mts_dialog/meddialog_qsumm RAM-OOM in the metric phase; attempt 7
+(per-task, CPU metrics, 64-batch scorer cap) — **all tasks passed**.
+
+## 5. Results (attempt 7, 2026-12-25)
+
+`reports/med/med_results.json`; native harness metrics verbatim, `ours.*`
+alongside (never averaged). `mimic_repsum` BLOCKED (§1).
+
+| task | n | native | ours |
+|---|---|---|---|
+| mediqa_qa2019 | 150 | BLEU 0.0008 · R-1 0.1142 · R-2 0.0203 · R-L 0.0772 · BLEURT −0.8245 · BERTScore 0.8344 | R-1 0.1260 · R-2 0.0231 · R-L 0.0830 · BERTScore 0.7239 |
+| meqsum | 1000 | BLEU 0.0221 · R-1 0.2502 · R-2 0.0937 · R-L 0.2048 · BLEURT −0.7310 · BERTScore 0.8874 | R-1 0.2672 · R-2 0.1012 · R-L 0.2146 · BERTScore 0.7825 |
+| mts_dialog | 1301 | BLEU 0.0468 · R-1 0.3198 · R-2 0.1164 · R-L 0.2347 · BLEURT −0.4936 · BERTScore 0.8528 | R-1 0.3362 · R-2 0.1229 · R-L 0.2442 · BERTScore 0.7386 |
+| meddialog_qsumm | 3108 | BLEU 0.0062 · R-1 0.1140 · R-2 0.0341 · R-L 0.0887 · BLEURT −1.1507 · BERTScore 0.8571 | R-1 0.1262 · R-2 0.0386 · R-L 0.0961 · BERTScore 0.7387 |
+
+No skipped documents (missing counts: 0). F1-RadGraph stays NOT-RUN with the
+blocked MIMIC track.

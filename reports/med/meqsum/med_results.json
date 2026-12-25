@@ -1,0 +1,41 @@
+{
+  "generated": "2026-12-25T00:40:52.288786+00:00",
+  "gate": "blocked",
+  "statement": "permission not verified; MIMIC-derived data excluded (E8-D1)",
+  "tasks": [
+    "meqsum"
+  ],
+  "results": {
+    "meqsum": {
+      "name": "meqsum",
+      "alias": "meqsum",
+      "sample_len": 1000,
+      "bleu,none": 0.022059083661622993,
+      "bleu_stderr,none": 0.0025434426182482134,
+      "rouge1,none": 0.25021722800152413,
+      "rouge1_stderr,none": 0.004912323617069681,
+      "rouge2,none": 0.09368728100490194,
+      "rouge2_stderr,none": 0.0038692785831697858,
+      "rougeL,none": 0.2047933329733268,
+      "rougeL_stderr,none": 0.0047343805693521885,
+      "bleurt,none": -0.7309966075513512,
+      "bleurt_stderr,none": 0.014234061812072745,
+      "bert_score,none": 0.8873704305291176,
+      "bert_score_stderr,none": 0.0009532052247957245
+    }
+  },
+  "versions": {
+    "meqsum": 1.0
+  },
+  "ours": {
+    "meqsum": {
+      "rouge-1": 0.26721047807081055,
+      "rouge-2": 0.10120945121638551,
+      "rouge-l": 0.21463593786456703,
+      "bertscore": 0.7825309655666352
+    }
+  },
+  "skipped": {},
+  "f1_radgraph": null,
+  "f1_radgraph_missing": false
+}

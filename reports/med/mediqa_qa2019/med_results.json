@@ -1,0 +1,41 @@
+{
+  "generated": "2026-12-24T18:41:47.839133+00:00",
+  "gate": "blocked",
+  "statement": "permission not verified; MIMIC-derived data excluded (E8-D1)",
+  "tasks": [
+    "mediqa_qa2019"
+  ],
+  "results": {
+    "mediqa_qa2019": {
+      "name": "mediqa_qa2019",
+      "alias": "mediqa_qa2019",
+      "sample_len": 150,
+      "bleu,none": 0.0007946964349553883,
+      "bleu_stderr,none": 0.00035547987233084185,
+      "rouge1,none": 0.11424393989842833,
+      "rouge1_stderr,none": 0.005044677791030094,
+      "rouge2,none": 0.020314052995975704,
+      "rouge2_stderr,none": 0.001519116084096111,
+      "rougeL,none": 0.07717514451112645,
+      "rougeL_stderr,none": 0.0032353989018357138,
+      "bleurt,none": -0.8244540823002656,
+      "bleurt_stderr,none": 0.023014215137949646,
+      "bert_score,none": 0.8343804828325907,
+      "bert_score_stderr,none": 0.0015503445429378398
+    }
+  },
+  "versions": {
+    "mediqa_qa2019": 1.0
+  },
+  "ours": {
+    "mediqa_qa2019": {
+      "rouge-1": 0.12604283959331455,
+      "rouge-2": 0.02305569367601688,
+      "rouge-l": 0.0830088341687687,
+      "bertscore": 0.7239460722605388
+    }
+  },
+  "skipped": {},
+  "f1_radgraph": null,
+  "f1_radgraph_missing": false
+}

@@ -1,0 +1,41 @@
+{
+  "generated": "2026-12-25T05:16:23.908992+00:00",
+  "gate": "blocked",
+  "statement": "permission not verified; MIMIC-derived data excluded (E8-D1)",
+  "tasks": [
+    "meddialog_qsumm"
+  ],
+  "results": {
+    "meddialog_qsumm": {
+      "name": "meddialog_qsumm",
+      "alias": "meddialog_qsumm",
+      "sample_len": 3108,
+      "bleu,none": 0.006242981251450665,
+      "bleu_stderr,none": 0.00034969967924272383,
+      "rouge1,none": 0.11397422511315874,
+      "rouge1_stderr,none": 0.0011261046096206519,
+      "rouge2,none": 0.034063905996268413,
+      "rouge2_stderr,none": 0.0006889556965682369,
+      "rougeL,none": 0.08871520124531294,
+      "rougeL_stderr,none": 0.0009570651650449177,
+      "bleurt,none": -1.1506509568825114,
+      "bleurt_stderr,none": 0.00394019520744256,
+      "bert_score,none": 0.8571241984726379,
+      "bert_score_stderr,none": 0.00035706724550636033
+    }
+  },
+  "versions": {
+    "meddialog_qsumm": 1.0
+  },
+  "ours": {
+    "meddialog_qsumm": {
+      "rouge-1": 0.12619661208493613,
+      "rouge-2": 0.038552645679894276,
+      "rouge-l": 0.09611917017187098,
+      "bertscore": 0.738654584382952
+    }
+  },
+  "skipped": {},
+  "f1_radgraph": null,
+  "f1_radgraph_missing": false
+}

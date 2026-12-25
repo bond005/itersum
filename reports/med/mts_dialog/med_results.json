@@ -1,0 +1,41 @@
+{
+  "generated": "2026-12-25T03:31:48.791526+00:00",
+  "gate": "blocked",
+  "statement": "permission not verified; MIMIC-derived data excluded (E8-D1)",
+  "tasks": [
+    "mts_dialog"
+  ],
+  "results": {
+    "mts_dialog": {
+      "name": "mts_dialog",
+      "alias": "mts_dialog",
+      "sample_len": 1301,
+      "bleu,none": 0.046763179278391825,
+      "bleu_stderr,none": 0.0017986167373518365,
+      "rouge1,none": 0.31981093350319356,
+      "rouge1_stderr,none": 0.003944663130407386,
+      "rouge2,none": 0.11640189257429544,
+      "rouge2_stderr,none": 0.0027031766102073203,
+      "rougeL,none": 0.2347124843152548,
+      "rougeL_stderr,none": 0.003043546847610226,
+      "bleurt,none": -0.4936478824113466,
+      "bleurt_stderr,none": 0.009902040442782176,
+      "bert_score,none": 0.8527757527734755,
+      "bert_score_stderr,none": 0.0007223538709948208
+    }
+  },
+  "versions": {
+    "mts_dialog": 1.2
+  },
+  "ours": {
+    "mts_dialog": {
+      "rouge-1": 0.33624684907191316,
+      "rouge-2": 0.12286139038830081,
+      "rouge-l": 0.24418332730568723,
+      "bertscore": 0.7386273249216395
+    }
+  },
+  "skipped": {},
+  "f1_radgraph": null,
+  "f1_radgraph_missing": false
+}
