@@ -77,6 +77,13 @@ sample before full labeling (20–80% window).
   academic dataset card (recommended structure, slop-lint index 0.0). The
   push runs via `f1_make_dataset.py --push` (`push_to_hub`; dataset scripts
   are no longer supported by datasets ≥ 4.x).
+- 2026-12-25 (final): the EN corpus was built (276 883 sentences: wiki 160k +
+  LLM summaries 56 867 from meno-lite-0.2 and T-lite-it-2.1 + synthetic
+  60 016) and labeled under the combined harmonic scheme — **en share 0.581**,
+  in the window. The dataset commit for `bond005/accept` is assembled: two
+  configs (ru 232 020, share 0.639; en 276 883, share 0.581), schema
+  text/p/split/label, ClassLabel unacceptable/acceptable, academic card
+  (slop-lint index 0.0). Publication via `f1_make_dataset.py --push`
+  awaits the developer's confirmation.
 - Next: push the dataset, spaCy TextCatBOW training in the dedicated venv,
-  calibration, packaging, F2 comparison; the EN corpora and teachers
-  afterwards.
+  calibration, packaging, F2 comparison.
