@@ -48,10 +48,14 @@ def check_positive_share(
 
 
 def readability_probability(score: float) -> float:
-    """EN-учитель DeBERTa: шкала 1–20 инвертирована → P(positive) = (20 − s) / 19."""
-    if not 1.0 <= score <= 20.0:
-        raise InvalidConfigError(f"readability score {score} outside [1, 20]")
-    return (20.0 - score) / 19.0
+    """EN-учитель DeBERTa: шкала 1–20 инвертирована → P(positive) = (20 − s) / 19.
+
+    Сырой скор регрессора может выходить за [1, 20] на вырожденных текстах
+    (словесный салат: предсказание < 1). Как и рантаймовый ReadabilityScorer,
+    клампим шкалу, а не отвергаем: ``P = (20 − clamp(s, 1, 20)) / 19``.
+    """
+    clamped = min(20.0, max(1.0, score))
+    return (20.0 - clamped) / 19.0
 
 
 def harmonic_mean(p_grammar: float, p_readability: float) -> float:

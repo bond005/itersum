@@ -54,5 +54,6 @@ def test_readability_probability_mapping() -> None:
     assert readability_probability(20) == 0.0
     assert readability_probability(1) == 1.0
     assert readability_probability(10.5) == pytest.approx(0.5)
-    with pytest.raises(InvalidConfigError, match="outside"):
-        readability_probability(0.5)
+    # вырожденные скоры клампятся, а не отвергаются (как в рантайме)
+    assert readability_probability(0.5) == 1.0
+    assert readability_probability(25.0) == 0.0
