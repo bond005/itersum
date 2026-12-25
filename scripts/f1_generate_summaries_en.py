@@ -34,8 +34,10 @@ EN_SYSTEM = (
 )
 
 _BATCH = 32
-_STALL_SECONDS = 20 * 60
+_STALL_SECONDS = 60 * 60
 _CONSECUTIVE_FAILURE_LIMIT = 60
+_RESTART_WAIT_SECONDS = 300
+_RESTART_ROUNDS_LIMIT = 6
 
 
 def stream_articles(limit: int, seed: int):
@@ -82,11 +84,12 @@ async def generate(
 ) -> int:
     count = initial
     consecutive = 0
+    restart_rounds = 0
     last_success = time.monotonic()
     pending: list[tuple[str, str]] = []
 
     async def flush(batch: list[tuple[str, str]]) -> bool:
-        nonlocal count, consecutive, last_success
+        nonlocal count, consecutive, last_success, restart_rounds
         texts = [text for _, text in batch]
         results = await asyncio.gather(
             *[summarize_async(text, config) for text in texts],
@@ -96,7 +99,17 @@ async def generate(
             if isinstance(result, BaseException) or not getattr(result, "text", "").strip():
                 consecutive += 1
                 if consecutive >= _CONSECUTIVE_FAILURE_LIMIT:
-                    return False
+                    restart_rounds += 1
+                    if restart_rounds >= _RESTART_ROUNDS_LIMIT:
+                        return False
+                    print(
+                        f"endpoint down ({consecutive} consecutive failures); "
+                        f"waiting {_RESTART_WAIT_SECONDS}s (round {restart_rounds})",
+                        flush=True,
+                    )
+                    await asyncio.sleep(_RESTART_WAIT_SECONDS)
+                    consecutive = 0
+                    continue
                 continue
             consecutive = 0
             last_success = time.monotonic()
@@ -181,8 +194,13 @@ async def main() -> int:
     Path(str(out_path) + ".meta.json").write_text(
         json.dumps(meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
-    print(f"done: {count} summaries -> {out_path} (sha256 {digest[:16]}…)")
-    return 0
+    print(f"done: {count} summaries -> {out_path} (sha256 {digest[:16]}…)", flush=True)
+    # Известный краш финализации (PyGILState_Release) в связке
+    # pyarrow/datasets + torch: выходим мимо финализации, всё уже записано.
+    import os
+
+    os._exit(0)
+    return 0  # unreachable
 
 
 if __name__ == "__main__":

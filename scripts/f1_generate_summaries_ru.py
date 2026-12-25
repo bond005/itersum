@@ -190,8 +190,13 @@ async def main() -> int:
     Path(str(out_path) + ".meta.json").write_text(
         json.dumps(meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
-    print(f"done: {count} summaries -> {out_path} (sha256 {digest[:16]}…)")
-    return 0
+    print(f"done: {count} summaries -> {out_path} (sha256 {digest[:16]}…)", flush=True)
+    # Известный краш финализации (PyGILState_Release) в связке
+    # pyarrow/datasets + torch: выходим мимо финализации, всё уже записано.
+    import os
+
+    os._exit(0)
+    return 0  # unreachable
 
 
 if __name__ == "__main__":
