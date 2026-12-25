@@ -82,9 +82,9 @@ def load_seen_queries(path: Path) -> set[str]:
 
 
 async def generate(
-    articles, config: SummarizerConfig, handle, total: int, seen: set[str]
+    articles, config: SummarizerConfig, handle, total: int, seen: set[str], initial: int = 0
 ) -> int:
-    count = 0
+    count = initial
     consecutive = 0
     restart_rounds = 0
     last_success = time.monotonic()
@@ -157,11 +157,15 @@ async def main() -> int:
     out_path = Path(args.out)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     seen = load_seen_queries(out_path)
+    existing = sum(
+        1 for line in out_path.read_text(encoding="utf-8").splitlines() if line.strip()
+    ) if out_path.exists() else 0
 
     with out_path.open("a", encoding="utf-8") as handle:
         try:
             count = await generate(
-                stream_articles(args.articles, args.seed), config, handle, args.articles, seen
+                stream_articles(args.articles, args.seed), config, handle,
+                args.articles, seen, initial=existing,
             )
         except Exception as exc:  # noqa: BLE001 - сбой стрима: финиш с частичным результатом
             print(f"stream failed ({exc!r}); finishing with what was generated", flush=True)
