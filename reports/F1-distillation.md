@@ -61,3 +61,14 @@ sample before full labeling (20–80% window).
   files): **grammar_ru 0.760, readability_ru 0.647** — both inside the 20–80%
   window (recorded in `reports/f1-shares/`). The EN checks wait for the EN
   corpus (streamed `wikimedia/wikipedia`) and the freed endpoints.
+- 2026-12-25: the synthetic tail generator landed (agreement breaks + controls,
+  word salads, giant sentences, clean shorts; deterministic). The RU corpora
+  were built (`scripts/f1_build_ru.py`, streamed from the developer's files):
+  **grammar_ru 220 020 sentences** (wiki 160k + LLM 60k + synthetic 20),
+  sha256 `6c9a13758656757a1cc9e5d2…`; **readability_ru 232 000 sentences**
+  (wiki 160k + LLM 60k + synthetic 12k), sha256 `41e69dc629ac28cec073a63c…`.
+  The corpus files are reproducible and stay out of git (hashes recorded
+  here). Full labeling (`scripts/f1_label.py`): readability_ru done —
+  **share 0.647** over 232k; grammar_ru labeling in progress (GPU).
+- Next: spaCy TextCatBOW training in the dedicated venv, calibration,
+  packaging, F2 comparison; the EN corpora and teachers afterwards.
