@@ -385,17 +385,25 @@ def _bertscore_values(
             values.append(float("nan"))
             miss_indices.append(index)
     if miss_indices:
-        _, _, f1 = scorer.score(
-            [pairs[index][0] for index in miss_indices],
-            [pairs[index][1] for index in miss_indices],
-            verbose=False,
-            batch_size=len(miss_indices),
-        )
-        for position, index in enumerate(miss_indices):
-            value = _apply_bert_rescale(float(f1[position]), berts_config, lang, scorer)
-            values[index] = value
-            candidate, reference = pairs[index]
-            _cache_put(cache, _cache_key("bertscore", config_hash, candidate, reference), value)
+        # Батчи по 64: гигантский батч (весь трек разом) взрывает память на
+        # CPU-скоринге длинных треков (E8: mts_dialog/meddialog падали в OOM
+        # на этапе метрик при batch_size == числу пар).
+        batch_size = 64
+        for start in range(0, len(miss_indices), batch_size):
+            window_indices = miss_indices[start : start + batch_size]
+            _, _, f1 = scorer.score(
+                [pairs[index][0] for index in window_indices],
+                [pairs[index][1] for index in window_indices],
+                verbose=False,
+                batch_size=len(window_indices),
+            )
+            for position, index in enumerate(window_indices):
+                value = _apply_bert_rescale(float(f1[position]), berts_config, lang, scorer)
+                values[index] = value
+                candidate, reference = pairs[index]
+                _cache_put(
+                    cache, _cache_key("bertscore", config_hash, candidate, reference), value
+                )
     return values
 
 
