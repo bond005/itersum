@@ -237,6 +237,7 @@ def main() -> int:
     parser.add_argument("--out-dir", default="data/f1-corpora/hf/ru")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--write-card", action="store_true", help="(re)write the dataset card")
+    parser.add_argument("--push", action="store_true", help="push the config to the Hub")
     args = parser.parse_args()
 
     records = load_labels(args.labels)
@@ -247,6 +248,16 @@ def main() -> int:
         json.dumps([record["text"] for record in records], ensure_ascii=False).encode()
     ).hexdigest()
     print(f"{args.model}: {len(records)} rows -> {model_dir} (text-sha {digest[:16]}…)")
+    if args.push:
+        # datasets ≥ 4.x: push_to_hub — сервер генерирует parquet и
+        # dataset_info с ClassLabel-фичами (скрипты загрузки не поддерживаются).
+        dataset.push_to_hub(
+            repo_id=REPO_NAME,
+            config_name=args.model,
+            commit_message=f"add {args.model}: {len(records)} sentences",
+            max_shard_size="100MB",
+        )
+        print(f"pushed config {args.model} to {REPO_NAME}")
 
     if args.write_card:
         entries = collect_card_entries(Path("data/f1-corpora/ru"), args.seed)

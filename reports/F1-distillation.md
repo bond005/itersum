@@ -68,7 +68,15 @@ sample before full labeling (20–80% window).
   sha256 `6c9a13758656757a1cc9e5d2…`; **readability_ru 232 000 sentences**
   (wiki 160k + LLM 60k + synthetic 12k), sha256 `41e69dc629ac28cec073a63c…`.
   The corpus files are reproducible and stay out of git (hashes recorded
-  here). Full labeling (`scripts/f1_label.py`): readability_ru done —
-  **share 0.647** over 232k; grammar_ru labeling in progress (GPU).
-- Next: spaCy TextCatBOW training in the dedicated venv, calibration,
-  packaging, F2 comparison; the EN corpora and teachers afterwards.
+  here). Full labeling (`scripts/f1_label.py`): **readability_ru share 0.647**
+  over 232k; **grammar_ru share 0.794** over 220 020 — both inside the 20–80%
+  window.
+- 2026-12-25: the HF Datasets commit is prepared
+  (`data/f1-corpora/hf/ru/`, repo `bond005/itersum-f1-ru`): arrow data per
+  config (text/p/split/label with ClassLabel names mirroring D2/D3) and an
+  academic dataset card (recommended structure, slop-lint index 0.0). The
+  push runs via `f1_make_dataset.py --push` (`push_to_hub`; dataset scripts
+  are no longer supported by datasets ≥ 4.x).
+- Next: push the dataset, spaCy TextCatBOW training in the dedicated venv,
+  calibration, packaging, F2 comparison; the EN corpora and teachers
+  afterwards.
