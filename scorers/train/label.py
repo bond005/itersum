@@ -54,6 +54,21 @@ def readability_probability(score: float) -> float:
     return (20.0 - score) / 19.0
 
 
+def harmonic_mean(p_grammar: float, p_readability: float) -> float:
+    """Комбинация учителей для единого студента качества (F1-D3).
+
+    Гармоническое среднее `2·P_g·P_r / (P_g + P_r)`: ноль при нуле любого из
+    сигналов; строже арифметического — штрафует расхождение учителей.
+    """
+    for name, value in (("p_grammar", p_grammar), ("p_readability", p_readability)):
+        if not 0.0 <= value <= 1.0:
+            raise InvalidConfigError(f"harmonic_mean: {name} {value} outside [0, 1]")
+    denominator = p_grammar + p_readability
+    if denominator == 0.0:
+        return 0.0
+    return 2.0 * p_grammar * p_readability / denominator
+
+
 # -- скоринг учителей для разметки (F1-D1) --
 
 

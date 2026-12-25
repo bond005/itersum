@@ -1,0 +1,37 @@
+{
+  "max_input_tokens": 16384,
+  "max_completion_tokens": 384,
+  "overlap_ratio": 0.1,
+  "max_depth": 8,
+  "n_candidates": 1,
+  "n_candidates_final": 1,
+  "sampling_temperatures": [
+    0.0
+  ],
+  "language": "ru",
+  "prompt_lang": "ru",
+  "weights": [
+    0.5,
+    0.5
+  ],
+  "min_compression_ratio": 0.95,
+  "trace": false,
+  "extra_prompts": {},
+  "scoring.backend": "auto",
+  "scoring.spacy_package": "itersum_scorers",
+  "client.base_url": "http://localhost:18201/v1",
+  "client.model": "t-pro",
+  "client.rate_min_delay": 0.5,
+  "client.rate_max_simultaneous": 16,
+  "client.rate_max_per_minute": 60,
+  "client.retry_times_sec": [
+    2,
+    2,
+    2,
+    2,
+    2
+  ],
+  "client.cache_dir": "/tmp/opencode/e8/llm-cache-t-pro",
+  "tokenizer.backend": "hf",
+  "tokenizer.name": "bond005/meno-lite-0.2"
+}

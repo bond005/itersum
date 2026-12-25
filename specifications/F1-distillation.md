@@ -101,6 +101,32 @@ A3 (packaging), F2 (the comparison that decides publication).
   All three sets stay within one model's corpus (no cross-model leakage via
   shared Wikipedia sentences is possible across languages by construction;
   the split hash is salted per model anyway).
+
+## Decision (F1-D3): one combined student per language (2026-12-25)
+
+- **Scope change.** Instead of four students (grammar/readability × RU/EN),
+  the project distills **one text-quality student per language** (`ru`, `en`):
+  "how grammatical and readable the text is for a native speaker". The
+  student's positive probability is the **harmonic mean** of the grammar and
+  the readability teacher probabilities,
+  `P = 2·P_g·P_r / (P_g + P_r)` (zero if either is zero) — stricter than the
+  arithmetic mean, penalizing disagreement between teachers. The rule is part
+  of the teacher definition; the 20–80% share window applies to the combined
+  distribution.
+- **Runtime weights.** The D4 composite weights become inert for the spaCy
+  backend: a single student returns one score, and `w·x + (1−w)·x = x` for
+  any `weights`. The HF backend keeps the two-teacher composite with
+  configurable weights; the spaCy backend is documented as fixed-harmonic.
+- **Corpus and labels.** One corpus per language: the RU corpus is the union
+  of the former per-teacher corpora (Wikipedia 160k + LLM summaries 60k + all
+  synthetic tails); the EN corpus mirrors it (Wikipedia stream + synthetic
+  tails; the EN LLM-summary source remains the F1-D2 generation). Every
+  sentence carries both teacher scores; the Bernoulli label is sampled from
+  the harmonic mean with the per-model seed.
+- **Dataset.** The Hugging Face dataset `bond005/accept` carries two configs,
+  `ru` and `en`, with ClassLabel names `unacceptable`/`acceptable`.
+- **Rename.** The per-teacher configs (`grammar_ru`, `readability_ru`, …) are
+  retired; the prepared data is re-labeled under the combined scheme.
 - **Wikipedia provenance.** Preferred: re-extract from the
   `wikimedia/wikipedia` dump with the revision recorded. If the dump is not
   re-fetchable locally, the E4-extracted sentences may be used with the

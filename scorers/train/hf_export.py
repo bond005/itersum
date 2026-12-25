@@ -16,20 +16,18 @@ from typing import Any
 from itersum.exceptions import InvalidConfigError
 from train.split import split_records
 
-# Имена классов повторяют схемы D2/D3 (индекс 0 — негатив, 1 — позитив),
-# чтобы библиотека вызывала ученика без изменений (F1-D1).
+# Имена классов единого студента качества (F1-D3): индекс 0 — негатив,
+# 1 — позитив; «accept» = лингвистическая приемлемость.
 _LABEL_NAMES: dict[str, tuple[str, str]] = {
-    "grammar_ru": ("ungrammatical", "grammatical"),
-    "grammar_en": ("ungrammatical", "grammatical"),
-    "readability_ru": ("unreadable", "readable"),
-    "readability_en": ("unreadable", "readable"),
+    "ru": ("unacceptable", "acceptable"),
+    "en": ("unacceptable", "acceptable"),
 }
 
 
 def label_names(model: str) -> tuple[str, str]:
     if model not in _LABEL_NAMES:
         raise InvalidConfigError(
-            f"label_names: unknown model {model!r}; expected one of {sorted(_LABEL_NAMES)}"
+            f"label_names: unknown language/model {model!r}; expected one of {sorted(_LABEL_NAMES)}"
         )
     return _LABEL_NAMES[model]
 
@@ -43,12 +41,11 @@ def build_hf_dataset(
     model: str,
     seed: int,
 ) -> Any:
-    """Собрать ``datasets.Dataset`` из размеченных записей (F1-D1).
+    """Собрать ``datasets.Dataset`` из размеченных записей (F1-D3).
 
-    ``records``: записи с полями ``text``, ``p`` (вероятность учителя) и
-    ``label`` (жёсткая 0/1). Сплиты назначаются детерминированным хэшем
-    (80/10/10), соль seed; колонки: ``text`` (string), ``p`` (float),
-    ``split`` (string), ``label`` (ClassLabel).
+    ``records``: записи с полями ``text``, ``p`` (комбинированная вероятность),
+    ``p_grammar``, ``p_readability`` и ``label`` (жёсткая 0/1). Сплиты
+    назначаются детерминированным хэшем (80/10/10), соль seed.
     """
     from datasets import ClassLabel, Dataset, Features, Value  # type: ignore[import-not-found]
 
@@ -66,6 +63,8 @@ def build_hf_dataset(
         {
             "text": Value("string"),
             "p": Value("float32"),
+            "p_grammar": Value("float32"),
+            "p_readability": Value("float32"),
             "split": Value("string"),
             "label": ClassLabel(names=[negative, positive]),
         }

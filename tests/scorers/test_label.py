@@ -27,6 +27,18 @@ def test_bernoulli_probability_out_of_range() -> None:
         bernoulli_labels([1.5], seed=1)
 
 
+def test_harmonic_mean_combination() -> None:
+    from train.label import harmonic_mean
+
+    assert harmonic_mean(1.0, 1.0) == pytest.approx(1.0)
+    assert harmonic_mean(0.5, 0.5) == pytest.approx(0.5)
+    assert harmonic_mean(0.8, 0.2) == pytest.approx(0.32)  # строже арифметического 0.5
+    assert harmonic_mean(0.0, 0.9) == 0.0
+    assert harmonic_mean(0.0, 0.0) == 0.0
+    with pytest.raises(InvalidConfigError, match="outside"):
+        harmonic_mean(1.2, 0.5)
+
+
 def test_positive_share_gate() -> None:
     assert positive_share([]) == 0.0
     assert positive_share([1, 1, 0, 0]) == 0.5
