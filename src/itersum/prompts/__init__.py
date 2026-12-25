@@ -57,6 +57,7 @@ REPRESENTATIVE_PARAMS: dict[str, object] = {
     "position": POSITION_WORDS["en"][0],
     "target_words": 200,
     "text": "",
+    "question": "",
 }
 
 
@@ -70,8 +71,13 @@ def render_prompt(
     total: int | str = 1,
     position: str | None = None,
     target_words: int = 200,
+    question: str = "",
 ) -> str:
-    """Render a prompt template of `kind` in `lang`; pure function."""
+    """Render a prompt template of `kind` in `lang`; pure function.
+
+    ``question`` (E10-D1) подставляется как ``{question}``; дефолтные шаблоны
+    его не используют, поэтому рендерятся идентично без вопроса.
+    """
     if kind not in KINDS:
         raise ValueError(f"unknown prompt kind: {kind!r}")
     if lang not in DEFAULT_TEMPLATES:
@@ -85,6 +91,7 @@ def render_prompt(
         position=position,
         target_words=target_words,
         text=text,
+        question=question,
     )
 
 

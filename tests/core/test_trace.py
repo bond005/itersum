@@ -202,7 +202,7 @@ class TestTree:
         )
         engine = IterativeSummarizer(engine_cfg, client=client)
 
-        async def fake_process_level(chunks: object, level: int) -> object:
+        async def fake_process_level(chunks: object, level: int, question: object = None) -> object:
             from itersum.core.summarizer import LevelResult, LevelSummary
             from itersum.result import LevelUsage
 

@@ -34,7 +34,9 @@ def make_request(context: str, gen_kwargs: dict[str, Any]) -> SimpleNamespace:
 def test_generate_until_applies_greedy_overrides(monkeypatch: pytest.MonkeyPatch) -> None:
     captured: list[SummarizerConfig] = []
 
-    async def fake_summarize(text: str, config: SummarizerConfig) -> SummaryResult:
+    async def fake_summarize(
+        text: str, config: SummarizerConfig, question: str | None = None
+    ) -> SummaryResult:
         captured.append(config)
         return SummaryResult(text="summary", usage=UsageStats())
 
@@ -62,7 +64,9 @@ def test_generate_until_applies_greedy_overrides(monkeypatch: pytest.MonkeyPatch
 def test_generate_until_defaults_without_max_gen_toks(monkeypatch: pytest.MonkeyPatch) -> None:
     captured: list[SummarizerConfig] = []
 
-    async def fake_summarize(text: str, config: SummarizerConfig) -> SummaryResult:
+    async def fake_summarize(
+        text: str, config: SummarizerConfig, question: str | None = None
+    ) -> SummaryResult:
         captured.append(config)
         return SummaryResult(text="summary", usage=UsageStats())
 
@@ -87,7 +91,9 @@ def test_truncate_at_stop() -> None:
 
 
 def test_generate_until_applies_until(monkeypatch: pytest.MonkeyPatch) -> None:
-    async def fake_summarize(text: str, config: SummarizerConfig) -> SummaryResult:
+    async def fake_summarize(
+        text: str, config: SummarizerConfig, question: str | None = None
+    ) -> SummaryResult:
         return SummaryResult(text="answer with STOP trailing", usage=UsageStats())
 
     monkeypatch.setattr(backend, "summarize_async", fake_summarize)
@@ -105,7 +111,9 @@ def test_generate_until_contains_document_failures(
 
     calls = 0
 
-    async def fake_summarize(text: str, config: SummarizerConfig) -> SummaryResult:
+    async def fake_summarize(
+        text: str, config: SummarizerConfig, question: str | None = None
+    ) -> SummaryResult:
         nonlocal calls
         calls += 1
         if text == "failing":
@@ -135,6 +143,60 @@ def test_loglikelihood_not_implemented() -> None:
         model.loglikelihood([])
     with pytest.raises(NotImplementedError, match="generation-only"):
         model.loglikelihood_rolling([])
+
+
+# -- QA context split (E10 example 5) --
+
+
+def test_split_qa_context() -> None:
+    assert backend.split_qa_context("Кто автор?\n\nДокумент.", "\n\n") == (
+        "Кто автор?",
+        "Документ.",
+    )
+    assert backend.split_qa_context("без разделителя", "\n\n") == (None, "без разделителя")
+    assert backend.split_qa_context("?\n\n", "\n\n") == (None, "?\n\n")  # пустой документ
+    assert backend.split_qa_context("\n\nДокумент.", "\n\n") == (
+        None,
+        "\n\nДокумент.",
+    )  # пустой вопрос
+
+
+def test_generate_until_splits_registered_qa_context(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured: list[tuple[str, str | None]] = []
+
+    async def fake_summarize(
+        text: str, config: SummarizerConfig, question: str | None = None
+    ) -> SummaryResult:
+        captured.append((text, question))
+        return SummaryResult(text="answer", usage=UsageStats())
+
+    monkeypatch.setattr(backend, "summarize_async", fake_summarize)
+    monkeypatch.setattr(backend, "QA_TASK_SEPARATORS", {"qa_task": "\n\n"})
+    model = backend.ItersumLM(make_config())
+    request = SimpleNamespace(args=("Кто автор?\n\nТекст документа.", {}), task_name="qa_task")
+    assert model.generate_until([request]) == ["answer"]
+    assert captured == [("Текст документа.", "Кто автор?")]
+
+
+def test_generate_until_leaves_unregistered_context_whole(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured: list[tuple[str, str | None]] = []
+
+    async def fake_summarize(
+        text: str, config: SummarizerConfig, question: str | None = None
+    ) -> SummaryResult:
+        captured.append((text, question))
+        return SummaryResult(text="summary", usage=UsageStats())
+
+    monkeypatch.setattr(backend, "summarize_async", fake_summarize)
+    monkeypatch.setattr(backend, "QA_TASK_SEPARATORS", {"qa_task": "\n\n"})
+    model = backend.ItersumLM(make_config())
+    request = SimpleNamespace(args=("Вопрос?\n\nДокумент.", {}), task_name="other_task")
+    assert model.generate_until([request]) == ["summary"]
+    assert captured == [("Вопрос?\n\nДокумент.", None)]
 
 
 def test_missing_lm_eval_raises_pinned_revision(monkeypatch: pytest.MonkeyPatch) -> None:

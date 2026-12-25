@@ -81,3 +81,29 @@ def test_extra_prompts_unknown_kind_raises() -> None:
 def test_extra_prompts_bad_placeholder_raises() -> None:
     with pytest.raises(InvalidConfigError, match="placeholder"):
         validate_extra_prompts({"leaf": "Custom {bad_placeholder}"})
+
+
+# -- {question} placeholder (E10-D1) --
+
+
+def test_render_question_placeholder() -> None:
+    rendered = render_prompt(
+        "leaf",
+        "en",
+        extra_prompts={"leaf": "Вопрос: {question}\n\n{text}"},
+        question="Кто автор?",
+        text="X",
+    )
+    assert "Кто автор?" in rendered
+    assert "X" in rendered
+
+
+def test_render_default_template_ignores_question() -> None:
+    default = render_prompt("leaf", "en", text="X")
+    with_question = render_prompt("leaf", "en", text="X", question="Кто?")
+    assert with_question == default
+
+
+def test_validate_extra_prompts_accepts_question_placeholder() -> None:
+    validate_extra_prompts({"leaf": "Вопрос: {question}\n\n{text} {target_words}"})
+    validate_extra_prompts({"final": "Ответь: {question}\n\n{text}"})

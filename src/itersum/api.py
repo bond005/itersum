@@ -39,17 +39,25 @@ def _engine(config: SummarizerConfig) -> IterativeSummarizer:
     return engine
 
 
-async def summarize_async(text: str, config: SummarizerConfig) -> SummaryResult:
-    """Summarize `text` with `config`; coroutine entry point (shared engine)."""
+async def summarize_async(
+    text: str, config: SummarizerConfig, question: str | None = None
+) -> SummaryResult:
+    """Summarize `text` with `config`; coroutine entry point (shared engine).
+
+    ``question`` (E10-D1) подставляется в кастомные шаблоны как ``{question}``
+    — переопределение задачи саммаризации (например, QA по длинному документу).
+    """
     _validate_text(text)
-    return await _engine(config).summarize(text)
+    return await _engine(config).summarize(text, question)
 
 
-def summarize(text: str, config: SummarizerConfig) -> SummaryResult:
+def summarize(
+    text: str, config: SummarizerConfig, question: str | None = None
+) -> SummaryResult:
     """Summarize `text` with `config`; synchronous facade over the async engine."""
     _validate_text(text)
     try:
         asyncio.get_running_loop()
     except RuntimeError:
-        return asyncio.run(summarize_async(text, config))
+        return asyncio.run(summarize_async(text, config, question))
     raise RuntimeError("summarize() cannot run inside an event loop; use summarize_async()")

@@ -84,14 +84,18 @@ class IterativeSummarizer:
         self._cache: DiskResponseCache | None = None
         self._token_counter: TokenCounter | None = None
 
-    async def summarize(self, text: str) -> SummaryResult:
-        """Summarize `text`: single pass within `usable`, the hierarchy loop otherwise."""
+    async def summarize(self, text: str, question: str | None = None) -> SummaryResult:
+        """Summarize `text`: single pass within `usable`, the hierarchy loop otherwise.
+
+        ``question`` (E10-D1) подставляется в шаблоны как ``{question}``;
+        дефолтные шаблоны его не используют, поведение не меняется.
+        """
         config = self._config
         counter = self._counter()
         n = counter.count(text)
         usable = config.payload_usable(counter)
         if n <= usable:
-            return await self._summarize_single(text, counter)
+            return await self._summarize_single(text, counter, question)
 
         warnings = self._base_warnings(counter)
         planner = ChunkPlanner(counter.count, usable, config.overlap_ratio)
@@ -106,7 +110,7 @@ class IterativeSummarizer:
         level_traces: list[LevelTrace] = []
         candidate_scores: dict[int, dict[int, list[CandidateScore]]] = {}
         while True:
-            result = await self.process_level(chunks, level)
+            result = await self.process_level(chunks, level, question)
             per_level.append(result.usage)
             if config.trace:
                 level_traces.append(self._make_level_trace(chunks, result))
@@ -134,7 +138,7 @@ class IterativeSummarizer:
             merged = truncate_to_tokens(merged, usable, counter.count)
             merged_tokens = counter.count(merged)
             warnings.append("final fold input truncated to usable tokens (A2 D2b)")
-        final_result = await self._final_pass(merged, counter)
+        final_result = await self._final_pass(merged, counter, question)
         warnings.extend(final_result.warnings)
         final_completions = final_result.completions
         final_usage = LevelUsage(
@@ -175,7 +179,9 @@ class IterativeSummarizer:
             warnings=warnings,
         )
 
-    async def process_level(self, chunks: Sequence[Chunk], level: int) -> LevelResult:
+    async def process_level(
+        self, chunks: Sequence[Chunk], level: int, question: str | None = None
+    ) -> LevelResult:
         """Summarize all chunks of one level concurrently (C2).
 
         Phase 1 renders and budget-checks every prompt (I1 with the actual
@@ -205,6 +211,7 @@ class IterativeSummarizer:
                 position=position_words[_POSITION_INDEX[chunk.position]],
                 target_words=target_words,
                 text=chunk.text,
+                question=question or "",
             )
             ensure_budget(
                 counter.count(system + leaf),
@@ -248,8 +255,10 @@ class IterativeSummarizer:
             candidate_scores=tuple(result.scores for result in results),
         )
 
-    async def _summarize_single(self, text: str, counter: TokenCounter) -> SummaryResult:
-        result = await self._final_pass(text, counter)
+    async def _summarize_single(
+        self, text: str, counter: TokenCounter, question: str | None = None
+    ) -> SummaryResult:
+        result = await self._final_pass(text, counter, question)
         warnings = self._base_warnings(counter)
         warnings.extend(result.warnings)
         warnings.extend(self._cache_warnings())
@@ -290,7 +299,9 @@ class IterativeSummarizer:
             warnings=warnings,
         )
 
-    async def _final_pass(self, text: str, counter: TokenCounter) -> CandidateResult:
+    async def _final_pass(
+        self, text: str, counter: TokenCounter, question: str | None = None
+    ) -> CandidateResult:
         """One final-fold round: render the final template, check I1, select a candidate."""
         config = self._config
         lang = config.resolve_prompt_lang(text)
@@ -305,6 +316,7 @@ class IterativeSummarizer:
             position=POSITION_WORDS[lang][0],
             target_words=target_words,
             text=text,
+            question=question or "",
         )
         ensure_budget(
             counter.count(system + prompt),

@@ -59,6 +59,28 @@ def truncate_at_stop(text: str, until: Sequence[str]) -> str:
     return text[:cut]
 
 
+# E10-D1: QA-задачи, чей контекст склеен в doc_to_text как «вопрос<sep>документ».
+# Разделители заполняются при заморозке task-YAML'ов трека (EN: LongBench
+# multihop; RU: MuLD). Незарегистрированные задачи контекст не делят.
+QA_TASK_SEPARATORS: dict[str, str] = {}
+
+
+def split_qa_context(context: str, separator: str) -> tuple[str | None, str]:
+    """Разделить контекст QA-запроса на (вопрос, документ) (E10-D1).
+
+    При отсутствии разделителя или пустой стороне возвращает
+    ``(None, context)`` — движок отработает в прежнем (саммаризационном)
+    режиме.
+    """
+    parts = context.split(separator, 1)
+    if len(parts) != 2:
+        return None, context
+    question, document = parts
+    if not question.strip() or not document.strip():
+        return None, context
+    return question.strip(), document
+
+
 def effective_config(config: SummarizerConfig, max_gen_toks: int | None) -> SummarizerConfig:
     """Жадная конфигурация harness-прогона (E5-D2): N=1, температура 0.0."""
     completion = config.max_completion_tokens if max_gen_toks is None else max_gen_toks
@@ -170,8 +192,13 @@ class ItersumLM(_LMBase):  # type: ignore[misc]
     ) -> str:
         base = self._task_configs.get(task_name, self._config)
         config = effective_config(base, max_gen_toks)
+        question: str | None = None
+        text = context
+        separator = QA_TASK_SEPARATORS.get(task_name)
+        if separator is not None:
+            question, text = split_qa_context(context, separator)
         try:
-            result = await summarize_async(context, config)
+            result = await summarize_async(text, config, question=question)
         except Exception as exc:  # noqa: BLE001 - сбой документа не должен ронять прогон
             _logger.warning("generate_until: document failed (%s); returning empty", exc)
             return ""

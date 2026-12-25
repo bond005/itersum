@@ -64,7 +64,7 @@ def patch_level(engine: IterativeSummarizer, summaries: list[str]) -> list[int]:
     """Replace process_level with a scripted fake; returns the call counter."""
     calls: list[int] = []
 
-    async def fake(chunks: object, level: int) -> LevelResult:
+    async def fake(chunks: object, level: int, question: object = None) -> LevelResult:
         calls.append(level)
         return LevelResult(
             level=level,
@@ -123,7 +123,7 @@ class TestTermination:
         engine = make_engine(config)
         calls: list[int] = []
 
-        async def fake(chunks: object, level: int) -> LevelResult:
+        async def fake(chunks: object, level: int, question: object = None) -> LevelResult:
             calls.append(level)
             chunk_list = cast(list[Chunk], chunks)
             if level == 0:
@@ -172,7 +172,7 @@ class TestStagnation:
         engine = make_engine(config)
         calls: list[int] = []
 
-        async def fake(chunks: object, level: int) -> LevelResult:
+        async def fake(chunks: object, level: int, question: object = None) -> LevelResult:
             calls.append(level)
             if level == 0:
                 texts = [text_with_tokens(round(n * 0.94))]
@@ -212,7 +212,7 @@ class TestOverloadedSummary:
         calls: list[int] = []
         level1_chunks: list[list[Chunk]] = []
 
-        async def fake(chunks: object, level: int) -> LevelResult:
+        async def fake(chunks: object, level: int, question: object = None) -> LevelResult:
             calls.append(level)
             if level == 0:
                 summaries = [LevelSummary(chunk_index=0, text=big)]
