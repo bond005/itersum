@@ -64,9 +64,18 @@ async def main() -> int:
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
     count = 0
+    failures = 0
     with out_path.open("w", encoding="utf-8") as handle:
         for title, text in stream_articles(args.articles, args.seed):
-            result = await summarize_async(text, config)
+            try:
+                result = await summarize_async(text, config)
+            except Exception as exc:  # noqa: BLE001 - сбой статьи не должен ронять прогон
+                failures += 1
+                if failures > 20:
+                    print(f"aborting after {failures} consecutive failures: {exc!r}", flush=True)
+                    return 2
+                continue
+            failures = 0
             if not result.text.strip():
                 continue
             handle.write(
