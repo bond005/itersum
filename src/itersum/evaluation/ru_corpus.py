@@ -22,6 +22,7 @@ GAZETA_SAMPLE_SIZE = 50
 GAZETA_MIN_TOKENS = 8_000
 LEGAL_MIN_TOKENS = 20_000
 LEGAL_MAX_TOKENS = 80_000
+FICTION_MIN_TOKENS = 20_000
 
 
 @dataclass(frozen=True)
@@ -40,12 +41,95 @@ class LegalDocument:
 
 
 @dataclass(frozen=True)
+class FictionDocument:
+    """Одно художественное произведение с сюжетным эталоном (E7-D3).
+
+    Текст — Викитека (общественное достояние); эталон — раздел «Сюжет»
+    статьи RU-Википедии (CC BY-SA). Без человеческой разметки: трек
+    task-focused (сюжетный пересказ).
+    """
+
+    id: str
+    path: str
+    reference_path: str
+    source_url: str
+    reference_url: str
+    retrieved: str
+    kind: str
+    rights_note: str
+
+
+@dataclass(frozen=True)
 class RuCorpusManifest:
     """Манифест RU-корпуса: выборка Gazeta и юридические документы (E7)."""
 
     gazeta_revision: str | None
     gazeta_ids: tuple[str, ...]
     legal: tuple[LegalDocument, ...]
+
+
+@dataclass(frozen=True)
+class FictionManifest:
+    """Манифест художественного подкорпуса (E7-D3)."""
+
+    documents: tuple[FictionDocument, ...]
+
+
+def load_fiction_manifest(
+    path: str | os.PathLike[str], counter: TokenCounter | None = None
+) -> FictionManifest:
+    """Прочитать и провалидировать манифест художественного корпуса (E7-D3).
+
+    Проверки: непустой список, уникальность ID, провенанс (URL источника,
+    URL эталона, дата, примечание о правах); при переданном счётчике —
+    нижняя граница токенов ``FICTION_MIN_TOKENS`` (верхней нет: романы
+    заведомо длиннее юридического тира).
+    """
+    manifest_path = Path(path)
+    try:
+        data = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        raise
+    except (OSError, ValueError) as exc:
+        raise ValueError(f"corrupt fiction manifest {manifest_path}: {exc}") from exc
+
+    documents: list[FictionDocument] = []
+    for item in data.get("documents", []):
+        missing = [
+            field
+            for field in ("id", "path", "reference_path", "source_url", "reference_url")
+            if not item.get(field)
+        ]
+        if missing:
+            raise InvalidConfigError(f"fiction manifest: document missing {missing}")
+        documents.append(
+            FictionDocument(
+                id=str(item["id"]),
+                path=str(item["path"]),
+                reference_path=str(item["reference_path"]),
+                source_url=str(item["source_url"]),
+                reference_url=str(item["reference_url"]),
+                retrieved=str(item.get("retrieved", "")),
+                kind=str(item.get("kind", "")),
+                rights_note=str(item.get("rights_note", "")),
+            )
+        )
+    if not documents:
+        raise InvalidConfigError("fiction manifest: documents must not be empty")
+    if len({document.id for document in documents}) != len(documents):
+        raise InvalidConfigError("fiction manifest: duplicate document ids")
+    if counter is not None:
+        for document in documents:
+            tokens = counter.count(Path(document.path).read_text(encoding="utf-8"))
+            if tokens < FICTION_MIN_TOKENS:
+                raise InvalidConfigError(
+                    f"fiction manifest: document {document.id} has {tokens} tokens; "
+                    f"expected at least {FICTION_MIN_TOKENS}"
+                )
+    return FictionManifest(documents=tuple(documents))
+
+
+
 
 
 def load_ru_manifest(
