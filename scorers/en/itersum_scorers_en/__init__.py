@@ -81,17 +81,21 @@ class Scorer:
         self.nlp = nlp
         self.calibration = calibration
         self.metadata = metadata
+        # Scoring needs only the tokenizer + textcat: the heavy base components
+        # (tagger/parser/ner/lemmatizer) are disabled at inference — their
+        # outputs are unused (F1-D4-R1: the text is scored whole).
+        self._disabled = [name for name in nlp.pipe_names if name != "textcat"]
         _validate_calibration(calibration)  # fail at load time, not at first scoring
 
     def score(self, text: str) -> float:
         """The calibrated P(acceptable) of a whole candidate text (F1-D4-R1)."""
-        doc = self.nlp(text)
+        doc = self.nlp(text, disable=self._disabled)
         raw = float(doc.cats[_POSITIVE])
         return apply_calibration(self.calibration, [raw])[0]
 
     def scores(self, texts: list[str]) -> list[float]:
         """Calibrated probabilities for a list of texts (each scored whole)."""
-        docs = self.nlp.pipe(texts)
+        docs = self.nlp.pipe(texts, disable=self._disabled)
         raw = [float(doc.cats[_POSITIVE]) for doc in docs]
         return apply_calibration(self.calibration, raw)
 

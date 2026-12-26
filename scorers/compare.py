@@ -126,9 +126,9 @@ def measure_throughput(
     timer: Callable[[], float] = time.perf_counter,
 ) -> float:
     """Предложений/мин на одном потоке; прогрев исключён, батчи фиксированы."""
-    if not texts:
-        raise InvalidConfigError("compare: no texts to measure throughput on")
-    warmup_count = min(warmup, len(texts))
+    if len(texts) < 2:
+        raise InvalidConfigError("compare: at least two texts are required to measure throughput")
+    warmup_count = min(warmup, len(texts) // 2)
     timed_texts = texts[warmup_count:]
     if not timed_texts:
         raise InvalidConfigError("compare: nothing left to measure after the warmup")

@@ -80,17 +80,21 @@ class Scorer:
         self.nlp = nlp
         self.calibration = calibration
         self.metadata = metadata
+        # Скорингу нужен только токенизатор + textcat: тяжёлые компоненты базы
+        # (tagger/parser/ner/лемматизатор) отключаются при инференсе — их
+        # выходы не используются (F1-D4-R1: текст скорится целиком).
+        self._disabled = [name for name in nlp.pipe_names if name != "textcat"]
         _validate_calibration(calibration)  # падать на загрузке, а не на первом скоринге
 
     def score(self, text: str) -> float:
         """Калиброванная P(acceptable) целого текста-кандидата (F1-D4-R1)."""
-        doc = self.nlp(text)
+        doc = self.nlp(text, disable=self._disabled)
         raw = float(doc.cats[_POSITIVE])
         return apply_calibration(self.calibration, [raw])[0]
 
     def scores(self, texts: list[str]) -> list[float]:
         """Калиброванные вероятности для списка текстов (каждый — целиком)."""
-        docs = self.nlp.pipe(texts)
+        docs = self.nlp.pipe(texts, disable=self._disabled)
         raw = [float(doc.cats[_POSITIVE]) for doc in docs]
         return apply_calibration(self.calibration, raw)
 

@@ -82,6 +82,24 @@ def test_measure_throughput_timing_free() -> None:
     assert throughput == pytest.approx(120 / 0.5 * 60)  # 14400 предложений/мин
 
 
+def test_measure_throughput_small_sample_caps_warmup() -> None:
+    """Маленькая выборка: прогрев ограничен половиной (F2 на ~1k EN-строк)."""
+    calls: list[float] = []
+
+    def fake_timer() -> float:
+        return calls.pop(0) if calls else 0.0
+
+    def score_fn(texts: list[str]) -> list[float]:
+        return [float(len(text)) for text in texts]
+
+    texts = [f"t{i}" for i in range(10)]
+    calls = [0.0, 0.5]
+    throughput = measure_throughput(score_fn, texts, batch_size=64, warmup=2000, timer=fake_timer)
+    assert throughput == pytest.approx(5 / 0.5 * 60)  # 5 на прогрев, 5 в замер
+    with pytest.raises(InvalidConfigError, match="at least two"):
+        measure_throughput(score_fn, ["один"], batch_size=64, warmup=0, timer=fake_timer)
+
+
 def test_evaluate_report() -> None:
     records = make_records(100)
     scores = scores_of(records)  # идеально коррелированный студент

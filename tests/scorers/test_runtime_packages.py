@@ -54,14 +54,30 @@ class FakeDoc:
 
 
 class FakeNlp:
+    pipe_names = ["tagger", "parser", "textcat"]
+
     def __init__(self, raws: dict[str, float]) -> None:
         self.raws = raws
+        self.last_disable: object = None
 
-    def __call__(self, text: str) -> FakeDoc:
+    def __call__(self, text: str, disable: object = None) -> FakeDoc:
+        self.last_disable = disable
         return FakeDoc(self.raws.get(text, 0.5))
 
-    def pipe(self, texts: list[str]) -> list[FakeDoc]:
+    def pipe(self, texts: list[str], disable: object = None) -> list[FakeDoc]:
+        self.last_disable = disable
         return [FakeDoc(self.raws.get(text, 0.5)) for text in texts]
+
+
+@pytest.mark.parametrize("module", [itersum_scorers_ru, itersum_scorers_en])
+def test_scorer_disables_heavy_components(module: Any) -> None:
+    """Инференс отключает всё, кроме textcat (F1-D4-R1, throughput F2)."""
+    fake = FakeNlp({"ok": 0.5})
+    scorer = module.Scorer(fake, CALIBRATION, metadata={})
+    scorer.score("ok")
+    assert fake.last_disable == ["tagger", "parser"]
+    scorer.scores(["ok"])
+    assert fake.last_disable == ["tagger", "parser"]
 
 
 @pytest.mark.parametrize("module", [itersum_scorers_ru, itersum_scorers_en])
