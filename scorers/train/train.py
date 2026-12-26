@@ -217,25 +217,62 @@ def _early_stop(losses: list[float], patience: int) -> tuple[bool, int]:
     return (len(losses) - best) >= patience, best
 
 
+def _soft_ce(q: Any, p: Any) -> float:
+    """Бинарная CE вероятностей модели против мягких мишеней (F1-D11).
+
+    ``q`` и ``p`` — numpy-массивы одинаковой формы; значения клампятся.
+    """
+    import numpy as np  # type: ignore[import-not-found]  # только в venv обучения
+
+    eps = 1e-7
+    q = np.clip(np.asarray(q, dtype="float64"), eps, 1.0 - eps)
+    p = np.asarray(p, dtype="float64")
+    return float(-np.mean(p * np.log(q) + (1.0 - p) * np.log(1.0 - q)))
+
+
+def _soft_ce_grad(q: Any, p: Any) -> Any:
+    """Градиент бинарной CE по вероятности: (q − p) / (q·(1 − q))."""
+    import numpy as np  # type: ignore[import-not-found]
+
+    eps = 1e-7
+    q = np.asarray(q, dtype="float64")
+    p = np.asarray(p, dtype="float64")
+    return (q - p) / np.clip(q * (1.0 - q), eps, None)
+
+
+def _soft_update(nlp: Any, batch: list[tuple[Any, float]], optimizer: Any) -> float:
+    """Один шаг мягкоцелевого обучения (F1-D11): thinc-паттерн
+    ``begin_update`` → градиент мягкой CE → ``backprop`` → ``finish_update``."""
+    import numpy as np  # type: ignore[import-not-found]
+
+    textcat = nlp.get_pipe("textcat")
+    predicted = [example for example, _probability in batch]
+    probabilities = [probability for _example, probability in batch]
+    scores, backprop = textcat.model.begin_update(predicted)
+    positive = np.asarray(scores)[:, 1]
+    loss = _soft_ce(positive, probabilities)
+    d_scores = np.zeros_like(scores)
+    d_scores[:, 1] = _soft_ce_grad(positive, probabilities)
+    backprop(d_scores)
+    textcat.model.finish_update(optimizer)
+    return loss
+
+
 def _validation_metric(
     nlp: Any, validation_examples: list[Any], probabilities: list[float]
 ) -> float:
-    """Среднеквадратичная ошибка вероятности textcat против мягкой ``p`` учителя.
+    """Мягкая CE вероятности textcat против ``p`` учителя (F1-D11).
 
-    Выбрана вместо CE по жёстким меткам: CE не видит улучшений ранжирования
-    за шумовым полом Бернулли (F2: ρ 0.36 при проходе точности пар), а MSE
-    против ``p`` выравнена с ρ Спирмена, который измеряет F2. Веса не
-    меняются (``begin_update`` без применения градиентов).
+    Совпадает с обучающим критерием; веса не меняются (``begin_update`` без
+    применения градиентов).
     """
     import numpy as np  # type: ignore[import-not-found]  # только в venv обучения
 
     textcat = nlp.get_pipe("textcat")
     predicted = [example.predicted for example in validation_examples]
     scores, _ = textcat.model.begin_update(predicted)
-    array = np.asarray(scores)
-    positive = array[:, 1]  # exclusive textcat: softmax уже внутри модели
-    target = np.asarray(probabilities, dtype="float64")
-    return float(np.mean((positive - target) ** 2))
+    positive = np.asarray(scores)[:, 1]
+    return _soft_ce(positive, probabilities)
 
 
 def _count_trainable_params(model: Any) -> int:
@@ -272,27 +309,29 @@ def _run_training(
     validation_records: list[dict[str, object]],
     config: TrainingConfig,
 ) -> dict[str, object]:
-    """Детерминированный цикл обучения на Example (F1-D9).
+    """Детерминированный цикл мягкоцелевого обучения (F1-D9, F1-D11).
 
-    Обновляется только ``textcat`` — базовые компоненты заморожены через
-    ``select_pipes`` (программный эквивалент ``frozen_components`` из
-    конфига ``spacy train``; сверено с доками v3). Оптимизатор — из
-    ``nlp.initialize(get_examples=...)`` (канонический v3 API; веса
+    Критерий — бинарная CE вероятности textcat против мягкой ``p`` учителя
+    (дистилляция, Hinton); компонент ``TextCategorizer`` не тронут, модель
+    водится напрямую thinc-паттерном ``begin_update``/``backprop``/
+    ``finish_update`` — базовые компоненты не вызываются вовсе. Оптимизатор —
+    из ``nlp.initialize(get_examples=...)`` (канонический v3 API; веса
     инициализированных компонентов не сбрасываются). Перемешивание эпох — от
     ``random.Random(train_seed + epoch)``; мини-батчи — ``spacy.util.minibatch``
-    с ростом. Ранняя остановка: после каждой эпохи считается MSE вероятности
-    textcat против мягкой ``p`` учителя на валидации (выравнена с ρ F2;
-    CE по жёстким меткам слеп к ранжированию за шумовым полом Бернулли);
-    при ``patience`` эпохах без улучшения веса откатываются к лучшей эпохе.
-    Реальные веса побайтно воспроизводимы, если вызывающая
+    с ростом. Ранняя остановка: после каждой эпохи считается та же мягкая CE
+    на валидации; при ``patience`` эпохах без улучшения веса откатываются к
+    лучшей эпохе. Реальные веса побайтно воспроизводимы, если вызывающая
     сторона засеяла numpy/random (см. docstring модуля).
 
     Возвращает ``{epochs_run, best_epoch, trainable_params,
-    validation_metric}`` для метаданных.
+    validation_metric, objective}`` для метаданных.
     """
     from spacy.util import compounding, minibatch  # type: ignore[import-not-found]
 
     examples = _make_examples(nlp, train_records, config.language)
+    train_pairs: list[tuple[Any, float]] = list(
+        zip(examples, [float(cast(float, record["p"])) for record in train_records], strict=True)
+    )
     validation_examples = _make_examples(nlp, validation_records, config.language)
     validation_probabilities = [float(cast(float, record["p"])) for record in validation_records]
     optimizer = nlp.initialize(get_examples=lambda: examples)
@@ -300,26 +339,23 @@ def _run_training(
     best_bytes: bytes | None = None
     best_epoch = 0
     epochs_run = 0
-    with nlp.select_pipes(enable=["textcat"]):
-        for epoch in range(1, config.iterations + 1):
-            epochs_run = epoch
-            order = list(range(len(examples)))
-            random.Random(config.train_seed + epoch).shuffle(order)
-            batches = minibatch(
-                [examples[i] for i in order],
-                size=compounding(config.min_batch, config.max_batch, 1.001),
-            )
-            for batch in batches:
-                nlp.update(batch, sgd=optimizer, drop=config.dropout)
-            if validation_examples:
-                losses.append(
-                    _validation_metric(nlp, validation_examples, validation_probabilities)
-                )
-                stop, best_epoch = _early_stop(losses, config.patience)
-                if len(losses) == best_epoch:
-                    best_bytes = nlp.to_bytes()
-                if stop:
-                    break
+    for epoch in range(1, config.iterations + 1):
+        epochs_run = epoch
+        order = list(range(len(train_pairs)))
+        random.Random(config.train_seed + epoch).shuffle(order)
+        batches = minibatch(
+            [train_pairs[i] for i in order],
+            size=compounding(config.min_batch, config.max_batch, 1.001),
+        )
+        for batch in batches:
+            _soft_update(nlp, batch, optimizer)
+        if validation_examples:
+            losses.append(_validation_metric(nlp, validation_examples, validation_probabilities))
+            stop, best_epoch = _early_stop(losses, config.patience)
+            if len(losses) == best_epoch:
+                best_bytes = nlp.to_bytes()
+            if stop:
+                break
     if best_bytes is not None and best_epoch < epochs_run:
         nlp.from_bytes(best_bytes)
     textcat = nlp.get_pipe("textcat")
@@ -327,7 +363,8 @@ def _run_training(
         "epochs_run": epochs_run,
         "best_epoch": best_epoch if best_bytes is not None else epochs_run,
         "trainable_params": _count_trainable_params(textcat.model),
-        "validation_metric": "mse_vs_teacher_p",
+        "validation_metric": "soft_ce_vs_teacher_p",
+        "objective": "soft_ce_vs_teacher_p",
     }
 
 

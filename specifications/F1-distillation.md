@@ -515,6 +515,30 @@ A3 (packaging), F2 (the comparison that decides publication).
   would starve the morphosyntactic signal that single sentences carry in
   their purest form.
 
+## Decision (F1-D11): soft-target training objective — binary CE against the teacher p (2026-12-26)
+
+- **Evidence.** Measured on the balanced dataset: a single Bernoulli hard
+  label carries a ranking noise floor of ρ(p, label) = 0.51 (EN) / 0.36 (RU);
+  the mean of 11 draws reaches 0.84 / 0.70. The student trained on hard-label
+  CE sat exactly at the single-draw floor (F2 ρ = 0.36) — its validation CE
+  rose after epoch 1 (overfitting to the noise) while test ρ stayed flat, so
+  the ρ ≥ 0.85 gate is **unreachable under hard-label training**.
+- **Objective.** The student trains with the standard distillation objective
+  — binary cross-entropy against the teacher's soft `p` (the dataset column):
+  `loss = −mean(p·log q + (1−p)·log(1−q))`. The spaCy `TextCategorizer`
+  component stays untouched; the training loop drives the model directly via
+  the thinc pattern `begin_update` → gradient of the soft CE → `backprop` →
+  `finish_update(optimizer)`. The base components are never called. This is
+  a recorded deviation from the letter of §7.4.1 (the built-in textcat loss
+  accepts only hard 0/1 labels; a custom training objective is a different
+  layer). The hard Bernoulli `label` column stays in the dataset for the F2
+  pair-accuracy gate and for third-party consumers.
+- **Consequences.** `validation_metric` becomes the same soft CE (the
+  early-stopping target and the training objective now coincide);
+  `training.objective = soft_ce_vs_teacher_p` is recorded in metadata. The
+  achievable ρ is no longer bounded by the label noise but by capacity and
+  regularization.
+
 ## Module contracts (scorers/train/)
 
 ```python

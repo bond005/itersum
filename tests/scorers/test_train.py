@@ -343,3 +343,19 @@ def test_calibration_too_few_scores(monkeypatch: pytest.MonkeyPatch, tmp_path: P
             tmp_path / "out",
             label_file=write_labels(tmp_path / "labels.jsonl", records),
         )
+
+
+def test_soft_ce_and_gradient() -> None:
+    """Мягкая CE: минимум при q=p, нулевой градиент при совпадении."""
+    import numpy as np
+
+    q = np.array([0.9, 0.1, 0.5])
+    p = np.array([1.0, 0.0, 0.5])
+    # -(ln0.9 + ln0.9 + (0.5·ln0.5)·2)/3 = (2·0.10536 + 0.69315)/3
+    assert train_mod._soft_ce(q, p) == pytest.approx(0.3013, abs=1e-3)
+    # при q=p градиент нулевой, лосс минимален
+    assert np.allclose(train_mod._soft_ce_grad(p, p), np.zeros_like(p))
+    assert train_mod._soft_ce(p, p) == pytest.approx(0.23105, abs=1e-3)  # (0+0+ln2)/3
+    # уклонение от p увеличивает лосс
+    q2 = np.array([0.5, 0.5, 0.5])
+    assert train_mod._soft_ce(q2, p) > train_mod._soft_ce(p, p)
