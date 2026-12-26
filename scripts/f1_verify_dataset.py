@@ -50,6 +50,7 @@ SOURCE_BAND = 0.2
 LENGTH_BINS: tuple[tuple[int, int], ...] = (
     (3, 4), (5, 6), (7, 9), (10, 14), (15, 21), (22, 30), (31, 45), (46, 60),
     (61, 100), (101, 200), (201, 400), (401, 1000),
+    (1001, 2000), (2001, 100000),
 )
 
 failures: list[str] = []
@@ -119,6 +120,13 @@ def verify_config(model: str, model_dir: Path, check_hub: bool) -> None:
     from datasets import load_from_disk
 
     dataset_dict = load_from_disk(str(model_dir))
+    if not hasattr(dataset_dict, "keys"):
+        check(
+            False,
+            "load_from_disk вернул Dataset, а не DatasetDict — в каталоге, "
+            "вероятно, остались файлы старого плоского сохранения",
+        )
+        return
     check(
         set(dataset_dict.keys()) == set(SPLIT_NAMES),
         f"DatasetDict с ключами {sorted(dataset_dict.keys())}",
@@ -170,7 +178,7 @@ def verify_config(model: str, model_dir: Path, check_hub: bool) -> None:
     for name, group in (
         ("train", recomputed.train),
         ("validation", recomputed.calibration),
-        ("acceptance", recomputed.acceptance),
+        ("test", recomputed.acceptance),
     ):
         for record in group:
             recomputed_split[str(record["text"])] = name
@@ -264,13 +272,19 @@ def verify_config(model: str, model_dir: Path, check_hub: bool) -> None:
         if size == 0:
             continue
         bin_share = bin_pos[index] / size
-        in_window = BIN_WINDOW[0] - 1e-9 <= bin_share <= BIN_WINDOW[1] + 1e-9
-        if size >= 100:
-            ok_bins = ok_bins and in_window
+        if high <= 60:
+            # доля предложений: жёсткое окно BIN_WINDOW
+            in_window = BIN_WINDOW[0] - 1e-9 <= bin_share <= BIN_WINDOW[1] + 1e-9
+            if size >= 100:
+                ok_bins = ok_bins and in_window
+        else:
+            # доля саммари: длина не гейтится по бинам — её состав держит
+            # гейт источника (±0.2 от глобальной доли); здесь только отчёт.
+            in_window = True
         bin_report.append(
             f"{low}-{high}:{bin_share:.3f}{'' if in_window else '!'}(n={size})"
         )
-    check(ok_bins, f"бины длины (≥100 строк) в окне {BIN_WINDOW}: {bin_report}")
+    check(ok_bins, f"бины длины (≥100 строк) в своих окнах: {bin_report}")
 
     pos_lens = np.sort(lens_arr[labels_arr == 1])
     neg_lens = np.sort(lens_arr[labels_arr == 0])

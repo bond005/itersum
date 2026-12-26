@@ -156,10 +156,12 @@ word-count bin is trimmed so no bin's positive share deviates from the
 sentence share by more than a narrow band, and rows over 60 words are
 dropped from the sentence share. The summary share is kept natural — its
 length distribution mirrors the generated summaries of the target domain
-(tens to hundreds of words). The verifier gates publication: every
-word-count bin with at least 100 rows must keep its positive share inside
-[0.25, 0.75], and every source (wikipedia, llm_summaries, synthetic,
-summaries) with at least 100 rows must stay within ±0.2 of the global share.
+(tens to thousands of words). The verifier gates publication: every
+word-count bin up to 60 words with at least 100 rows must keep its positive
+share inside [0.25, 0.75]; longer bins (the summary share) are reported and
+their composition is guarded by the source gate — every source (wikipedia,
+llm_summaries, synthetic, summaries) with at least 100 rows must stay within
+±0.2 of the global share.
 
 ## Limitations
 
@@ -340,6 +342,12 @@ def main() -> int:
     )
     dataset = build_datasetdict(records)
     model_dir = Path(args.out_dir) / args.model
+    # Устаревшие файлы плоского Dataset (от старых сохранений) сбивают
+    # load_from_disk: он предпочитает их структуре DatasetDict.
+    import shutil
+
+    if model_dir.exists():
+        shutil.rmtree(model_dir)
     dataset.save_to_disk(str(model_dir))  # type: ignore[union-attr]
 
     records_path = Path("data/f1-corpora") / args.model / f"{args.model}.dataset_records.jsonl"

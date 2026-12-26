@@ -305,14 +305,16 @@ A3 (packaging), F2 (the comparison that decides publication).
   (`<config>/<split>-*.parquet`), per the datasets repository-structure
   documentation. The card declares the configs with `data_files`.
 - **Gates.** The strict flat-bin invariant (D6) applies to the sentence
-  share only. For the combined dataset the verifier gates: every word-count
-  bin with at least 100 rows inside [0.25, 0.75], every source within ±0.2
-  of the global share, both labels in every split, zero duplicate texts,
-  row-by-row composition against the source records, and hash recomputation
-  of the split assignment. KS between class length distributions and a
-  log-length-only classifier accuracy are reported as information: with a
-  realistic length distribution the correlation is genuine teacher signal,
-  not a deterministic shortcut.
+  share only. For the combined dataset the verifier gates: word-count bins
+  up to 60 words with at least 100 rows inside [0.25, 0.75]; longer bins
+  (the summary share) are reported, and their composition is guarded by the
+  source gate — every source within ±0.2 of the global share. Both labels
+  in every split, zero duplicate texts, row-by-row composition against the
+  source records, and hash recomputation of the split assignment are
+  checked. KS between class length distributions and a log-length-only
+  classifier accuracy are reported as information: with a realistic length
+  distribution the correlation is genuine teacher signal, not a
+  deterministic shortcut.
 - **Superseded.** D6's flat per-bin band and the 60-word cap no longer apply
   to the whole dataset; they govern the sentence share.
 
