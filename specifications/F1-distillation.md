@@ -164,38 +164,55 @@ A3 (packaging), F2 (the comparison that decides publication).
   documents: intermediate fold outputs and the final summary, bounded by
   `max_completion_tokens` (512 in the evaluation configs, about 10–20
   sentences). The scorers never receive whole documents.
-- **Deployment contract.** The spaCy student is applied **per sentence**: the
-  backend splits the candidate text into sentences, scores each sentence with
-  the student and averages the positive probability. This mirrors the HF
-  `GrammarScorer` design, keeps the training distribution (single sentences)
-  identical to the inference distribution, and rules out data shift by
-  construction.
+- **Deployment contract** (superseded by F1-D4-R1 for the student). The
+  original 2026-12-25 wording applied the spaCy student **per sentence**
+  (split the candidate into sentences, score each, average), mirroring the
+  HF `GrammarScorer` design and the sentence-only training distribution of
+  that time. F1-D8's summary share made whole-text scoring the
+  in-distribution regime, so the student now scores candidates **whole**.
 - **Readability nuance.** The EN readability teacher (DeBERTa) is
   sentence-scale. The RU readability proxy features (mean sentence length,
   long-word share, lexical diversity) are meaningful over multi-sentence
   texts and degenerate on single sentences; the teacher scores in this
-  dataset were computed per sentence for both languages, so the student
-  reproduces per-sentence readability. The divergence from the HF backend
-  (which scores the whole summary for readability) is documented in the
-  spacy-backend spec when it lands.
-- **Card.** The dataset card states this contract under "Intended use": split
-  the candidate text into sentences, score each, average.
-- **Who splits, and with what (addendum 2026-12-26, verified).** The
-  sentence-splitting layer belongs to the **library backends**, not to the
-  student package: `Scorer.score` takes a single sentence by contract. The
-  HF backend already splits candidates with `itersum.core.chunker.
-  split_sentences` (rule-based: sentence enders + closers + whitespace,
-  protected dots) and averages per-sentence scores. The spaCy backend is a
-  stub until the F1 backend spec lands; whether it reuses the library's
-  `split_sentences` (identical segmentation across backends) or the shipped
-  pipeline's `doc.sents` (parser-based in md — no `senter` component in
-  `en_core_web_md`/`ru_core_news_md` 3.8) is an **open decision for that
-  spec**. Robustness caveat either way: broken punctuation (run-on
-  sentences, missing enders) can merge or split sentences — the scorer does
-  not crash (no truncation, F1-D9 edge case), but the per-sentence units
-  shift and very long merged units degrade through the CNN receptive field.
-  Candidates are LLM summaries, usually well-punctuated; length guards or a
-  fallback splitter may be defined in the backend spec.
+  dataset were computed per sentence for both languages, so the labels
+  encode per-sentence readability aggregated over the text — the student
+  learns to reproduce that aggregate from the whole text (F1-D4-R1).
+- **Card.** The dataset card states this contract under "Intended use": the
+  classifier scores the text as a whole (updated with F1-D4-R1).
+- **Who splits, and with what (addendum 2026-12-26, verified; superseded
+  by F1-D4-R1 for the student).** The student needs **no** sentence layer:
+  `Scorer.score` takes the whole candidate text. The HF teacher backend
+  keeps its own handling of long candidates (`itersum.core.chunker.
+  split_sentences` + mean in `GrammarScorer` — the D2/D3 teachers have
+  512-token limits). `split_sentences` itself stays for **chunking** only
+  (C1, I3: map-reduce tiles respect sentence boundaries without requiring
+  spaCy in the base install).
+
+## Revision (F1-D4-R1): the student scores candidate texts whole — no sentence layer (2026-12-26)
+
+- **What changed.** F1-D8 added the summary share: rows whose text is a
+  whole multi-sentence summary, labeled by the mean of their sentences'
+  teacher probabilities. The student therefore **trains on multi-sentence
+  texts directly**, and the split+mean contract of F1-D4 no longer matches
+  the training distribution for summary-like candidates — the layer would
+  introduce shift where it was meant to remove it.
+- **New contract for the spaCy student.** The backend passes the candidate
+  text to the student **as a whole** — one `doc.cats` call, no sentence
+  splitting, no averaging. The student's CNN mean-reduces over all tokens
+  and has no truncation (F1-D9 edge case), so the layer buys nothing and
+  adds a segmentation error source (broken punctuation → wrong units).
+  This supersedes the split+mean part of F1-D4 for the student; the backend
+  spec will state it explicitly.
+- **What remains.** (1) The HF teacher backend keeps its own handling of
+  long candidates — the D2/D3 teachers have 512-token limits, and the HF
+  `GrammarScorer`'s split+mean stays as-is. (2)
+  `itersum.core.chunker.split_sentences` stays for **chunking**: map-reduce
+  tiles must respect sentence boundaries (C1, I3), and the base install
+  must not require spaCy or model downloads — it is not a scorer
+  segmentation layer.
+- **Card.** The dataset card's "Intended use" text is updated to "score the
+  text as a whole" locally; the Hub card follows on the next push (awaits
+  the developer's confirmation, as before).
 - **Wikipedia provenance.** Preferred: re-extract from the
   `wikimedia/wikipedia` dump with the revision recorded. If the dump is not
   re-fetchable locally, the E4-extracted sentences may be used with the
@@ -209,12 +226,13 @@ A3 (packaging), F2 (the comparison that decides publication).
   calibration, packaging). Training runs in a dedicated venv with spaCy 3.x
   (the base project venv stays spaCy-free; spaCy remains optional for the
   library itself).
-- **Model format.** spaCy pipelines with `textcat` (TextCatBOW, exclusive
-  classes) on top of the language's tokenizer; the trained model plus the
-  calibration mapping and the metadata JSON (versions, seeds, corpus hashes,
-  teacher model revisions, positive share, provenance) ship in the wheel.
-  The label schema (`grammatical`/`ungrammatical`, `readable`/`unreadable`)
-  mirrors D2/D3 exactly so the library can call the student without changes.
+- **Model format** (outdated: architecture — F1-D9, label schema — F1-D3).
+  spaCy pipelines with a `textcat` component on top of the language's
+  tokenizer; the trained model plus the calibration mapping and the metadata
+  JSON (versions, seeds, corpus hashes, teacher model revisions, positive
+  share, provenance) ship in the wheel. The label schema is the single
+  quality student's `unacceptable`/`acceptable` (F1-D3); the textcat
+  architecture is the CNN `TextCatReduce.v1` + `HashEmbedCNN.v2` (F1-D9).
 
 ## Decision (F1-D5): cross-source deduplication and the clean-shorts holdout (2026-12-26)
 
@@ -344,9 +362,11 @@ A3 (packaging), F2 (the comparison that decides publication).
   sklearn lazily, so the offline suite runs without them.
 - **Pipeline.** The base is an existing trained CPU pipeline, not
   `spacy.blank`: `en_core_web_md` (EN) / `ru_core_news_md` (RU) — trained
-  tokenizer, parser/senter sentence segmentation for the F1-D4 deployment
-  contract **and spaCy's pretrained static vectors** (the "vectors" tier of
-  the model lineup, MIT license). The `md` tier is the deliberate
+  tokenizer and spaCy's pretrained static vectors (the "vectors" tier of
+  the model lineup, MIT license). The parser/sentencizer components are no
+  longer needed by the scoring contract (F1-D4-R1 scores whole texts); the
+  base's value for the student is the trained tokenizer plus the vectors.
+  The `md` tier is the deliberate
   compromise (decided 2026-12-26): battle-tested pretrained vectors without
   the `lg` weight — `md` wheels stay within PyPI's 100 MB per-file limit,
   so the students publish on PyPI under `itersum-scorers-{ru,en}` (F2-D2).
@@ -368,7 +388,7 @@ A3 (packaging), F2 (the comparison that decides publication).
   full textcat model config are recorded in the model metadata. During
   training all base components stay frozen
   (`nlp.select_pipes(enable=["textcat"])`); calibration and F2 scoring run
-  the full pipeline (the sentencizer is needed there). Size is measured and
+  the full pipeline. Size is measured and
   reported per F2-D2 (no 50 MB gate); the pack step verifies the ≤100 MB
   PyPI channel bound and records the actual numbers.
 - **Data and splits.** Input: the public dataset `bond005/accept`

@@ -80,10 +80,11 @@ Linguistic Acceptability).
 ## Intended use
 
 Load a configuration and train a text classifier on the `text`/`label`
-columns. The labels are sentence-level properties: at inference, split the
-candidate text into sentences, score each sentence with the classifier and
-average the positive probability. Whole-summary rows carry the mean of their
-sentences' combined probabilities, so they match this contract exactly.
+columns. The labels originate from per-sentence teacher scoring (a summary
+row's probability is the mean of its sentences'), but at inference the
+classifier scores the **text as a whole** — no sentence splitting layer
+(F1-D4-R1): a compact textcat is trained on whole summaries too and needs
+no segmentation.
 
 ```python
 from datasets import load_dataset

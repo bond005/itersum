@@ -4,13 +4,16 @@
 калиброванная вероятность позитивного класса ``acceptable`` (индекс 1;
 ``unacceptable`` — индекс 0, порядок ClassLabel датасета ``bond005/accept``).
 
-Контракт применения (F1-D4): вызывающая сторона разбивает текст на
-предложения и скорит каждое; ``Scorer.score`` принимает одно предложение и
-возвращает калиброванную P(acceptable). Калибровка — изотоническое
-отображение ``calibration.json`` (``kind = "isotonic"``, пороги ``x``/``y``),
-применяемое линейной интерполяцией; ``metadata.json`` несёт версии, seed,
-хэши и провенанс (F1-D9). Код идентичен близнецу ``itersum_scorers_en`` —
-колёса автономны по замыслу (F1-D9).
+Контракт применения (F1-D4-R1): бэкенд передаёт студенту текст кандидата
+**целиком** — ``Scorer.score`` принимает один текст (предложение или целое
+многосоставное саммари; студент обучен и на том, и на другом — F1-D8) и
+возвращает калиброванную P(acceptable). Слоя разбиения на предложения у
+студента нет: CNN усредняет признаки по всем токенам, обрезки нет (F1-D9).
+Калибровка — изотоническое отображение ``calibration.json``
+(``kind = "isotonic"``, пороги ``x``/``y``), применяемое линейной
+интерполяцией; ``metadata.json`` несёт версии, seed, хэши и провенанс
+(F1-D9). Код идентичен близнецу ``itersum_scorers_en`` — колёса автономны
+по замыслу (F1-D9).
 """
 
 from __future__ import annotations
@@ -80,13 +83,13 @@ class Scorer:
         _validate_calibration(calibration)  # падать на загрузке, а не на первом скоринге
 
     def score(self, text: str) -> float:
-        """Калиброванная P(acceptable) одного предложения (F1-D4)."""
+        """Калиброванная P(acceptable) целого текста-кандидата (F1-D4-R1)."""
         doc = self.nlp(text)
         raw = float(doc.cats[_POSITIVE])
         return apply_calibration(self.calibration, [raw])[0]
 
     def scores(self, texts: list[str]) -> list[float]:
-        """Калиброванные вероятности для списка предложений."""
+        """Калиброванные вероятности для списка текстов (каждый — целиком)."""
         docs = self.nlp.pipe(texts)
         raw = [float(doc.cats[_POSITIVE]) for doc in docs]
         return apply_calibration(self.calibration, raw)

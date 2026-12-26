@@ -5,13 +5,16 @@ a native speaker — the calibrated probability of the positive class
 ``acceptable`` (index 1; ``unacceptable`` is index 0, the ClassLabel order of
 the ``bond005/accept`` dataset).
 
-Deployment contract (F1-D4): the caller splits the text into sentences and
-scores each one; ``Scorer.score`` takes a single sentence and returns the
-calibrated P(acceptable). Calibration is the isotonic mapping
-``calibration.json`` (``kind = "isotonic"``, thresholds ``x``/``y``) applied by
-linear interpolation; ``metadata.json`` carries versions, seeds, hashes and
-provenance (F1-D9). The code is identical to the ``itersum_scorers_ru`` twin —
-the wheels are standalone by design (F1-D9).
+Deployment contract (F1-D4-R1): the backend passes the candidate text to the
+student **as a whole** — ``Scorer.score`` takes one text (a sentence or a
+whole multi-sentence summary; the student is trained on both, F1-D8) and
+returns the calibrated P(acceptable). The student has no sentence-splitting
+layer: the CNN mean-reduces over all tokens, with no truncation (F1-D9).
+Calibration is the isotonic mapping ``calibration.json`` (``kind =
+"isotonic"``, thresholds ``x``/``y``) applied by linear interpolation;
+``metadata.json`` carries versions, seeds, hashes and provenance (F1-D9).
+The code is identical to the ``itersum_scorers_ru`` twin — the wheels are
+standalone by design (F1-D9).
 """
 
 from __future__ import annotations
@@ -81,13 +84,13 @@ class Scorer:
         _validate_calibration(calibration)  # fail at load time, not at first scoring
 
     def score(self, text: str) -> float:
-        """The calibrated P(acceptable) of a single sentence (F1-D4)."""
+        """The calibrated P(acceptable) of a whole candidate text (F1-D4-R1)."""
         doc = self.nlp(text)
         raw = float(doc.cats[_POSITIVE])
         return apply_calibration(self.calibration, [raw])[0]
 
     def scores(self, texts: list[str]) -> list[float]:
-        """Calibrated probabilities for a list of sentences."""
+        """Calibrated probabilities for a list of texts (each scored whole)."""
         docs = self.nlp.pipe(texts)
         raw = [float(doc.cats[_POSITIVE]) for doc in docs]
         return apply_calibration(self.calibration, raw)
