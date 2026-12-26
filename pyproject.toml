@@ -103,7 +103,7 @@ ignore_missing_imports = true
 # without them the [import-not-found] guards are required. The warn_unused
 # ignores exception mirrors the scoring modules' one for the same reason.
 [[tool.mypy.overrides]]
-module = ["spacy", "spacy.*", "sklearn", "sklearn.*", "datasets", "datasets.*"]
+module = ["spacy", "spacy.*", "sklearn", "sklearn.*", "datasets", "datasets.*", "numpy", "numpy.*"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
