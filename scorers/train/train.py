@@ -40,11 +40,14 @@ _BASE_MODELS: dict[str, str] = {
     "en": "en_core_web_md",
 }
 
-# Модель textcat (F1-D9): CNN-вариант из quickstart — TextCatReduce.v1
-# (mean-редукция) поверх HashEmbedCNN.v2, в духе Kim (2014). Субсловные
-# признаки обобщают морфологические формы (сигнал учителей — морфосинтаксис);
-# pretrained_vectors = true подключает предобученные статические векторы
-# базовой модели. Конфиг целиком попадает в метаданные.
+# Модель textcat (F1-D9, F1-D12): статико-векторный канал в духе Kim (2014) —
+# TextCatReduce.v1 (mean-редукция) поверх HashEmbedCNN.v2 с
+# pretrained_vectors=true и БЕЗ обучаемых таблиц субсловных признаков
+# (subword_features=false): floret уже субсловный, а 480 тыс. обучаемых
+# параметров таблиц необучаемы на 8–51 тыс. строк (переобучение с первой
+# эпохи). embed_size=64 оставляет таблице NORM роль пренебрежимой поправки
+# (полное удаление потребовало бы кастомной архитектуры и связало бы колесо
+# с обучающим кодом). Конфиг целиком попадает в метаданные.
 TEXTCAT_MODEL: dict[str, object] = {
     "@architectures": "spacy.TextCatReduce.v1",
     "exclusive_classes": True,
@@ -57,10 +60,10 @@ TEXTCAT_MODEL: dict[str, object] = {
         "pretrained_vectors": True,
         "width": 96,
         "depth": 4,
-        "embed_size": 2000,
+        "embed_size": 64,
         "window_size": 1,
         "maxout_pieces": 3,
-        "subword_features": True,
+        "subword_features": False,
     },
 }
 

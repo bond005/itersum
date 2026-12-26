@@ -539,6 +539,29 @@ A3 (packaging), F2 (the comparison that decides publication).
   achievable ρ is no longer bounded by the label noise but by capacity and
   regularization.
 
+## Decision (F1-D12): Kim-style static channel — no learned token-embedding tables (2026-12-26)
+
+- **Rationale.** The four MultiHashEmbed tables (NORM/PREFIX/SUFFIX/SHAPE,
+  ~480k learnable parameters) are redundant with floret, which is itself
+  subword-based (the morphological signal is already in the frozen static
+  vectors; only the word-shape orthographic signal is orthogonal, and Kim
+  (2014) had no shape features either). At our data scale (8k–51k rows)
+  480k embedding parameters are untrainable — the measured symptom was
+  overfitting from epoch 1. The Kim principle applies: freeze the
+  embeddings, train only the convolutional part and the head.
+- **Change.** `TEXTCAT_MODEL` becomes a static-only channel:
+  `pretrained_vectors=True`, `subword_features=False` (PREFIX/SUFFIX/SHAPE
+  tables are gone), `embed_size=64` (the NORM table shrinks to a negligible
+  64×96 correction — removing it entirely would require a custom registered
+  architecture, which would couple the wheel's `load()` to training code).
+  Trainable parameters drop from ~981k to **~368k** (conv encoder ~333k +
+  static-vector projection ~29k + head). All architectures stay built-in;
+  the wheel remains self-contained.
+- **Consequences.** The word-shape orthographic signal (caps/digits) is no
+  longer a feature — recorded as a known tradeoff, as in Kim (2014). The
+  soft-target objective (F1-D11) and early stopping are unchanged;
+  `trainable_params` in metadata now records the reduced count.
+
 ## Module contracts (scorers/train/)
 
 ```python
