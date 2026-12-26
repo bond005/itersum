@@ -46,6 +46,13 @@ POSITION_WORDS: dict[str, tuple[str, str, str]] = {
     "ru": ("начало", "середина", "конец"),
 }
 
+# Локализованный заголовок блока пользовательских критериев (B2-D3) — тот же
+# способ централизации локализованных слов промптов, что и POSITION_WORDS.
+CRITERIA_PREFIX: dict[str, str] = {
+    "en": "Criteria",
+    "ru": "Критерии",
+}
+
 # Placeholder values used to compute `usable` at config validation (A2 D1).
 # The per-request check (I1) always uses the actual rendering.
 REPRESENTATIVE_PARAMS: dict[str, object] = {
@@ -85,7 +92,7 @@ def render_prompt(
         position = POSITION_WORDS[lang][0]
     template = (extra_prompts or {}).get(kind) or DEFAULT_TEMPLATES[lang][kind]
     criteria_block = (
-        f"\n{'Criteria' if lang == 'en' else 'Критерии'}: {criteria}"
+        f"\n{CRITERIA_PREFIX[lang]}: {criteria}"
         if criteria.strip()
         else ""
     )
