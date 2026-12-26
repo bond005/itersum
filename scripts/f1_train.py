@@ -24,7 +24,7 @@ import numpy as np  # venv обучения
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scorers"))
 
-from train.train import TrainingConfig, load_dataset_records, train_student  # noqa: E402
+from train.train import TrainingConfig, limit_records, load_dataset_records, train_student  # noqa: E402
 
 
 def main() -> int:
@@ -64,8 +64,8 @@ def main() -> int:
     random.seed(config.train_seed)
     np.random.seed(config.train_seed)
     records = load_dataset_records(config.language, revision=config.dataset_revision)
-    if args.limit and len(records) > args.limit:
-        records = records[: args.limit]
+    if args.limit:
+        records = limit_records(records, args.limit)
     print(
         f"{config.language}: {len(records)} records from bond005/accept "
         f"(revision {config.dataset_revision or 'latest'})"

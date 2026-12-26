@@ -137,6 +137,16 @@ def test_records_from_splits() -> None:
     assert records[1] == {"text": "b", "p": 0.6, "label": 1, "split": "validation"}
 
 
+def test_limit_records_keeps_split_proportions() -> None:
+    records = make_records(1000)
+    limited = train_mod.limit_records(records, 100)
+    splits: dict[str, int] = {}
+    for record in limited:
+        splits[str(record["split"])] = splits.get(str(record["split"]), 0) + 1
+    assert splits == {"train": 80, "validation": 10, "test": 10}
+    assert len(limited) == 100
+
+
 def test_load_dataset_records(monkeypatch: pytest.MonkeyPatch) -> None:
     """Штатная загрузка датасета: ревизия и конфиг передаются в load_dataset."""
     calls: list[tuple[object, ...]] = []

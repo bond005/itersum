@@ -106,5 +106,22 @@ sample before full labeling (20–80% window).
   config)` returns the exact local composition (row-wise sha256 match),
   and the configs are declared in the card metadata (script-less
   datasets).
-- Next: spaCy TextCatBOW training in the dedicated venv,
-  calibration, packaging, F2 comparison.
+- 2026-12-26 (F1-D9, training environment): the dedicated venv
+  `/tmp/opencode/f1-spacy-venv` (Python 3.12.3, spaCy **3.8.21**, sklearn
+  1.10.0, `spacy-lookups-data`, `pymorphy3`) was created. The spaCy model
+  packages are **not on PyPI at all** (neither `en_core_web_md` nor the
+  hyphenated `en-core-web-md` resolve; current spaCy ships models via
+  GitHub releases only, and GitHub is blocked in this network). The base
+  pipelines were therefore copied from the developer's conda environment
+  `env_for_vllm` (official wheels, spaCy 3.8.16) into the venv with their
+  hashes recorded: `en_core_web_md` 3.8.0 (684 830 floret vectors, 38 MB)
+  sha256 `05cc56d9…db49`; `ru_core_news_md` 3.8.0 (500 002 vectors, 52 MB)
+  sha256 `293e0edf…3591c`. Both load under spaCy 3.8.21 (the RU one needs
+  `pymorphy3` for its lemmatizer).
+- 2026-12-26 (F1-D9, model-marked tests): the real determinism gate passed
+  in the venv — two trainings of a 300-sentence smoke yield byte-identical
+  model directories — and the pipeline structure test passed (base
+  components intact, `textcat` with the ClassLabel labels, round-trips
+  through `to_disk`/`spacy.load`).
+- Next: the 5 000-sentence smoke determinism gate, then full training
+  (ru, en), calibration, packaging, F2 comparison.

@@ -377,6 +377,26 @@ def _write_artifacts(
     )
 
 
+def limit_records(records: list[dict[str, object]], limit: int) -> list[dict[str, object]]:
+    """Ограничить набор, сохранив пропорции сплитов (80/10/10).
+
+    Для smoke-прогонов: плоское усечение сломалось бы — голова конкатенации
+    сплитов состоит только из train, и калибровка осталась бы без валидации.
+    """
+    if limit <= 0 or limit >= len(records):
+        return records
+    groups: dict[str, list[dict[str, object]]] = {name: [] for name in _SPLIT_NAMES}
+    for record in records:
+        groups[str(record["split"])].append(record)
+    fraction = limit / len(records)
+    kept: list[dict[str, object]] = []
+    for name in _SPLIT_NAMES:
+        group = groups[name]
+        count = min(len(group), round(len(group) * fraction))
+        kept.extend(group[:count])
+    return kept
+
+
 def _split_records(
     records: list[dict[str, object]],
 ) -> dict[str, tuple[dict[str, object], ...]]:
