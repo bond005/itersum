@@ -233,6 +233,33 @@ def _sample_indices(length: int, limit: int, seed: int) -> list[int]:
     return sorted(indices[:limit])
 
 
+def load_summary_pools(
+    paths: list[Path], weights: list[float] | None, seed: int
+) -> list[dict[str, object]]:
+    """F1-D15: загрузить пулы саммари, опционально проредив каждый по весу.
+
+    ``weights[i]`` — доля пула ``paths[i]`` (0 < w ≤ 1); сэмпл
+    детерминирован от ``(seed, i)`` — порядок файлов входит в результат.
+    Без весов (или с пустым списком) берутся все записи каждого пула.
+    """
+    if weights is None:
+        weights = [1.0] * len(paths)
+    if len(weights) != len(paths):
+        raise ValueError(
+            f"summary-weights: {len(weights)} весов на {len(paths)} пулов"
+        )
+    for weight in weights:
+        if not 0.0 < weight <= 1.0:
+            raise ValueError(f"summary-weights: вес {weight} вне (0; 1]")
+    rows: list[dict[str, object]] = []
+    for index, (path, weight) in enumerate(zip(paths, weights, strict=True)):
+        pool = load_jsonl(path)
+        keep = round(len(pool) * weight)
+        indices = _sample_indices(len(pool), keep, seed + index)
+        rows.extend(pool[i] for i in indices)
+    return rows
+
+
 def assemble_records(
     sentence_labels: list[dict[str, object]],
     sentence_corpus: list[dict[str, object]],
@@ -410,6 +437,11 @@ def main() -> int:
         default=1.0,
         help="F1-D14: предложений на одно саммари (1.0 — 1:1, 0.5 — 2:1 в пользу саммари)",
     )
+    parser.add_argument(
+        "--summary-weights",
+        default="",
+        help="F1-D15: доли пулов саммари через запятую (0<w≤1) по числу --summary-labels; пусто — взять всё",
+    )
     parser.add_argument("--write-card", action="store_true")
     parser.add_argument("--push", action="store_true")
     args = parser.parse_args()
@@ -421,9 +453,19 @@ def main() -> int:
     if not sentence_corpus_path.exists():
         raise SystemExit(f"sentence corpus not found: {sentence_corpus_path}")
     sentence_corpus = load_jsonl(sentence_corpus_path)
-    summary_labels: list[dict[str, object]] = []
-    for path in args.summary_labels:
-        summary_labels.extend(load_jsonl(path))
+    if args.summary_weights:
+        try:
+            pool_weights = [float(x) for x in args.summary_weights.split(",")]
+        except ValueError:
+            parser.error("--summary-weights: ожидались числа через запятую")
+        try:
+            summary_labels = load_summary_pools(
+                args.summary_labels, pool_weights, args.balance_seed
+            )
+        except ValueError as exc:
+            parser.error(str(exc))
+    else:
+        summary_labels = load_summary_pools(args.summary_labels, None, args.balance_seed)
 
     records, counts, share_counts = assemble_records(
         sentence_labels,
