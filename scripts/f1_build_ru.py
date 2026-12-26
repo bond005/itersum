@@ -138,8 +138,12 @@ def main() -> int:
     for record in records:
         source = str(record["source"])
         counts[source] = counts.get(source, 0) + 1
-    print(f"ru.jsonl: {len(records)} sentences, sha256={digest[:16]}…, counts={counts}")
-    return 0
+    print(f"ru.jsonl: {len(records)} sentences, sha256={digest[:16]}…, counts={counts}", flush=True)
+    # Симметрично EN-сборщику: pyarrow/torch могут уронить финализацию.
+    import os
+
+    os._exit(0)
+    return 0  # unreachable
 
 
 if __name__ == "__main__":

@@ -187,8 +187,13 @@ def main() -> int:
     for record in records:
         source = str(record["source"])
         counts[source] = counts.get(source, 0) + 1
-    print(f"en.jsonl: {len(records)} sentences, sha256={digest[:16]}…, counts={counts}")
-    return 0
+    print(f"en.jsonl: {len(records)} sentences, sha256={digest[:16]}…, counts={counts}", flush=True)
+    # Известный краш финализации (PyGILState_Release) в связке
+    # pyarrow/datasets + torch: выходим мимо финализации, всё уже записано.
+    import os
+
+    os._exit(0)
+    return 0  # unreachable
 
 
 if __name__ == "__main__":
