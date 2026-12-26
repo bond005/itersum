@@ -204,12 +204,18 @@ def load_student(language: str, model_dir: Path) -> Any:
 
 
 def load_acceptance(labels_file: Path, seed: int) -> list[dict[str, object]]:
-    """Приёмочный сплит локального файла разметки (хэш-сплит, как в датасете)."""
+    """Приёмочный сплит (F1-D10): у записей с колонкой ``split`` (сборка
+    датасета, включая сбалансированную) берётся ``test``; у «сырого» файла
+    разметки сплит назначается хэшем текста (seed, как в датасете)."""
     records = [
         json.loads(line)
         for line in labels_file.read_text(encoding="utf-8").splitlines()
         if line.strip()
     ]
+    if not records:
+        raise InvalidConfigError(f"compare: {labels_file} contains no records")
+    if all("split" in record for record in records):
+        return [record for record in records if record.get("split") == "test"]
     splits = split_records(records, seed, text_of=lambda record: str(record["text"]))
     return list(splits.acceptance)
 

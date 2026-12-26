@@ -4,6 +4,8 @@
 Реальный прогон — в venv обучения (model-маркированный тест и CLI).
 """
 
+import json
+from pathlib import Path
 from typing import cast
 
 import pytest
@@ -150,6 +152,33 @@ def test_channel_by_size() -> None:
     )
     assert report.channel == "github"
     assert report.verdict == "PASS"  # качество и throughput прошли
+
+
+def test_load_acceptance_uses_split_column() -> None:
+    """F1-D10: сбалансированный датасет несёт колонку split — берём test."""
+    from compare import load_acceptance
+
+    lines = [
+        {"text": "a", "p": 0.5, "label": 0, "split": "train"},
+        {"text": "b", "p": 0.6, "label": 1, "split": "test"},
+        {"text": "c", "p": 0.7, "label": 0, "split": "validation"},
+    ]
+    path = Path("/tmp/acceptance_split.jsonl")
+    path.write_text("".join(json.dumps(record) + "\n" for record in lines), encoding="utf-8")
+    acceptance = load_acceptance(path, seed=42)
+    assert [record["text"] for record in acceptance] == ["b"]
+
+
+def test_load_acceptance_falls_back_to_hash_split() -> None:
+    """«Сырой» файл разметки без split — хэш-сплит, как раньше."""
+    from compare import load_acceptance
+
+    lines = [{"text": f"s {i}", "p": 0.5, "label": i % 2} for i in range(50)]
+    path = Path("/tmp/acceptance_raw.jsonl")
+    path.write_text("".join(json.dumps(record) + "\n" for record in lines), encoding="utf-8")
+    acceptance = load_acceptance(path, seed=42)
+    assert 0 < len(acceptance) < 50
+    assert all("split" not in record for record in acceptance)
 
 
 def test_evaluate_length_mismatch() -> None:
