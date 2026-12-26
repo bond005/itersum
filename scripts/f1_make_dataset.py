@@ -19,6 +19,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import random
 import sys
 from pathlib import Path
 
@@ -96,8 +97,9 @@ print(data)  # DatasetDict with train / validation / test
 
 ## Configurations
 
-| config | language | rows | label seed | positive share | train / validation / test |
-|---|---|---|---|---|---|
+| config | language | rows | sentences / summaries | label seed | positive share | train / validation / test |
+|---|---|---|---|---|---|---|
+|---|---|---|---|---|---|---|
 {config_table}
 
 ## Data Fields
@@ -215,26 +217,43 @@ def load_jsonl(path: Path) -> list[dict[str, object]]:
     return records
 
 
+def _sample_indices(length: int, limit: int, seed: int) -> list[int]:
+    """Детерминированный сэмпл `limit` индексов; результат — в порядке списка."""
+    if limit >= length:
+        return list(range(length))
+    rng = random.Random(seed)
+    indices = list(range(length))
+    rng.shuffle(indices)
+    return sorted(indices[:limit])
+
+
 def assemble_records(
     sentence_labels: list[dict[str, object]],
     sentence_corpus: list[dict[str, object]],
     summary_labels: list[dict[str, object]],
     seed: int,
-) -> tuple[list[dict[str, object]], dict[str, int]]:
-    """Слить строки предложений и саммари, назначить сплиты хэшем текста."""
+    balance_seed: int | None = None,
+) -> tuple[list[dict[str, object]], dict[str, int], dict[str, int]]:
+    """Слить строки предложений и саммари, назначить сплиты хэшем текста.
+
+    ``balance_seed`` (F1-D10): доля предложений детерминированно сэмплируется
+    до размера доли саммари (баланс 1:1 по типу входа — рантайм-кандидаты
+    многосоставны). Внутренние гейты доли (бины длины, полосы источников)
+    сохраняются пропорционально.
+    """
     if len(sentence_corpus) != len(sentence_labels):
         raise SystemExit(
             f"sentence corpus ({len(sentence_corpus)}) and labels "
             f"({len(sentence_labels)}) are not aligned"
         )
     seen: set[str] = set()
-    records: list[dict[str, object]] = []
+    sentence_records: list[dict[str, object]] = []
     for corpus_row, label_row in zip(sentence_corpus, sentence_labels, strict=True):
         text = str(label_row["text"])
         if text in seen:
             continue
         seen.add(text)
-        records.append(
+        sentence_records.append(
             {
                 "text": text,
                 "p": float(label_row["p"]),
@@ -243,12 +262,13 @@ def assemble_records(
                 "provenance": corpus_row.get("provenance", {}),
             }
         )
+    summary_records: list[dict[str, object]] = []
     for label_row in summary_labels:
         text = str(label_row["text"])
         if text in seen:
             continue
         seen.add(text)
-        records.append(
+        summary_records.append(
             {
                 "text": text,
                 "p": float(label_row["p"]),
@@ -257,6 +277,10 @@ def assemble_records(
                 "provenance": label_row.get("provenance", {}),
             }
         )
+    if balance_seed is not None and summary_records:
+        keep = _sample_indices(len(sentence_records), len(summary_records), balance_seed)
+        sentence_records = [sentence_records[index] for index in keep]
+    records = sentence_records + summary_records
     splits = split_records(records, seed, text_of=lambda record: str(record["text"]))
     counts: dict[str, int] = {}
     for name, group in (
@@ -267,7 +291,8 @@ def assemble_records(
         counts[SPLIT_NAMES[name]] = len(group)
         for record in group:
             record["split"] = SPLIT_NAMES[name]
-    return records, counts
+    share_counts = {"sentences": len(sentence_records), "summaries": len(summary_records)}
+    return records, counts, share_counts
 
 
 def build_datasetdict(
@@ -293,22 +318,39 @@ def build_datasetdict(
     return DatasetDict(splits)  # type: ignore[return-value]
 
 
-def card_table(language: str, records: list[dict[str, object]], seed: int) -> str:
+def card_table(
+    language: str,
+    records: list[dict[str, object]],
+    seed: int,
+    sentence_count: int | None = None,
+    summary_count: int | None = None,
+) -> str:
     share = sum(int(record["label"]) for record in records) / len(records)
-    counts = {name: sum(1 for r in records if r.get("split") == name)
-              for name in ("train", "validation", "test")}
+    counts = {
+        name: sum(1 for r in records if r.get("split") == name)
+        for name in ("train", "validation", "test")
+    }
+    if sentence_count is None or summary_count is None:
+        mix = "—"
+    else:
+        mix = f"{sentence_count} / {summary_count}"
     return (
-        f"| {language} | {language} | {len(records)} | {seed} | {share:.3f} | "
+        f"| {language} | {language} | {len(records)} | {mix} | {seed} | {share:.3f} | "
         f"{counts['train']} / {counts['validation']} / {counts['test']} |"
     )
 
 
 def write_card(
-    out_dir: Path, current_language: str, records: list[dict[str, object]], seed: int
+    out_dir: Path,
+    current_language: str,
+    records: list[dict[str, object]],
+    seed: int,
+    sentence_count: int | None = None,
+    summary_count: int | None = None,
 ) -> None:
     """Карточка содержит строки таблицы обоих конфигов: для текущего языка —
     из только что собранных записей, для второго — из его файла-источника."""
-    rows = [card_table(current_language, records, seed)]
+    rows = [card_table(current_language, records, seed, sentence_count, summary_count)]
     for other in ("ru", "en"):
         if other == current_language:
             continue
@@ -324,15 +366,26 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", required=True, help="ru | en")
     parser.add_argument(
-        "--sentence-labels", required=True, type=Path,
+        "--sentence-labels",
+        required=True,
+        type=Path,
         help="balanced sentence labels JSONL",
     )
     parser.add_argument(
-        "--summary-labels", nargs="*", default=[], type=Path,
+        "--summary-labels",
+        nargs="*",
+        default=[],
+        type=Path,
         help="summary label JSONLs (whole multi-sentence texts)",
     )
     parser.add_argument("--out-dir", default="data/f1-corpora/hf/accept")
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument(
+        "--balance-shares",
+        action="store_true",
+        help="F1-D10: сэмпл доли предложений до размера доли саммари (1:1)",
+    )
+    parser.add_argument("--balance-seed", type=int, default=20261226)
     parser.add_argument("--write-card", action="store_true")
     parser.add_argument("--push", action="store_true")
     args = parser.parse_args()
@@ -340,9 +393,7 @@ def main() -> int:
         raise SystemExit(f"--model must be ru or en, got {args.model!r}")
 
     sentence_labels = load_jsonl(args.sentence_labels)
-    sentence_corpus_path = (
-        Path("data/f1-corpora") / args.model / f"{args.model}.balanced.jsonl"
-    )
+    sentence_corpus_path = Path("data/f1-corpora") / args.model / f"{args.model}.balanced.jsonl"
     if not sentence_corpus_path.exists():
         raise SystemExit(f"sentence corpus not found: {sentence_corpus_path}")
     sentence_corpus = load_jsonl(sentence_corpus_path)
@@ -350,8 +401,12 @@ def main() -> int:
     for path in args.summary_labels:
         summary_labels.extend(load_jsonl(path))
 
-    records, counts = assemble_records(
-        sentence_labels, sentence_corpus, summary_labels, seed=args.seed
+    records, counts, share_counts = assemble_records(
+        sentence_labels,
+        sentence_corpus,
+        summary_labels,
+        seed=args.seed,
+        balance_seed=args.balance_seed if args.balance_shares else None,
     )
     dataset = build_datasetdict(records)
     model_dir = Path(args.out_dir) / args.model
@@ -386,9 +441,14 @@ def main() -> int:
         json.dumps([record["text"] for record in records], ensure_ascii=False).encode()
     ).hexdigest()
     share = sum(int(record["label"]) for record in records) / len(records)
+    balance_note = (
+        f", balance {share_counts['sentences']}/{share_counts['summaries']} (F1-D10)"
+        if args.balance_shares
+        else ""
+    )
     print(
         f"{args.model}: {len(records)} rows, share {share:.3f}, "
-        f"splits {counts} -> {model_dir} (text-sha {digest[:16]}…)",
+        f"splits {counts}{balance_note} -> {model_dir} (text-sha {digest[:16]}…)",
         flush=True,
     )
 
@@ -398,14 +458,20 @@ def main() -> int:
                 repo_id=REPO_NAME,
                 config_name=args.model,
                 split=split_name,
-                commit_message=f"add {args.model}/{split_name}: "
-                f"{len(dataset[split_name])} rows",  # type: ignore[union-attr]
+                commit_message=f"add {args.model}/{split_name}: {len(dataset[split_name])} rows",  # type: ignore[union-attr]
                 max_shard_size="100MB",
             )
             print(f"pushed {args.model}/{split_name}", flush=True)
 
     if args.write_card:
-        write_card(Path(args.out_dir), args.model, records, args.seed)
+        write_card(
+            Path(args.out_dir),
+            args.model,
+            records,
+            args.seed,
+            share_counts["sentences"],
+            share_counts["summaries"],
+        )
         print(f"card: {Path(args.out_dir) / 'README.md'} (repo {REPO_NAME})")
         if args.push:
             from huggingface_hub import HfApi  # type: ignore[import-not-found]

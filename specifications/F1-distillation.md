@@ -458,6 +458,30 @@ A3 (packaging), F2 (the comparison that decides publication).
   `p` and the calibrated student probability; prints the numbers and a
   PASS/FAIL verdict per the F2 thresholds.
 
+## Decision (F1-D10): input-type balance of the published dataset (2026-12-26)
+
+- **Problem.** The runtime inputs of the whole-text contract (F1-D4-R1) are
+  predominantly multi-sentence candidates (fold outputs and final summaries),
+  but the published dataset was dominated by the single-sentence share
+  (ru ≈ 86% sentences / 14% summaries). The student under-trains on the very
+  input type it meets at inference — an input-type imbalance, not a label
+  imbalance (label shares stay within the 20–80% window).
+- **Fix.** The sentence share is downsampled **deterministically** to the
+  summary share's size (1:1, `random.Random(seed).sample` of indices with the
+  original order preserved; seed recorded — 20261226). Sampling happens
+  inside the sentence share after dedup, so its internal composition gates
+  (flat length bins, source bands, protected synthetic pairs, F1-D6/D7) hold
+  proportionally. The full sentence share remains in the local label files
+  and the previous revision of the dataset; the card's configuration table
+  gains a "sentences / summaries" column.
+- **Consequences.** The dataset is republished with a new pinned revision;
+  **both students are retrained** on it (the earlier RU student trained on
+  the imbalanced revision is superseded). The F2 acceptance split becomes
+  balanced by input type, so the F2 metrics measure balanced performance.
+  The 1:1 ratio is a recorded compromise: pure inference-matching (≈10:90)
+  would starve the morphosyntactic signal that single sentences carry in
+  their purest form.
+
 ## Module contracts (scorers/train/)
 
 ```python

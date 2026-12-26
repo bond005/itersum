@@ -87,6 +87,8 @@ files = ["src", "tests", "scripts", "scorers"]
 "scripts/fetch_kremlin_batch*.py" = ["E501"]
 "scripts/fetch_kremlin_laws.py" = ["E501"]
 "scripts/fetch_vsrf_reviews.py" = ["E501"]
+# Карточка датасета: широкая markdown-таблица конфигураций внутри шаблона.
+"scripts/f1_make_dataset.py" = ["E501"]
 
 # The scoring modules import transformers lazily (itersum[scoring]); with the
 # extra installed the import is fine and the [import-not-found] guards are
