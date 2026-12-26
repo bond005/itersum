@@ -246,7 +246,7 @@ def _soft_update(nlp: Any, batch: list[tuple[Any, float]], optimizer: Any) -> fl
     import numpy as np  # type: ignore[import-not-found]
 
     textcat = nlp.get_pipe("textcat")
-    predicted = [example for example, _probability in batch]
+    predicted = [example.predicted for example, _probability in batch]
     probabilities = [probability for _example, probability in batch]
     scores, backprop = textcat.model.begin_update(predicted)
     positive = np.asarray(scores)[:, 1]
