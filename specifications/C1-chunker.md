@@ -34,6 +34,16 @@ Split positions are after a sentence ender (`.`, `!`, `?`, `…`) optionally fol
 1. known abbreviations before the dot: `т.е.`, `т.д.`, `т.п.`, `напр.`, `см.`, `ср.`, `др.`, `гл.`, `стр.`, `e.g.`, `i.e.`, `etc.`, `vs.`, `cf.`, `Mr.`, `Mrs.`, `Dr.`, `Prof.`, `approx.` (case-insensitive);
 2. a dot preceded by a single capital letter (`A.`, `С.`) — initials.
 
+The splitter is deliberately a small rule-based pure function, not
+`nltk.sent_tokenize` / spaCy: the base install must run offline without
+extra data or downloads (A3) — nltk's punkt needs a downloaded trained
+model, and spaCy stays an optional F-stage dependency. punkt is itself a
+trained rule-based tokenizer, so this is rules-vs-rules, not rules-vs-NN;
+the tradeoff is weaker abbreviation coverage for a zero-dependency,
+deterministic, G1-tunable splitter. If G1/G2 evidence shows mis-splits on
+real inputs, folding a bundled-punkt or spaCy comparison into G1 is a
+recorded option.
+
 Paragraphs: the text is split into blocks on `\n+`; the first sentence of each block carries `paragraph_start=True`.
 
 An input with no sentence enders at all (missing punctuation) is a single sentence; if it exceeds `chunk_size`, it is hard-split (A2 D2a).
