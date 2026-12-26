@@ -109,7 +109,13 @@ print(data)  # DatasetDict with train / validation / test
   grammar and the readability teacher, averaged over sentences for
   summaries). Diagnostic only. Training uses the hard label.
 - `label` (ClassLabel): the hard label, `round(Bernoulli(p))` with the seed
-  listed above.
+  listed above. It is an **unbiased stochastic-rounding draw** (SR): a text
+  with `p = 0.86` carries label 0 with probability 0.14 — such "flips" are
+  expected label noise, not contradictions (stochastic rounding is the
+  standard unbiased binarization in low-precision machine learning, Croci
+  et al. 2022; deterministic thresholding would bias the positive share and
+  destroy the calibration the teacher conveys). The soft `p` is published
+  alongside and drives the student's isotonic calibration.
 
 The dataset has three splits, `train`, `validation` and `test` (80/10/10).
 There is no `split` column: the split is encoded in the Hub file names.
