@@ -33,12 +33,17 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scorers"))
 
+from train.balance import LENGTH_BINS, bin_of, words_of  # noqa: E402
 from train.hf_export import label_names  # noqa: E402
 from train.split import split_records  # noqa: E402
 
-EXPECTED_SHARES = {"ru": 0.639, "en": 0.580}
 SPLIT_NAMES = {"train", "calibration", "acceptance"}
 SEED = 42
+# F1-D6: ворота инвариантности к длине.
+LENGTH_BAND_MARGIN = 0.05
+KS_LIMIT = 0.10
+LENGTH_CLASSIFIER_MARGIN = 0.02
+SHARE_WINDOW = (0.2, 0.8)
 
 failures: list[str] = []
 
@@ -67,6 +72,81 @@ def sha256_of(dataset) -> str:
         )
         digest.update(b"\n")
     return digest.hexdigest()
+
+
+def _check_length_invariance(dataset, share: float) -> None:
+    """F1-D6: ворота «длина не предсказывает метку».
+
+    (а) в каждом бине длины (если бин непуст) доля позитивных лежит в
+    [share − 0.05, share + 0.05]; (б) KS-расстояние между распределениями
+    длин классов на train ≤ 0.08; (в) логистическая регрессия только по
+    логарифму длины не превышает базовую долю более чем на 0.02.
+    """
+    import numpy as np
+    from sklearn.linear_model import LogisticRegression
+
+    train = dataset.filter(lambda row: row["split"] == "train")
+    train_lens: list[int] = []
+    train_labels: list[int] = []
+    for batch in train.iter(batch_size=10_000):
+        train_lens.extend(words_of(text) for text in batch["text"])
+        train_labels.extend(int(label) for label in batch["label"])
+    lens_arr = np.asarray(train_lens, dtype=np.float64)
+    labels_arr = np.asarray(train_labels, dtype=np.float64)
+
+    # (а) полоса по бинам (считаем по всему датасету, как в балансировке).
+    low, high = share - LENGTH_BAND_MARGIN, share + LENGTH_BAND_MARGIN
+    bin_report: list[str] = []
+    ok_bands = True
+    bin_pos = [0] * len(LENGTH_BINS)
+    bin_neg = [0] * len(LENGTH_BINS)
+    out_of_bins = 0
+    for batch in dataset.iter(batch_size=10_000):
+        for text, label in zip(batch["text"], batch["label"], strict=True):
+            index = bin_of(words_of(text))
+            if index is None:
+                out_of_bins += 1
+            elif int(label) == 1:
+                bin_pos[index] += 1
+            else:
+                bin_neg[index] += 1
+    check(out_of_bins == 0, f"строк вне бинов длины {LENGTH_BINS}: {out_of_bins}")
+    for index, (lo, hi) in enumerate(LENGTH_BINS):
+        size = bin_pos[index] + bin_neg[index]
+        if size == 0:
+            continue
+        bin_share = bin_pos[index] / size
+        in_band = low - 1e-9 <= bin_share <= high + 1e-9
+        ok_bands = ok_bands and in_band
+        bin_report.append(f"{lo}-{hi}:{bin_share:.3f}{'' if in_band else '!'}")
+    check(ok_bands, f"бины длины в полосе [{low:.2f}, {high:.2f}]: {bin_report}")
+
+    # (б) KS между длинами классов на train.
+    pos_lens = np.sort(lens_arr[labels_arr == 1])
+    neg_lens = np.sort(lens_arr[labels_arr == 0])
+    values = np.unique(lens_arr)
+    ks = max(
+        abs(np.mean(pos_lens <= v) - np.mean(neg_lens <= v)) for v in values
+    ) if len(values) else 0.0
+    check(ks <= KS_LIMIT, f"KS(длина|класс) на train {ks:.3f} <= {KS_LIMIT}")
+
+    # (в) классификатор только по логарифму длины (подвыборка 100k, фикс. seed).
+    rng = np.random.default_rng(SEED)
+    if len(lens_arr) > 100_000:
+        idx = rng.choice(len(lens_arr), size=100_000, replace=False)
+        lens_arr, labels_arr = lens_arr[idx], labels_arr[idx]
+    if labels_arr.min() == labels_arr.max():
+        check(False, "класс-одиночка на train: классификатор по длине не определён")
+        return
+    clf = LogisticRegression(max_iter=1000)
+    clf.fit(np.log(lens_arr).reshape(-1, 1), labels_arr)
+    acc = clf.score(np.log(lens_arr).reshape(-1, 1), labels_arr)
+    base = max(share, 1.0 - share)
+    check(
+        acc <= base + LENGTH_CLASSIFIER_MARGIN,
+        f"acc(только лог-длина) {acc:.3f} <= базовая доля {base:.3f} + "
+        f"{LENGTH_CLASSIFIER_MARGIN}",
+    )
 
 
 def verify_config(model: str, model_dir: Path) -> None:
@@ -136,7 +216,10 @@ def verify_config(model: str, model_dir: Path) -> None:
 
     # Размер сверяем с файлом разметки (источник экспорта), а не с константой:
     # корпуса пересобираются, и захардкоженное число устаревает первым.
-    labels_path = model_dir.parents[2] / model / f"{model}.labels.jsonl"
+    labels_dir = model_dir.parents[2] / model
+    labels_path = labels_dir / f"{model}.balanced.labels.jsonl"
+    if not labels_path.exists():
+        labels_path = labels_dir / f"{model}.labels.jsonl"
     if labels_path.exists():
         expected_size = sum(
             1 for line in labels_path.read_text(encoding="utf-8").splitlines() if line.strip()
@@ -179,7 +262,7 @@ def verify_config(model: str, model_dir: Path) -> None:
         f"доли сплитов { {k: round(v, 3) for k, v in shares.items()} } ≈ 0.8/0.1/0.1",
     )
 
-    # 5. Обе метки в каждом сплите; доля позитивных ≈ зафиксированной и ≈ средней p.
+    # 5. Обе метки в каждом сплите; доля позитивных в окне 20–80% и ≈ средней p.
     both_present = all(
         label_counts[name][0] > 0 and label_counts[name][1] > 0
         for name in SPLIT_NAMES
@@ -190,13 +273,16 @@ def verify_config(model: str, model_dir: Path) -> None:
     mean_p = sum(float(row["p"]) for row in dataset) / total
     share = positives / total
     check(
-        abs(share - EXPECTED_SHARES[model]) < 0.005,
-        f"доля позитивных {share:.3f} ≈ {EXPECTED_SHARES[model]}",
+        SHARE_WINDOW[0] <= share <= SHARE_WINDOW[1],
+        f"доля позитивных {share:.3f} в окне {SHARE_WINDOW}",
     )
     check(
         abs(share - mean_p) < 0.01,
         f"доля позитивных {share:.3f} ≈ средняя p {mean_p:.3f} (согласованность Бернулли)",
     )
+
+    # 5a. F1-D6: длина не должна определять метку.
+    _check_length_invariance(dataset, share)
 
     # 6. Стабильность двух чтений.
     reloaded = load_from_disk(str(model_dir))

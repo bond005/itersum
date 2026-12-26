@@ -93,6 +93,148 @@ def giant_sentences(
     return giants
 
 
+_SHORT_VOCAB: dict[str, dict[str, list[str]]] = {
+    "en": {
+        "nouns": [
+            "cat", "dog", "bird", "tree", "book", "river", "house", "child",
+            "song", "road", "star", "fish", "moon", "fire", "rain", "wind",
+            "door", "garden", "letter", "train",
+        ],
+        "verbs": [
+            "sleeps", "runs", "sings", "reads", "writes", "jumps", "grows",
+            "falls", "shines", "flows", "walks", "laughs", "works", "dreams",
+            "waits",
+        ],
+        "verbs_base": [
+            "sleep", "run", "sing", "read", "write", "jump", "grow", "fall",
+            "shine", "flow", "walk", "laugh", "work", "dream", "wait",
+        ],
+        "adjectives": [
+            "big", "small", "old", "new", "quiet", "bright", "cold", "warm",
+            "fast", "slow", "deep", "clean",
+        ],
+    },
+    "ru": {
+        # Только существительные мужского рода в именительном падеже:
+        # согласование с прилагательными и глаголами 3-го лица не ломается.
+        "nouns": [
+            "кот", "пёс", "дом", "лес", "сад", "мост", "стол", "мяч", "дождь",
+            "ветер", "сын", "брат", "ученик", "писатель", "инженер", "врач",
+            "поэт", "трамвай", "поезд", "корабль",
+        ],
+        "verbs3sg": [
+            "спит", "бежит", "поёт", "читает", "пишет", "прыгает", "растёт",
+            "молчит", "работает", "мечтает", "ждёт", "играет", "рисует",
+            "думает",
+        ],
+        "verbs1pl": [
+            "читаем", "пишем", "видим", "строим", "рисуем", "поём", "любим",
+            "знаем",
+        ],
+        "verbs3pl": [
+            "играют", "поют", "бегают", "рисуют", "читают", "работают",
+            "мечтают", "гуляют",
+        ],
+        "objects": [
+            "книгу", "песню", "письмо", "дом", "мост", "мяч", "лес", "рассказ",
+        ],
+        "locatives": [
+            "в саду", "в лесу", "в доме", "в парке", "в поле", "на мосту",
+            "на столе",
+        ],
+        "adjectives": [
+            "большой", "маленький", "старый", "новый", "тихий", "яркий",
+            "быстрый", "медленный", "глубокий", "чистый", "тёплый", "весёлый",
+        ],
+    },
+}
+
+
+def short_controls(language: str, rng: random.Random, count: int) -> list[str]:
+    """Шаблонные короткие грамматичные предложения (3–8 слов) — F1-D6.
+
+    Длинный позитивный конец шкалы длин короток естественным образом, а
+    короткий негативный (фрагменты, салаты) перевешивает; эти шаблоны
+    пополняют короткий позитивный конец. Для RU все существительные — только
+    мужского рода в именительном падеже, поэтому согласование с
+    прилагательными и глаголами не ломается. Комбинации детерминированы
+    (фиксированный словарь, перемешивание rng); если пул меньше `count`,
+    возвращаются все.
+    """
+    if language not in _SHORT_VOCAB:
+        raise InvalidConfigError(f"short_controls: unknown language {language!r}")
+    if count < 0:
+        raise InvalidConfigError(f"short_controls: count must be >= 0, got {count}")
+    if count == 0:
+        return []
+    vocab = _SHORT_VOCAB[language]
+    pool: list[str] = []
+    if language == "en":
+        nouns, verbs, verbs_base, adjectives = (
+            vocab["nouns"], vocab["verbs"], vocab["verbs_base"], vocab["adjectives"],
+        )
+        for noun in nouns:
+            for verb in verbs:
+                pool.append(f"The {noun} {verb}.")
+        for adj, noun, verb in (
+            (a, n, v) for a in adjectives for n in nouns for v in verbs
+        ):
+            pool.append(f"A {adj} {noun} {verb} quietly.")
+        for noun, verb, noun2 in (
+            (n, v, n2) for n in nouns for v in verbs for n2 in nouns
+        ):
+            if noun != noun2:
+                pool.append(f"The {noun} {verb} in the {noun2}.")
+        for verb in verbs_base:
+            pool.append(f"We {verb} every day.")
+        for verb, noun in ((v, n) for v in verbs_base for n in nouns):
+            pool.append(f"They {verb} in the {noun}.")
+        for adj, noun in ((a, n) for a in adjectives for n in nouns):
+            pool.append(f"It is a {adj} {noun}.")
+        for noun, verb in ((n, v) for n in nouns for v in verbs):
+            pool.append(f"My {noun} {verb} outside.")
+        for noun, verb, noun2 in (
+            (n, v, n2) for n in nouns for v in verbs_base for n2 in nouns
+        ):
+            if noun != noun2:
+                pool.append(f"The {noun} and the {noun2} {verb}.")
+    else:
+        nouns, verbs3sg, verbs1pl, verbs3pl = (
+            vocab["nouns"], vocab["verbs3sg"], vocab["verbs1pl"], vocab["verbs3pl"],
+        )
+        objects, locatives, adjectives = (
+            vocab["objects"], vocab["locatives"], vocab["adjectives"],
+        )
+        for adj, noun, verb in (
+            (a, n, v) for a in adjectives for n in nouns for v in verbs3sg
+        ):
+            pool.append(f"{adj.capitalize()} {noun} {verb}.")
+        for noun, verb, loc in (
+            (n, v, loc) for n in nouns for v in verbs3sg for loc in locatives
+        ):
+            pool.append(f"{noun.capitalize()} {verb} {loc}.")
+        for verb, obj in ((v, o) for v in verbs1pl for o in objects):
+            pool.append(f"Мы {verb} {obj}.")
+        for verb, obj in ((v, o) for v in verbs3sg for o in objects):
+            pool.append(f"Он {verb} {obj}.")
+        for verb, loc in ((v, loc) for v in verbs3pl for loc in locatives):
+            pool.append(f"Дети {verb} {loc}.")
+        for adj, noun, verb, loc in (
+            (a, n, v, loc)
+            for a in adjectives for n in nouns for v in verbs3sg for loc in locatives
+        ):
+            pool.append(f"{adj.capitalize()} {noun} {verb} {loc}.")
+    rng.shuffle(pool)
+    unique: list[str] = []
+    for sentence in pool:
+        if sentence in unique:
+            continue
+        unique.append(sentence)
+        if len(unique) >= count:
+            break
+    return unique
+
+
 def clean_shorts(
     sentences: list[str], rng: random.Random, count: int, max_words: int = 8
 ) -> list[str]:

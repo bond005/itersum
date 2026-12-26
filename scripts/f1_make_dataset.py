@@ -105,8 +105,8 @@ probability's positive share lands in the 20–80% window:
   GigaChat3.1-10B-A1.8B and T-pro for RU). The generation prompts are recorded
   in the build scripts.
 - synthetic sentences that cover the score tails: agreement breaks and their
-  grammatical controls, word salads, giant concatenated sentences and clean
-  short sentences.
+  grammatical controls, word salads, templated short grammatical sentences
+  and clean short sentences.
 
 ### Teachers and the combined label
 
@@ -135,6 +135,19 @@ split, and `train`, `calibration` and `acceptance` are disjoint by
 construction. Sentences are deduplicated within each source during the build.
 Near-duplicates that differ in punctuation or casing can still land in
 different splits. The sentence-level granularity keeps this effect small.
+
+### Length invariance
+
+The composition is controlled so that the label cannot be recovered from the
+text length alone. Rows longer than 60 words are dropped (this removes the
+deterministic long tail of concatenated synthetic sentences), and within each
+word-count bin (3–4, 5–6, 7–9, 10–14, 15–21, 22–30, 31–45, 46–60 words) the
+majority class is trimmed until the bin's positive share lies within
+±0.05 of the configuration's global share. The dataset verifier
+(`scripts/f1_verify_dataset.py`) gates publication on this property: per-bin
+band, a two-sample Kolmogorov–Smirnov distance between the class length
+distributions below 0.10, and a log-length-only logistic regression not
+exceeding the base rate by more than 0.02.
 
 ## Limitations
 

@@ -155,7 +155,7 @@ class CachedAsyncOpenAI:
             base_url=cfg.base_url,
             api_key=cfg.api_key,
             max_retries=0,
-            timeout=300.0,
+            timeout=cfg.timeout_sec,
             http_client=http_client,
         )
         self._limiter = RateLimiter(

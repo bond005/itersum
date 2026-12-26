@@ -224,6 +224,31 @@ A3 (packaging), F2 (the comparison that decides publication).
 - **Superseded.** The corpus sizes recorded in D3 decisions and the F1
   report (232 020 / 276 883) are replaced by the numbers above.
 
+## Decision (F1-D6): length invariance of the dataset (2026-12-26)
+
+- **Problem.** A learner could recover the label from the text length alone.
+  The first export showed: EN 3–4-word bin at 13% positive and 61+-word bin
+  at 8.5%, a monotone share gradient across bins, KS(length|class) 0.31 and a
+  log-length-only classifier at 0.636 against a 0.580 base rate. RU had a
+  deterministic 61+-word tail (11% positive, KS 0.15, classifier 0.648
+  against 0.639) produced by the concatenated `giant_sentences` tail.
+- **Mechanism.** (1) `giant_sentences` are removed from both corpora: their
+  negative label was dominated by length by construction. (2) Rows over 60
+  words are dropped. (3) The EN corpus gains `short_controls` — templated
+  short grammatical sentences (3–8 words, masculine-noun templates for RU)
+  that replenish the short positive end. (4) After labeling,
+  `scripts/f1_balance_length.py` trims, within each word-count bin (3–4,
+  5–6, 7–9, 10–14, 15–21, 22–30, 31–45, 46–60), the majority class until the
+  bin's positive share falls into [share − 0.05, share + 0.05] around the
+  global share; bins that cannot be brought into the band by integers (or are
+  smaller than 20 rows) are dropped. Trimming keeps the earliest rows of each
+  class (deterministic).
+- **Gate.** `scripts/f1_verify_dataset.py` enforces, before any push: per-bin
+  band, two-sample KS between class length distributions ≤ 0.10 on the train
+  split, and a log-length-only logistic regression not exceeding
+  max(share, 1 − share) + 0.02. The label signal that remains is
+  lexico-syntactic by construction.
+
 ## Module contracts (scorers/train/)
 
 ```python

@@ -28,7 +28,6 @@ from train.synthetic import (  # noqa: E402
     agreement_breaks,
     agreement_controls,
     clean_shorts,
-    giant_sentences,
     word_salads,
 )
 
@@ -129,11 +128,6 @@ def main() -> int:
     extend(agreement_breaks("ru"), "synthetic", {"kind": "agreement_breaks"})
     extend(agreement_controls("ru"), "synthetic", {"kind": "agreement_controls"})
     extend(word_salads(wiki[:20_000], rng, count=5_000), "synthetic", {"kind": "word_salads"})
-    extend(
-        giant_sentences(wiki[:20_000], rng, count=2_000),
-        "synthetic",
-        {"kind": "giant_sentences"},
-    )
     extend(clean_shorts(wiki_shorts, rng, count=5_000), "synthetic", {"kind": "clean_shorts"})
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     lines = "\n".join(json.dumps(record, ensure_ascii=False) for record in records) + "\n"

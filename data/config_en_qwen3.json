@@ -33,5 +33,6 @@
   ],
   "client.cache_dir": "/tmp/opencode/e8/llm-cache-qwen3-8b-think",
   "tokenizer.backend": "hf",
-  "tokenizer.name": "Qwen/Qwen2.5-7B-Instruct"
+  "tokenizer.name": "Qwen/Qwen2.5-7B-Instruct",
+  "client.timeout_sec": 180
 }

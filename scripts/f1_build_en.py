@@ -30,7 +30,7 @@ from train.synthetic import (  # noqa: E402
     agreement_breaks,
     agreement_controls,
     clean_shorts,
-    giant_sentences,
+    short_controls,
     word_salads,
 )
 
@@ -139,24 +139,34 @@ def main() -> int:
         "llm_summaries",
     )
     extend(
-        [(text, json.dumps({"kind": "agreement_breaks"})) for text in agreement_breaks("en")],
-        "synthetic",
-    )
-    extend(
-        [(text, json.dumps({"kind": "agreement_controls"})) for text in agreement_controls("en")],
-        "synthetic",
-    )
-    extend(
         [
-            (text, json.dumps({"kind": "word_salads"}))
-            for text in word_salads(wiki[:60_000], rng, count=40_000)
+            (text, json.dumps({"kind": "agreement_breaks"}))
+            for text in agreement_breaks("en")
         ],
         "synthetic",
     )
     extend(
         [
-            (text, json.dumps({"kind": "giant_sentences"}))
-            for text in giant_sentences(wiki[:40_000], rng, count=10_000)
+            (text, json.dumps({"kind": "agreement_controls"}))
+            for text in agreement_controls("en")
+        ],
+        "synthetic",
+    )
+    # Салаты из всего вики-списка: их распределение длин повторяет естественное.
+    salad_sources = rng.sample(wiki, min(len(wiki), 60_000))
+    extend(
+        [
+            (text, json.dumps({"kind": "word_salads"}))
+            for text in word_salads(salad_sources, rng, count=40_000)
+        ],
+        "synthetic",
+    )
+    # Короткие грамматичные шаблоны: длинный позитивный конец шкалы длин
+    # (F1-D6), без гигантских склеек, которые детерминировали метку длиной.
+    extend(
+        [
+            (text, json.dumps({"kind": "short_controls"}))
+            for text in short_controls("en", rng, count=10_000)
         ],
         "synthetic",
     )

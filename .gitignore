@@ -229,13 +229,12 @@ llm_cache/
 
 # E6 local ladder data: raw InfiniteBench jsonl and converted parquet
 # (provenance and hashes are committed in data/ladder-data/infinitebench/meta.json)
-data/ladder-data/*.jsonl
-data/ladder-data/*.parquet
+data/ladder-data/**/*.jsonl
+data/ladder-data/**/*.parquet
 
 # mutation testing artifacts (reports/<ID>-mutatest.md is the canonical report)
 reports/mutatest2.*
 reports/mutatest2.rst
-# F1 corpora are reproducible from the developer's local files via scripts/f1_build_ru.py;
-# only the hashes are recorded in the F1 report.
-data/f1-corpora/*.jsonl
-data/f1-corpora/hf/
+# F1 corpora, labels and summaries are reproducible artifacts (build scripts
+# are the source of truth; hashes are recorded in the F1 report/specs).
+data/f1-corpora/

@@ -10,6 +10,7 @@ from train.synthetic import (
     agreement_controls,
     clean_shorts,
     giant_sentences,
+    short_controls,
     synthetic_batch,
     word_salads,
 )
@@ -64,6 +65,27 @@ def test_clean_shorts_filter() -> None:
         count=5,
     )
     assert shorts == ["Короткое предложение тут"]
+
+
+def test_short_controls_deterministic_bounded_unique() -> None:
+    for language in ("ru", "en"):
+        first = short_controls(language, random.Random(42), 500)
+        second = short_controls(language, random.Random(42), 500)
+        assert first == second  # детерминизм при том же rng
+        assert len(first) == 500
+        assert len(set(first)) == 500  # без дублей
+        for sentence in first:
+            assert sentence.endswith(".")
+            assert 3 <= len(sentence.split()) <= 8
+            assert sentence[0].isupper()
+
+
+def test_short_controls_edges() -> None:
+    assert short_controls("en", random.Random(0), 0) == []
+    with pytest.raises(InvalidConfigError, match="unknown language"):
+        short_controls("fr", random.Random(0), 10)
+    with pytest.raises(InvalidConfigError, match="count"):
+        short_controls("en", random.Random(0), -1)
 
 
 def test_synthetic_batch_routing_and_determinism() -> None:
