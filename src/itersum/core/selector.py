@@ -29,13 +29,14 @@ def reject_candidate(
     text: str,
     max_completion_tokens: int,
     counter: Callable[[str], int],
+    language: str,
 ) -> str | None:
     """Return the rejection reason, or None when the candidate passes (D1-D1)."""
     if not text.strip():
         return "empty"
     if counter(text) == max_completion_tokens:
         return "truncated"
-    spans = split_sentences(text)
+    spans = split_sentences(text, language)
     if spans:
         sentences = [text[span.start : span.end].strip() for span in spans]
         last = sentences[-1]
@@ -108,7 +109,10 @@ class CandidateSelector:
             completion, network_retried = await self._complete_once(messages, temperature)
             completions.append(completion)
             reason = reject_candidate(
-                completion.text, self._config.max_completion_tokens, self._counter
+                completion.text,
+                self._config.max_completion_tokens,
+                self._counter,
+                self._language,
             )
             if reason is None or reason == "truncated":
                 candidate_warnings: tuple[str, ...] = (
@@ -121,7 +125,10 @@ class CandidateSelector:
             completion, _ = await self._complete_once(messages, 0.2)
             completions.append(completion)
             reason = reject_candidate(
-                completion.text, self._config.max_completion_tokens, self._counter
+                completion.text,
+                self._config.max_completion_tokens,
+                self._counter,
+                self._language,
             )
             if reason is None or reason == "truncated":
                 candidate_warnings = (

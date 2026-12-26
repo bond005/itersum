@@ -27,22 +27,29 @@ class Chunk:
 
 Module functions: `split_sentences(text) -> list[Span]` and `verify_coverage(chunks, text_len) -> bool`. `Span(start, end, paragraph_start: bool, hard: bool)`.
 
-## Sentence splitting
+## Sentence splitting (C1-D2: battle-tested tokenizers, decided 2026-12-26)
 
-Split positions are after a sentence ender (`.`, `!`, `?`, `…`) optionally followed by closing quotes/brackets (`»`, `"`, `'`, `)`, `]`) and then whitespace or end of text. Two heuristics suppress a split (documented, tunable in G1):
-
-1. known abbreviations before the dot: `т.е.`, `т.д.`, `т.п.`, `напр.`, `см.`, `ср.`, `др.`, `гл.`, `стр.`, `e.g.`, `i.e.`, `etc.`, `vs.`, `cf.`, `Mr.`, `Mrs.`, `Dr.`, `Prof.`, `approx.` (case-insensitive);
-2. a dot preceded by a single capital letter (`A.`, `С.`) — initials.
-
-The splitter is deliberately a small rule-based pure function, not
-`nltk.sent_tokenize` / spaCy: the base install must run offline without
-extra data or downloads (A3) — nltk's punkt needs a downloaded trained
-model, and spaCy stays an optional F-stage dependency. punkt is itself a
-trained rule-based tokenizer, so this is rules-vs-rules, not rules-vs-NN;
-the tradeoff is weaker abbreviation coverage for a zero-dependency,
-deterministic, G1-tunable splitter. If G1/G2 evidence shows mis-splits on
-real inputs, folding a bundled-punkt or spaCy comparison into G1 is a
-recorded option.
+`split_sentences(text, language)` routes by language: **EN → `nltk`'s
+punkt_tab** tokenizer (`PunktTokenizer("english")`, pinned nltk version;
+the ~200 KB standard punkt_tab english model is bundled in the wheel — A3
+allows bundling small standard data files); **RU → `razdel.sentenize`**
+(pinned version, the reference lightweight rule-based Russian tokenizer).
+Rationale (developer's decision): punkt is validated by decades of nltk
+users — stronger evidence than unit tests of a hand-written splitter — and
+razdel is the best rule-based RU tokenizer; both stay rule-based (no neural
+models), deterministic and offline-friendly. The hand-written splitter and
+its two suppression heuristics (abbreviation list, initials) are retired.
+Recorded behavior deltas: EN now splits after `e.g.`/`i.e.` without a
+following comma (standard-English strictness, punkt's behavior — harmless
+for chunking: units stay grammatical); the RU cases (abbreviations,
+initials, quotes, ellipsis) behave as before under razdel. Unchanged: the
+whitespace contract (each span swallows the trailing whitespace before the
+next unit; punkt spans are normalized to it, razdel spans already include
+it), paragraph detection (`\n+` blocks, `paragraph_start` on the block's
+first unit) and the missing-punctuation contract (one span → hard split,
+A2 D2a). Tokenizers are cached per language; both are deterministic given
+the pinned versions. The E-stage runs used the old splitter — G-stage
+reruns use the new one (recorded deviation).
 
 Paragraphs: the text is split into blocks on `\n+`; the first sentence of each block carries `paragraph_start=True`.
 
@@ -76,7 +83,9 @@ Metadata: `index` is the list position; `position` is `beginning` for index 0, `
 
 1. `split_sentences("Один. Два! Три?")` → three spans; same for `"One. Two! Three?"`.
 2. Cyrillic enders: «Один… Два» splits after `…`.
-3. Abbreviations do not split: `"Напр. это т.д."` stays one sentence; `"We used e.g. this and i.e. that."` → one split at the final dot only.
+3. Abbreviations do not split (razdel, RU): `"Напр. это т.д."` stays one
+   sentence. punkt's EN strictness: `"We used e.g. this and i.e. that."`
+   splits into four units (after `e.g.`/`i.e.` — recorded C1-D2 delta).
 4. Initials: `"A. S. Pushkin wrote."` → one split, after the final dot.
 5. Quotes: `"Он сказал: «Привет.» Затем ушёл."` → two sentences, the split after `».` sequence.
 6. Missing punctuation: a 3000-token text without enders and `chunk_size=1000` → three hard pieces of 1000/1000/1000 tokens, one warning per hard split, concatenation == source.

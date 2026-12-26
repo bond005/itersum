@@ -105,9 +105,9 @@ class TestRecovery:
             http_client=make_transport(handler),
         )
         engine = IterativeSummarizer(config, client=client)
-        chunks = ChunkPlanner(COUNTER.count, config.payload_usable(COUNTER), 0.0).split(
-            "Первый. Второй."
-        )
+        chunks = ChunkPlanner(
+            COUNTER.count, config.payload_usable(COUNTER), 0.0, language="ru"
+        ).split("Первый. Второй.")
         with pytest.raises(openai.APIStatusError):
             await engine.process_level(chunks, level=0)
         second = [value for key, value in requests.items() if "Второй" in key][0]
@@ -184,10 +184,12 @@ class TestTree:
         # level-1 chunk offsets resolve inside the level-0 merged text.
         source = source_over_usable()
         n = COUNTER.count(source)
-        engine_cfg = make_config(trace=True)
+        engine_cfg = make_config(trace=True, language="ru")
         usable = engine_cfg.payload_usable(COUNTER)
         chunk_count = len(
-            ChunkPlanner(COUNTER.count, usable, engine_cfg.overlap_ratio).split(source)
+            ChunkPlanner(COUNTER.count, usable, engine_cfg.overlap_ratio, language="ru").split(
+                source
+            )
         )
         # per-chunk summary: merged(0) = chunk_count * per_chunk stays above
         # usable (second map level) but compresses below the stagnation bound.

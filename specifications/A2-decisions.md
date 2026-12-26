@@ -24,6 +24,8 @@ Outcomes:
 
 For validation, `usable` is computed on the default or overridden templates rendered with representative placeholder values. The per-request check I1 (B2) remains the hard guarantee for every concrete prompt.
 
+Refinement (2026-12-26, C1-D2 fallout): the scaffolding estimate must be an **upper bound** of what the engine actually sends. It renders the system prompt exactly as the engine does — fold instruction and question included — and uses the longest position word and 4-digit `part`/`total` placeholders. Previously the estimate omitted the fold instruction, so a hard-split chunk of exactly `usable` tokens overshot the budget by a few tokens (latent until the C1-D2 tokenizers made single-span hard splits reachable from well-punctuated inputs). The per-request `ensure_budget` stays the hard guarantee for pathological cases.
+
 ## D2. Oversized forced reductions
 
 D2a. **Overloaded chunk at level k+1.** If one summary produced at level k exceeds `usable` by itself, it is treated as an overloaded chunk and re-split (§5.2 step 7): split by sentences into sub-chunks of at most `chunk_size` tokens, without overlap (the text is a single summary; overlap would duplicate its content). A single sentence longer than `chunk_size` is split hard at a token boundary (words may be cut) and a warning is added. Sub-chunks are summarized as level-(k+1) chunks.

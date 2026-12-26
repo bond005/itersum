@@ -80,27 +80,31 @@ class TestRejection:
         ],
     )
     def test_defective_candidates(self, text: str, reason: str) -> None:
-        assert reject_candidate(text, 512, COUNTER.count) == reason
+        assert reject_candidate(text, 512, COUNTER.count, "ru") == reason
 
     def test_two_repetitions_pass(self) -> None:
-        assert reject_candidate("Итог. Итог.", 512, COUNTER.count) is None
-        assert reject_candidate("Раз. Итог. Итог.", 512, COUNTER.count) is None
+        assert reject_candidate("Итог. Итог.", 512, COUNTER.count, "ru") is None
+        assert reject_candidate("Раз. Итог. Итог.", 512, COUNTER.count, "ru") is None
         # a lexicographically smaller earlier sentence must not extend the run
-        assert reject_candidate("Ба. Итог. Итог.", 512, COUNTER.count) is None
+        assert reject_candidate("Ба. Итог. Итог.", 512, COUNTER.count, "ru") is None
 
     def test_exact_completion_limit_is_truncation(self) -> None:
         config = make_config()  # max_completion_tokens = 512
         assert (
-            reject_candidate(text_with_tokens(512), config.max_completion_tokens, COUNTER.count)
+            reject_candidate(
+                text_with_tokens(512), config.max_completion_tokens, COUNTER.count, "ru"
+            )
             == "truncated"
         )
         assert (
-            reject_candidate(text_with_tokens(511), config.max_completion_tokens, COUNTER.count)
+            reject_candidate(
+                text_with_tokens(511), config.max_completion_tokens, COUNTER.count, "ru"
+            )
             is None
         )
 
     def test_valid_candidate_passes(self) -> None:
-        assert reject_candidate("Краткое саммари.", 512, COUNTER.count) is None
+        assert reject_candidate("Краткое саммари.", 512, COUNTER.count, "ru") is None
 
     def test_candidate_result_is_immutable(self) -> None:
         from itersum.core.selector import CandidateResult
@@ -150,8 +154,7 @@ class TestSelector:
         assert result.text == text_with_tokens(512)
         assert result.rejected == ()
         assert result.warnings == (
-            "candidate reached the completion limit (512 tokens); "
-            "the output may be truncated",
+            "candidate reached the completion limit (512 tokens); the output may be truncated",
         )
 
     async def test_cap_hit_does_not_trigger_recovery(self) -> None:

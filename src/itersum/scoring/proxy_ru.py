@@ -16,7 +16,7 @@ _DEFAULT_WEIGHTS = (0.4, 0.3, 0.3)
 
 def mean_words_per_sentence(text: str) -> float:
     """Mean number of whitespace-separated words per non-empty sentence."""
-    spans = [span for span in split_sentences(text) if text[span.start : span.end].strip()]
+    spans = [span for span in split_sentences(text, "ru") if text[span.start : span.end].strip()]
     if not spans:
         return 0.0
     counts = [len(text[span.start : span.end].split()) for span in spans]

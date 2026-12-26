@@ -327,11 +327,13 @@ class TestEndToEndI1:
             real_ensure_budget(prompt_tokens, max_input_tokens, max_completion_tokens)
 
         monkeypatch.setattr(summarizer_module, "ensure_budget", spy)
-        config = make_config()
+        config = make_config(language="ru")
         usable = usable_of(config)
         engine = make_engine(config)
         source = ". ".join(f"Предложение номер {i} содержит факты." for i in range(900))
-        expected_chunks = ChunkPlanner(COUNTER.count, usable, config.overlap_ratio).split(source)
+        expected_chunks = ChunkPlanner(
+            COUNTER.count, usable, config.overlap_ratio, language="ru"
+        ).split(source)
         result = await engine.summarize(source)
         assert COUNTER.count(source) > usable  # the hierarchical path ran
         assert result.text == "ИТОГ"

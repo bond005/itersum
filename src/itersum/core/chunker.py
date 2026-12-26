@@ -4,24 +4,30 @@ Sentences are the split units, aligned to paragraph boundaries; the payload
 never exceeds `chunk_size` tokens (I1 wins). Oversized sentences are
 hard-split at token boundaries with a warning. Overlap duplicates trailing
 sentences of the previous chunk inside the payload budget.
+
+Sentence splitting (C1-D2) uses battle-tested tokenizers: nltk punkt_tab for
+EN (the ~200 KB english model is bundled in the wheel, A3) and razdel for RU.
+Both are rule-based, deterministic under pinned versions and offline-friendly.
 """
 
 from __future__ import annotations
 
-import re
+import functools
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import nltk
+from razdel import sentenize
 
 from itersum.exceptions import InvalidConfigError
 
-_SENTENCE_ENDERS = ".!?…"
-_CLOSERS = "\"'»)]"
-
-# Heuristics that suppress a split after the final dot (C1; tunable in G1).
-_ABBREVIATION_RE = re.compile(
-    r"(?i)\b(?:т\.е|т\.д|т\.п|напр|см|ср|др|гл|стр|e\.g|i\.e|etc|vs|cf|Mr|Mrs|Dr|Prof|approx)\."
-)
-_INITIAL_RE = re.compile(r"\b[А-ЯЁA-Z]\.")
+# Bundled punkt_tab model (C1-D2, A3: small standard data ships in the wheel).
+# Prepended so the bundled data wins over whatever else is on nltk.data.path.
+_BUNDLED_NLTK_DATA = Path(__file__).resolve().parents[1] / "data" / "nltk_data"
+if str(_BUNDLED_NLTK_DATA) not in nltk.data.path:
+    nltk.data.path.insert(0, str(_BUNDLED_NLTK_DATA))
 
 
 @dataclass(frozen=True)
@@ -46,49 +52,51 @@ class Chunk:
     level: int = 0
 
 
-def _protected_dots(text: str) -> set[int]:
-    """Character indices of dots that must not end a sentence (heuristics)."""
-    protected: set[int] = set()
-    for pattern in (_ABBREVIATION_RE, _INITIAL_RE):
-        for match in pattern.finditer(text):
-            protected.add(match.end() - 1)
-    return protected
+@functools.lru_cache(maxsize=1)
+def _punkt_tokenizer() -> Any:
+    """Cached nltk punkt_tab tokenizer for English (C1-D2)."""
+    from nltk.tokenize.punkt import PunktTokenizer
+
+    return PunktTokenizer("english")
 
 
-def split_sentences(text: str) -> list[Span]:
-    """Tile `text` into sentence spans; trailing whitespace joins the preceding span."""
+def _raw_spans(text: str, language: str) -> list[tuple[int, int]]:
+    """Raw sentence spans from the language's tokenizer (gaps may hold whitespace)."""
+    if language == "en":
+        tokenizer = _punkt_tokenizer()
+        return list(tokenizer.span_tokenize(text))
+    return [(span.start, span.stop) for span in sentenize(text)]
+
+
+def _normalize_spans(text: str, raw: list[tuple[int, int]]) -> list[Span]:
+    """Whitespace contract (C1): each span swallows the gap before the next unit;
+    `paragraph_start` marks the first unit of a `\\n+` block."""
+    spans: list[Span] = []
+    for index, (unit_start, _unit_end) in enumerate(raw):
+        end = raw[index + 1][0] if index + 1 < len(raw) else len(text)
+        end = min(end, len(text))
+        paragraph_start = unit_start > 0 and text[unit_start - 1] == "\n"
+        spans.append(Span(unit_start, end, paragraph_start=paragraph_start))
+    return spans
+
+
+def split_sentences(text: str, language: str) -> list[Span]:
+    """Tile `text` into sentence spans (C1-D2): punkt_tab (EN) / razdel (RU).
+
+    Each span swallows the trailing whitespace before the next unit (razdel and
+    punkt spans both exclude it); `paragraph_start` marks the first unit of a
+    `\\n+` block. A text without enders is one span (A2 D2a handles oversize).
+    """
     if not text:
         return []
-    protected = _protected_dots(text)
-    spans: list[Span] = []
-    start = 0
-    i = 0
-    n = len(text)
-    while i < n:
-        if text[i] in _SENTENCE_ENDERS:
-            ender_end = i
-            while ender_end < n and text[ender_end] in _SENTENCE_ENDERS:
-                ender_end += 1
-            after = ender_end
-            while after < n and text[after] in _CLOSERS:
-                after += 1
-            ender_is_all_dots = all(char == "." for char in text[i:ender_end])
-            split_here = not (ender_is_all_dots and (ender_end - 1) in protected)
-            if split_here and (after >= n or text[after].isspace()):
-                end = after
-                while end < n and text[end].isspace():
-                    end += 1
-                spans.append(Span(start, end))
-                start = end
-                i = end
-                continue
-        i += 1
-    if start < n:
-        spans.append(Span(start, n))
-    for span in spans:
-        if span.start > 0 and text[span.start - 1] == "\n":
-            object.__setattr__(span, "paragraph_start", True)
-    return spans
+    if language not in ("ru", "en"):
+        raise InvalidConfigError(
+            f"split_sentences: unknown language {language!r}; expected ru or en"
+        )
+    raw = _raw_spans(text, language)
+    if not raw:
+        return [Span(0, len(text))]
+    return _normalize_spans(text, raw)
 
 
 def _largest_prefix_within(text: str, size: int, counter: Callable[[str], int]) -> int:
@@ -139,14 +147,21 @@ class ChunkPlanner:
         counter: Callable[[str], int],
         chunk_size: int,
         overlap_ratio: float = 0.1,
+        *,
+        language: str,
     ) -> None:
         if chunk_size < 1:
             raise InvalidConfigError(f"chunk_size: {chunk_size} must be >= 1")
         if not 0.0 <= overlap_ratio <= 0.25:
             raise InvalidConfigError(f"overlap_ratio: {overlap_ratio} outside [0.0, 0.25]")
+        if language not in ("ru", "en"):
+            raise InvalidConfigError(
+                f"chunking: unknown text language {language!r}; expected ru or en"
+            )
         self._counter = counter
         self._chunk_size = chunk_size
         self._overlap_ratio = overlap_ratio
+        self._language = language
         self.warnings: list[str] = []
 
     def split(self, text: str) -> list[Chunk]:
@@ -199,7 +214,7 @@ class ChunkPlanner:
 
     def _units(self, text: str) -> list[Span]:
         units: list[Span] = []
-        for span in split_sentences(text):
+        for span in split_sentences(text, self._language):
             piece_text = text[span.start : span.end]
             if self._counter(piece_text) > self._chunk_size:
                 pieces = _hard_split(piece_text, self._chunk_size, self._counter)

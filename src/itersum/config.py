@@ -9,7 +9,7 @@ from typing import cast
 
 from itersum.exceptions import InvalidConfigError
 from itersum.infra.tokens import TokenCounter, compute_usable
-from itersum.prompts import render_prompt, validate_extra_prompts
+from itersum.prompts import FOLD_INSTRUCTIONS, POSITION_WORDS, render_prompt, validate_extra_prompts
 
 _LANGUAGES = ("ru", "en")
 _TOKENIZER_BACKENDS = ("auto", "tiktoken", "hf", "local")
@@ -245,36 +245,59 @@ class SummarizerConfig:
         return min(self._usable_for_language(counter, language) for language in languages)
 
     def _usable_for_language(self, counter: TokenCounter, language: str) -> int:
-        system_tokens = counter.count(
-            render_prompt("system", language, extra_prompts=self.extra_prompts)
-        )
-        leaf_tokens = counter.count(
-            render_prompt(
-                "leaf",
-                language,
-                extra_prompts=self.extra_prompts,
-                part=1,
-                total=1,
-                question=self.question,
-                text="",
+        # Оценка обязана быть ВЕРХНЕЙ ГРАНИЦЕЙ фактического скоффолдинга (I1):
+        # системный промпт рендерится так же, как его шлёт движок, — с
+        # инструкцией прохода и вопросом; позиционное слово — самое длинное;
+        # разряды part/total — с запасом (до 9999 чанков). Иначе чанк ровно в
+        # `usable` токенов (жёсткий разрез) давал бы превышение бюджета на
+        # пару токенов инструкции. Жёсткая проверка I1 при отправке остаётся
+        # последней гарантией для патологических входов.
+        question = self.question or ""
+        longest_position = max(POSITION_WORDS[language], key=len)
+        scaffolds: list[int] = []
+        for instruction in (
+            FOLD_INSTRUCTIONS[language]["leaf"],
+            FOLD_INSTRUCTIONS[language]["final"],
+        ):
+            system_tokens = counter.count(
+                render_prompt(
+                    "system",
+                    language,
+                    extra_prompts=self.extra_prompts,
+                    instruction=instruction,
+                    question=question,
+                )
             )
-        )
-        final_tokens = counter.count(
-            render_prompt(
-                "final",
-                language,
-                extra_prompts=self.extra_prompts,
-                part=1,
-                total=1,
-                question=self.question,
-                text="",
+            leaf_tokens = counter.count(
+                render_prompt(
+                    "leaf",
+                    language,
+                    extra_prompts=self.extra_prompts,
+                    part="9999",
+                    total="9999",
+                    position=longest_position,
+                    question="",
+                    text="",
+                )
             )
-        )
+            final_tokens = counter.count(
+                render_prompt(
+                    "final",
+                    language,
+                    extra_prompts=self.extra_prompts,
+                    part="9999",
+                    total="9999",
+                    position=longest_position,
+                    question="",
+                    text="",
+                )
+            )
+            scaffolds.append(system_tokens + max(leaf_tokens, final_tokens))
         return compute_usable(
             self.max_input_tokens,
             self.max_completion_tokens,
-            system_tokens,
-            max(leaf_tokens, final_tokens),
+            0,
+            max(scaffolds),
         )
 
     # -- helpers used by the engine --

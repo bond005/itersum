@@ -98,7 +98,10 @@ class IterativeSummarizer:
             return await self._summarize_single(text, counter, question)
 
         warnings = self._base_warnings(counter)
-        planner = ChunkPlanner(counter.count, usable, config.overlap_ratio)
+        language = config.resolve_prompt_lang(text)
+        planner = ChunkPlanner(
+            counter.count, usable, config.overlap_ratio, language=language
+        )
         chunks = planner.split(text)
         warnings.extend(planner.warnings)
 
@@ -351,7 +354,9 @@ class IterativeSummarizer:
     ) -> list[Chunk]:
         """Chunks of level k+1 from the summaries; overloaded summaries are
         re-split without overlap (A2 D2a); offsets refer to the merged text."""
-        sub_planner = ChunkPlanner(counter.count, usable, overlap_ratio=0.0)
+        sub_planner = ChunkPlanner(
+            counter.count, usable, overlap_ratio=0.0, language=self._config.language
+        )
         chunks: list[Chunk] = []
         for summary, (start, end) in zip(result.summaries, spans, strict=True):
             if counter.count(summary.text) > usable:

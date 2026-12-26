@@ -2,7 +2,7 @@
 
 [Русский](A3-packaging_ru.md) · PLAN row A3
 
-Goal: set up the package skeleton and toolchain for Python ≥ 3.11: `pyproject.toml`, Ruff, strict mypy, pytest with pytest-asyncio, and CI on Linux 3.11–3.13. Offline tests are separated from model checks. A wheel installs in a clean environment; the suite runs offline without weights or network.
+Goal: set up the package skeleton and toolchain for Python ≥ 3.11: `pyproject.toml`, Ruff, strict mypy, pytest with pytest-asyncio, and CI on Linux 3.11–3.13. Offline tests are separated from model checks. A wheel installs in a clean environment; the suite runs offline without downloading large or non-standard weights/data — small standard tokenizer data may be bundled in the wheel (decided 2026-12-26: nltk punkt_tab english, ~200 KB, for the C1 chunker; C1-D2).
 
 The floor was raised from §8's ≥ 3.10 to ≥ 3.11 before the first release (recorded in PLAN.md): the mutation-testing toolchain for A5 (mutatest2) requires Python ≥ 3.11, and the library is not yet published.
 

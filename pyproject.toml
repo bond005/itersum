@@ -16,6 +16,10 @@ dependencies = [
     "httpx2>=2.0",
     # Required by A2 D3: token counting must work in the base install.
     "tiktoken>=0.7",
+    # C1-D2: battle-tested sentence tokenizers for the chunker (EN punkt_tab
+    # model bundled in the wheel; RU razdel needs no data files).
+    "nltk>=3.9,<4",
+    "razdel>=0.5,<0.6",
 ]
 classifiers = [
     "Development Status :: 2 - Pre-Alpha",
@@ -103,7 +107,7 @@ ignore_missing_imports = true
 # without them the [import-not-found] guards are required. The warn_unused
 # ignores exception mirrors the scoring modules' one for the same reason.
 [[tool.mypy.overrides]]
-module = ["spacy", "spacy.*", "sklearn", "sklearn.*", "datasets", "datasets.*", "numpy", "numpy.*"]
+module = ["spacy", "spacy.*", "sklearn", "sklearn.*", "datasets", "datasets.*", "numpy", "numpy.*", "nltk", "nltk.*", "razdel", "razdel.*"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]

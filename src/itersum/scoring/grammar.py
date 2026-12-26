@@ -54,7 +54,10 @@ class GrammarScorer:
             return self._cache[cache_key]
         if self._pipeline is None:
             self._pipeline = await asyncio.to_thread(self._load_pipeline)
-        sentences = [text[span.start : span.end].strip() for span in split_sentences(text)]
+        sentences = [
+            text[span.start : span.end].strip()
+            for span in split_sentences(text, self._language)
+        ]
         sentences = [sentence for sentence in sentences if sentence]
         if not sentences:
             sentences = [text]

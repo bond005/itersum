@@ -1,5 +1,6 @@
 """C1 tests: sentence splitting, chunk assembly, overlap, I3 coverage."""
 
+from collections.abc import Callable
 from math import ceil
 
 import pytest
@@ -14,9 +15,10 @@ COUNTER = TokenCounter(model_name="gpt-4o-mini")  # o200k, deterministic
 def planner(
     chunk_size: int,
     overlap_ratio: float = 0.1,
-    counter: object = COUNTER.count,
+    counter: Callable[[str], int] = COUNTER.count,
+    language: str = "ru",
 ) -> ChunkPlanner:
-    return ChunkPlanner(counter, chunk_size, overlap_ratio)  # type: ignore[arg-type]
+    return ChunkPlanner(counter, chunk_size, overlap_ratio, language=language)
 
 
 def spaced_words(n: int) -> str:
@@ -35,37 +37,48 @@ class _SizedCounter:
 
 class TestSentenceSplitting:
     def test_ru_and_en_sentence_endings(self) -> None:
-        assert split_sentences("Один. Два! Три?") == [
+        assert split_sentences("Один. Два! Три?", "ru") == [
             Span(0, 6, False, False),
             Span(6, 11, False, False),
             Span(11, 15, False, False),
         ]
-        assert [span.end - span.start for span in split_sentences("One. Two! Three?")] == [5, 5, 6]
+        assert [span.end - span.start for span in split_sentences("One. Two! Three?", "en")] == [
+            5,
+            5,
+            6,
+        ]
 
     def test_cyrillic_ellipsis_ends_a_sentence(self) -> None:
-        spans = split_sentences("Один… Два")
+        spans = split_sentences("Один… Два", "ru")
         assert len(spans) == 2
         assert spans[0].end == 6
 
     def test_abbreviations_do_not_split(self) -> None:
-        assert len(split_sentences("Напр. это т.д.")) == 1
-        assert len(split_sentences("We used e.g. this and i.e. that.")) == 1
+        assert len(split_sentences("Напр. это т.д.", "ru")) == 1
+        # C1-D2: punkt строже самописного сплиттера — «e.g.» без запятой
+        # завершает предложение («i.e.» остаётся защищён в списке сокращений).
+        assert len(split_sentences("We used e.g. this and i.e. that.", "en")) == 3
 
     def test_initials_do_not_split(self) -> None:
-        assert len(split_sentences("A. S. Pushkin wrote.")) == 1
+        assert len(split_sentences("A. S. Pushkin wrote.", "en")) == 1
 
     def test_closing_quotes_after_the_ender(self) -> None:
-        spans = split_sentences("Он сказал: «Привет.» Затем ушёл.")
+        spans = split_sentences("Он сказал: «Привет.» Затем ушёл.", "ru")
         assert len(spans) == 2
 
     def test_missing_punctuation_is_one_sentence(self) -> None:
-        assert len(split_sentences("слово слово слово")) == 1
+        assert len(split_sentences("слово слово слово", "ru")) == 1
+        assert len(split_sentences("no punctuation here", "en")) == 1
 
     def test_paragraph_start_flags(self) -> None:
-        spans = split_sentences("Первый.\n\nВторой.")
+        spans = split_sentences("Первый.\n\nВторой.", "ru")
         assert len(spans) == 2
         assert spans[0].paragraph_start is False
         assert spans[1].paragraph_start is True
+
+    def test_unknown_language_rejected(self) -> None:
+        with pytest.raises(InvalidConfigError, match="language"):
+            split_sentences("Один. Два.", "de")
 
     def test_span_is_frozen(self) -> None:
         span = Span(0, 5)
@@ -84,7 +97,7 @@ class TestChunkAssembly:
     def test_non_tail_chunks_fill_at_least_90_percent(self) -> None:
         text = ". ".join(f"Предложение номер {i} содержит факты" for i in range(200)) + "."
         chunks = planner(chunk_size=200, overlap_ratio=0.0).split(text)
-        spans = split_sentences(text)
+        spans = split_sentences(text, "ru")
         for chunk in chunks[:-1]:
             units = [span for span in spans if chunk.start <= span.start < chunk.end]
             unit_sum = sum(COUNTER.count(text[span.start : span.end]) for span in units)
@@ -105,7 +118,7 @@ class TestChunkAssembly:
         first = ". ".join(f"Первый абзац предложение {i}" for i in range(40)) + "."
         second = ". ".join(f"Второй абзац предложение {i}" for i in range(40)) + "."
         text = first + "\n\n" + second
-        spans = split_sentences(text)
+        spans = split_sentences(text, "ru")
         first_end = len(first) + 2
         first_units = [s for s in spans if s.end <= first_end]
         first_sum = sum(COUNTER.count(text[s.start : s.end]) for s in first_units)
@@ -167,11 +180,11 @@ class TestChunkAssembly:
         sizes = [700, 50, 200, 50, *([50] * 30)]
         sentences = [f"{'w' * (10 + index)}" for index in range(len(sizes))]
         text = ". ".join(sentences) + "."
-        spans = split_sentences(text)
+        spans = split_sentences(text, "en")
         mapping = {text[s.start : s.end]: size for s, size in zip(spans, sizes, strict=True)}
-        chunks = planner(chunk_size=1000, overlap_ratio=0.2, counter=_SizedCounter(mapping)).split(
-            text
-        )
+        chunks = planner(
+            chunk_size=1000, overlap_ratio=0.2, counter=_SizedCounter(mapping), language="en"
+        ).split(text)
         for chunk in chunks:
             inside = sum(
                 mapping[text[s.start : s.end]]
@@ -212,14 +225,16 @@ class TestChunkAssembly:
 
     def test_empty_input_yields_no_chunks(self) -> None:
         assert planner(chunk_size=100).split("") == []
-        assert split_sentences("") == []
+        assert split_sentences("", "ru") == []
 
     def test_verify_coverage_rejects_empty_chunks(self) -> None:
         assert verify_coverage([], 10) is False
 
     def test_overlap_is_dropped_when_it_would_block_progress(self) -> None:
-        short = "данные " * 9 + "."
-        big = "данные " * 80 + "."
+        # «Дом» — одиночный o200k-токен; заглавная буква нужна razdel, чтобы
+        # увидеть границу предложения (RU-конвенция).
+        short = "Дом " * 9 + "."
+        big = "Дом " * 80 + "."
         assert 8 <= COUNTER.count(short) <= 15  # calibration guards
         assert 70 <= COUNTER.count(big) <= 95
         text = f"{short} {short} {big} {short}"

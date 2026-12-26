@@ -13,7 +13,7 @@ from itersum.config import (
 )
 from itersum.exceptions import InvalidConfigError
 from itersum.infra.tokens import TokenCounter
-from itersum.prompts import render_prompt
+from itersum.prompts import FOLD_INSTRUCTIONS, POSITION_WORDS, render_prompt
 
 
 def make_client(**overrides: object) -> ClientConfig:
@@ -29,16 +29,45 @@ def make_config(**overrides: object) -> SummarizerConfig:
 
 
 def scaffold_tokens(model: str = "gpt-4o-mini", language: str = "en") -> int:
-    """Reproduce the config validation scaffolding count (system + max(leaf, final))."""
+    """Воспроизводит верхнюю оценку скоффолдинга из валидации конфига (I1).
+
+    Системный промпт рендерится с инструкцией прохода (leaf и final) и пустым
+    вопросом; позиционное слово — самое длинное; разряды part/total — 9999.
+    """
     counter = TokenCounter(model_name=model)
-    system = counter.count(render_prompt("system", language))
-    leaf = counter.count(
-        render_prompt("leaf", language, part=1, total=1, text="")
-    )
-    final = counter.count(
-        render_prompt("final", language, part=1, total=1, text="")
-    )
-    return system + max(leaf, final)
+    longest_position = max(POSITION_WORDS[language], key=len)
+    scaffolds: list[int] = []
+    for instruction in (
+        FOLD_INSTRUCTIONS[language]["leaf"],
+        FOLD_INSTRUCTIONS[language]["final"],
+    ):
+        system = counter.count(
+            render_prompt("system", language, instruction=instruction, question="")
+        )
+        leaf = counter.count(
+            render_prompt(
+                "leaf",
+                language,
+                part="9999",
+                total="9999",
+                position=longest_position,
+                text="",
+                question="",
+            )
+        )
+        final = counter.count(
+            render_prompt(
+                "final",
+                language,
+                part="9999",
+                total="9999",
+                position=longest_position,
+                text="",
+                question="",
+            )
+        )
+        scaffolds.append(system + max(leaf, final))
+    return max(scaffolds)
 
 
 class TestFieldValidation:
