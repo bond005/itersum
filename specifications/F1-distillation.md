@@ -465,6 +465,18 @@ def build_package(model, trained, metadata) -> Path      # wheel для PyPI
 - Packaging: a missing model directory or calibration/metadata file fails
   the build with a clear message; the wheel is built only from the recorded
   artifact hashes (no live directory sniffing after training).
+- Length behaviour (verified against spaCy 3.8.21 source): the pipeline
+  has **no built-in truncation** — the TextCategorizer scores the whole
+  `Doc` (no length handling in `pipeline/textcat.py`). The only hard limit
+  is `Language.max_length` = 1 000 000 characters (default,
+  `language.py:160`), enforced in `make_doc` (`language.py:1112`): a longer
+  text raises `ValueError` E088 — an explicit error, never a silent cut;
+  the base model's config leaves it unset, so the default applies to the
+  student too. The soft limit is the CNN receptive field — 9 tokens
+  (depth 4 × window 1), mean-reduced over all tokens — so single very long
+  sentences get local-only features. The deployment contract (per-sentence
+  scoring, summaries bounded by `max_completion_tokens`) keeps inputs two
+  orders of magnitude below the hard limit.
 - The RU-grammar gate: any attempt to build `grammar_ru` without the recorded
   license-evidence section in the F1 report fails with a clear message (like
   `run_med_eval.py`'s `--allow-mimic`).
