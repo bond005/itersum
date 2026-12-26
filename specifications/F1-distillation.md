@@ -291,7 +291,7 @@ A3 (packaging), F2 (the comparison that decides publication).
   pipeline commit d2ae961 for RU and the meno-lite-0.2-grpo-006 GRPO
   checkpoint for EN (lineage not recorded in the checkpoint metadata) —
   and by GLM-5.3-Flash (Z.AI cloud API) at three completion caps,
-  256 / 512 / 1024 tokens, for both languages. A summary row's `p`
+  1024 / 2048 / 4096 tokens, for both languages. A summary row's `p`
   is the mean of its sentences' combined probabilities (per-sentence
   teacher scoring, the F1-D4 deployment contract), and the hard label is a
   Bernoulli draw of that mean. The generation roster is recorded in the

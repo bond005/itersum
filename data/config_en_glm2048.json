@@ -7,7 +7,7 @@
   "sampling_temperatures": [
     0.0
   ],
-  "prompt_lang": "ru",
+  "prompt_lang": "en",
   "weights": [
     0.5,
     0.5
@@ -20,8 +20,8 @@
   "client.base_url": "https://api.z.ai/api/paas/v4/",
   "client.model": "glm-5.3-flash",
   "client.rate_min_delay": 0.0,
-  "client.rate_max_simultaneous": 16,
-  "client.rate_max_per_minute": 120,
+  "client.rate_max_simultaneous": 6,
+  "client.rate_max_per_minute": 25,
   "client.retry_times_sec": [
     2,
     2,
@@ -32,7 +32,7 @@
   "tokenizer.backend": "hf",
   "tokenizer.name": "zai-org/GLM-5.3-Flash",
   "client.timeout_sec": 300,
-  "language": "ru",
-  "max_completion_tokens": 256,
-  "client.cache_dir": "/tmp/opencode/e8/llm-cache-glm-ru-256"
+  "language": "en",
+  "max_completion_tokens": 2048,
+  "client.cache_dir": "/tmp/opencode/e8/llm-cache-glm-en-2048"
 }
