@@ -112,7 +112,7 @@ warn_unused_ignores = false
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["src", "scorers"]
+pythonpath = ["src", "scorers", "scorers/ru", "scorers/en"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 addopts = "--strict-markers -m 'not model'"

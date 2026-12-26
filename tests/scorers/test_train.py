@@ -258,6 +258,9 @@ def test_train_student_writes_artifacts(fake_pipeline: FakeNlp, tmp_path: Path) 
         == hashlib.sha256(label_file.read_bytes()).hexdigest()
     )
     assert metadata["training"]["iterations"] == 10
+    assert metadata["training"]["textcat_model"]["@architectures"] == "spacy.TextCatReduce.v1"
+    assert metadata["training"]["textcat_model"]["use_reduce_mean"] is True
+    assert metadata["training"]["textcat_model"]["tok2vec"]["pretrained_vectors"] is True
     assert metadata["positive_share"]["train"] == pytest.approx(0.5)
     assert fake_pipeline.trained
     assert fake_pipeline.to_disk_path == out / "model"

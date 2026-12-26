@@ -1,11 +1,11 @@
-"""F1: обучение spaCy TextCatBOW, изотоническая калибровка и метаданные (F1-D9).
+"""F1: обучение spaCy-студента (textcat CNN), изотоническая калибровка и метаданные (F1-D9).
 
 Вход обучения — публичный датасет ``bond005/accept`` (F1-D8), загружаемый
 штатными средствами Hugging Face Datasets с закреплённой ревизией; сплиты —
 собственные сплиты датасета: ``train`` для обучения, ``validation`` для
-подгонки калибровки, ``test`` — резерв F2. Пайплайн: ``spacy.blank(lang)`` +
-``textcat`` (TextCatBOW, exclusive classes) — токенизатор + textcat в формате
-F1-D4, без скачиваемых моделей. Метки: индекс 0 = ``unacceptable``,
+подгонки калибровки, ``test`` — резерв F2. Пайплайн: обученная базовая модель
+(``_BASE_MODELS``) + ``textcat`` с CNN-архитектурой ``TextCatReduce.v1``
+(``TEXTCAT_MODEL``). Метки: индекс 0 = ``unacceptable``,
 1 = ``acceptable`` (порядок ClassLabel датасета). Обучение программное,
 детерминированное (фиксированные seed, мини-батчи с ростом 64 → 512); для
 побайтовой воспроизводимости реальных весов вызывающая сторона должна засеять
@@ -29,13 +29,36 @@ from train.label import check_positive_share, positive_share
 
 _SPLIT_NAMES = ("train", "validation", "test")
 
-# Базовые CPU-пайплайны (F1-D9): обученный токенизатор и парсерная/сентерная
-# сегментация предложений. lg исключены гейтом размера F2 (≤ 50 МБ): их
-# floret-векторы — мёртвый груз для TextCatBOW. Версии закрепляются при
-# установке в venv обучения и записываются в метаданные модели.
+# Базовые CPU-пайплайны (F1-D9): обученный токенизатор, парсерная/сентерная
+# сегментация предложений и предобученные статические векторы (тир "vectors").
+# Компромисс md (решено 26.12.2026): проверенные эмбеддинги spaCy без веса lg —
+# колесо влезает в лимит PyPI 100 МБ; lg остаётся записанным путём апгрейда
+# (канал GitHub Releases / HF). Версии закрепляются при установке в venv
+# обучения и записываются в метаданные модели.
 _BASE_MODELS: dict[str, str] = {
-    "ru": "ru_core_news_sm",
-    "en": "en_core_web_sm",
+    "ru": "ru_core_news_md",
+    "en": "en_core_web_md",
+}
+
+# Модель textcat (F1-D9): CNN-вариант из quickstart — TextCatReduce.v1
+# (mean-редукция) поверх HashEmbedCNN.v2, в духе Kim (2014). Субсловные
+# признаки обобщают морфологические формы (сигнал учителей — морфосинтаксис);
+# pretrained_vectors = true подключает предобученные статические векторы
+# базовой модели. Конфиг целиком попадает в метаданные.
+TEXTCAT_MODEL: dict[str, object] = {
+    "@architectures": "spacy.TextCatReduce.v1",
+    "exclusive_classes": True,
+    "use_reduce_mean": True,
+    "tok2vec": {
+        "@architectures": "spacy.HashEmbedCNN.v2",
+        "pretrained_vectors": True,
+        "width": 96,
+        "depth": 4,
+        "embed_size": 2000,
+        "window_size": 1,
+        "maxout_pieces": 3,
+        "subword_features": True,
+    },
 }
 
 # Учителя, чьи вероятности вошли в разметку (F1-D3: комбинация двух учителей
@@ -161,7 +184,7 @@ def validate_records(records: list[dict[str, object]]) -> None:
 
 
 def _build_pipeline(language: str) -> Any:
-    """Базовый CPU-пайплайн + textcat TextCatBOW (exclusive classes, F1-D9).
+    """Базовый CPU-пайплайн + textcat CNN (TextCatReduce, F1-D9).
 
     База — обученная модель (``_BASE_MODELS``), а не ``spacy.blank``:
     токенизатор и sentencizer нужны контракту применения F1-D4. Базовые
@@ -174,18 +197,7 @@ def _build_pipeline(language: str) -> Any:
     if "textcat" in nlp.pipe_names:
         textcat = nlp.get_pipe("textcat")
     else:
-        textcat = nlp.add_pipe(
-            "textcat",
-            config={
-                "model": {
-                    "@architectures": "spacy.TextCatBOW.v3",
-                    "exclusive_classes": True,
-                    "ngram_size": 1,
-                    "no_output_layer": False,
-                    "nO": None,
-                }
-            },
-        )
+        textcat = nlp.add_pipe("textcat", config={"model": dict(TEXTCAT_MODEL)})
     if negative not in textcat.labels:
         textcat.add_label(negative)  # индекс 0
     if positive not in textcat.labels:
@@ -329,6 +341,7 @@ def build_metadata(
             "min_batch": config.min_batch,
             "max_batch": config.max_batch,
             "dropout": config.dropout,
+            "textcat_model": dict(TEXTCAT_MODEL),
         },
         "calibration": {"kind": calibration["kind"], "rows": len(splits["validation"])},
         "provenance": dict(config.provenance),

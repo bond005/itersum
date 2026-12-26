@@ -322,23 +322,39 @@ A3 (packaging), F2 (the comparison that decides publication).
 
 - **Environment.** A dedicated CPU venv (`f1-spacy-venv`) with Python 3.12
   and a pinned spaCy 3.x; the exact version lands in the model metadata.
-  The base pipelines `en_core_web_sm` / `ru_core_news_sm` are installed in
+  The base pipelines `en_core_web_md` / `ru_core_news_md` are installed in
   the training venv with their exact versions recorded in metadata. The
   project venv stays spaCy-free; `scorers/train/train.py` imports spaCy and
   sklearn lazily, so the offline suite runs without them.
 - **Pipeline.** The base is an existing trained CPU pipeline, not
-  `spacy.blank`: `en_core_web_sm` (EN) / `ru_core_news_sm` (RU) — trained
-  tokenizer and parser/senter sentence segmentation for the F1-D4
-  deployment contract, MIT license, ~13/16 MB. The `lg` pipelines are
-  **excluded by the F2 50 MB size gate**: their floret vectors (~430–560
-  MB) are dead weight for TextCatBOW, which never reads vectors. A `textcat`
-  component is added programmatically on top (TextCatBOW architecture,
-  `exclusive_classes = true`, `ngram_size = 1`); label indices mirror the
-  published ClassLabel order: 0 = `unacceptable`, 1 = `acceptable`. The
-  base model name and its exact pinned version are recorded in the model
-  metadata. During training all base components stay frozen
+  `spacy.blank`: `en_core_web_md` (EN) / `ru_core_news_md` (RU) — trained
+  tokenizer, parser/senter sentence segmentation for the F1-D4 deployment
+  contract **and spaCy's pretrained static vectors** (the "vectors" tier of
+  the model lineup, MIT license). The `md` tier is the deliberate
+  compromise (decided 2026-12-26): battle-tested pretrained vectors without
+  the `lg` weight — `md` wheels stay within PyPI's 100 MB per-file limit,
+  so the students publish on PyPI under `itersum-scorers-{ru,en}` (F2-D2).
+  `lg` (~430–560 MB) remains a recorded upgrade path whose publication
+  channel would switch to GitHub releases / HF. A `textcat` component is
+  added programmatically on top with the CNN architecture —
+  `spacy.TextCatReduce.v1` (mean reduction) over a `spacy.HashEmbedCNN.v2`
+  tok2vec with `pretrained_vectors = true` — the quickstart's "CNN" option,
+  in the spirit of Kim (2014): the CNN consumes spaCy's static vectors.
+  Chosen over `TextCatBOW` because the docs note BOW "may not be as
+  accurate, especially if texts are short" — the training distribution is
+  single sentences — and because the labels come from morphosyntactic
+  teachers (RuCoLa et al.), where HashEmbedCNN's subword features
+  generalize across morphological forms. Training own floret vectors on the
+  distillation corpora was considered and **rejected** (a research step
+  with uncertain payoff when ready pretrained vectors exist). Label indices
+  mirror the published ClassLabel order: 0 = `unacceptable`,
+  1 = `acceptable`. The base model name, its exact pinned version and the
+  full textcat model config are recorded in the model metadata. During
+  training all base components stay frozen
   (`nlp.select_pipes(enable=["textcat"])`); calibration and F2 scoring run
-  the full pipeline (the sentencizer is needed there).
+  the full pipeline (the sentencizer is needed there). Size is measured and
+  reported per F2-D2 (no 50 MB gate); the pack step verifies the ≤100 MB
+  PyPI channel bound and records the actual numbers.
 - **Data and splits.** Input: the public dataset `bond005/accept`
   (`datasets.load_dataset("bond005/accept", "ru"|"en")`), loaded
   script-less with the dataset revision pinned; training consumes exactly
