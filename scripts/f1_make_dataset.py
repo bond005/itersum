@@ -158,10 +158,10 @@ block's positive share sits near the configuration's global share, and the
 length balancing never trims synthetic rows. The verifier gates on the
 balanced-corpus provenance: every source and every synthetic kind with at
 least 100 rows must keep its positive share within ±0.2 of the
-configuration's global share. The residual difference between the natural
-sources (Wikipedia sentences lean positive, LLM-summary sentences lean
-negative by roughly ±0.1) reflects genuine source quality and is a known
-property of the data, not a template shortcut.
+configuration's global share. A residual difference remains between the
+natural sources (Wikipedia sentences lean positive, LLM-summary sentences
+lean negative, within the gate's band): it reflects genuine source quality
+and is a known property of the data, not a template shortcut.
 
 ## Limitations
 

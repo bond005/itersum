@@ -81,13 +81,24 @@ sample before full labeling (20–80% window).
   the clean_shorts tail had copied the wiki share verbatim, and identical
   texts could carry contradictory Bernoulli labels (positional seed draw).
   The builders now drop later copies (first source wins) and draw
-  clean_shorts from a stream holdout beyond the wiki cap. Final corpora: ru
-  232 012 (share 0.639), en 276 188 (share 0.580), both in the window. The
-  dataset commit for `bond005/accept` is assembled: schema text/p/split/label,
-  ClassLabel unacceptable/acceptable, academic card (slop-lint index 0.0),
-  and passed the local verifier `scripts/f1_verify_dataset.py` (load, schema,
-  invariants, zero duplicates, split recomputation, determinism, operations,
-  parquet Hub emulation). Publication via `f1_make_dataset.py --push`
+  clean_shorts from a stream holdout beyond the wiki cap.
+- 2026-12-26 (length and source invariance, F1-D6/D7): the local verifier
+  caught a length shortcut (EN 3–4-word bin at 13% positive, 61+-word tail
+  at 8.5%, monotone share gradient; KS 0.31; log-length-only accuracy 0.636
+  vs 0.580 base rate) and a source shortcut (EN word_salads 1.3% positive
+  over 29k rows; synthetic block near-deterministic; source-only accuracy
+  0.715). The dataset now: drops rows over 60 words, removes word_salads and
+  clean_shorts, emits minimal agreement pairs (three grammatical templates
+  per broken one) protected from length trimming, and flattens every
+  word-count bin to the global share. Final configs: **ru 190 516 rows,
+  share 0.654** and **en 146 062 rows, share 0.728**; per-bin shares equal
+  the global share, KS between class length distributions 0.012 (ru) /
+  0.035 (en), length-only and source-only classifiers at the base rate or
+  within the documented band. Schema text/p/split/label, ClassLabel
+  unacceptable/acceptable, academic card (slop-lint index 0.0), and the
+  verifier passes all gates (load, schema, invariants, zero duplicates,
+  split recomputation, determinism, operations, parquet Hub emulation,
+  length band, source band). Publication via `f1_make_dataset.py --push`
   awaits the developer's confirmation.
 - Next: push the dataset, spaCy TextCatBOW training in the dedicated venv,
   calibration, packaging, F2 comparison.
