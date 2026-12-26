@@ -48,9 +48,21 @@ task_ids:
 configs:
 - config_name: ru
   default: true
-  data_files: ru/*.parquet
+  data_files:
+  - split: train
+    path: ru/train-*.parquet
+  - split: validation
+    path: ru/validation-*.parquet
+  - split: test
+    path: ru/test-*.parquet
 - config_name: en
-  data_files: en/*.parquet
+  data_files:
+  - split: train
+    path: en/train-*.parquet
+  - split: validation
+    path: en/validation-*.parquet
+  - split: test
+    path: en/test-*.parquet
 ---
 
 # accept

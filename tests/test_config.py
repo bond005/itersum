@@ -196,12 +196,13 @@ class TestUsableBoundary:
         assert cfg.tokenizer.name is None
 
     def test_prompt_lang_selects_the_language_scaffold(self) -> None:
-        # Мутант If->If_False в payload_usable прячет ветку prompt_lang:
-        # usable для prompt_lang="ru" должен считаться по RU-шаблонам.
-        ru_usable = make_config(prompt_lang="ru").payload_usable()
-        en_usable = make_config(prompt_lang="en").payload_usable()
-        auto_usable = make_config(language="auto").payload_usable()
-        assert ru_usable == auto_usable  # RU-шаблоны длиннее, авто берёт минимум
+        # Мутант If->If_False в payload_usable прячет ветку prompt_lang.
+        # Различающий случай: prompt_lang переопределяет язык конфига.
+        ru_usable = make_config(language="ru").payload_usable()
+        en_usable = make_config(language="en").payload_usable()
+        assert make_config(prompt_lang="ru").payload_usable() == ru_usable
+        assert make_config(language="ru", prompt_lang="en").payload_usable() == en_usable
+        assert make_config(language="en", prompt_lang="ru").payload_usable() == ru_usable
         assert ru_usable <= en_usable
 
     def test_small_max_input_with_large_completion_raises_usable(self) -> None:
