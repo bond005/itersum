@@ -262,9 +262,15 @@ A3 (packaging), F2 (the comparison that decides publication).
   corpora. (2) The EN `short_controls` tail becomes `short_pairs`: the
   templated short grammatical sentences are emitted together with their
   minimal agreement-broken variants (one morpheme swapped, e.g. "The cat
-  sleeps." / "The cat sleep.", "Кот спит." / "Кот спят."), so the block is
-  balanced by construction and the signal is pure agreement morphology.
-  (3) The corpus build uses the pair generator; the agreement templates stay.
+  sleeps." / "The cat sleep.", "Кот спит." / "Кот спят."). The block emits
+  three grammatical templates per broken one, so its positive share sits
+  near the configuration's global share. (3) The length balancing never
+  trims synthetic rows (they are `protected`): the first D7 run showed the
+  length trimmer wiping out the broken halves and leaving a 100%-positive
+  synthetic block. (4) The balancing flattens every length bin to the global
+  share instead of the band edges, which also keeps the two-sample KS
+  between class length distributions under the gate. The agreement templates
+  stay.
 - **Gate.** The verifier gains a source gate over the balanced corpus
   provenance: every source (wikipedia / llm_summaries / synthetic) and every
   synthetic kind with at least 100 rows must keep its positive share within

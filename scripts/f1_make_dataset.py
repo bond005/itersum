@@ -153,13 +153,15 @@ exceeding the base rate by more than 0.02.
 ### Source invariance
 
 Deterministic synthetic tails are excluded: the synthetic block consists of
-balanced minimal agreement pairs, so no synthetic kind carries a near-constant
-label. The verifier gates on the balanced-corpus provenance: every source and
-every synthetic kind with at least 100 rows must keep its positive share
-within ±0.2 of the configuration's global share. The residual difference
-between the natural sources (Wikipedia sentences lean positive, LLM-summary
-sentences lean negative by roughly ±0.1) reflects genuine source quality and
-is a known property of the data, not a template shortcut.
+minimal agreement pairs (three grammatical templates per broken one), so the
+block's positive share sits near the configuration's global share, and the
+length balancing never trims synthetic rows. The verifier gates on the
+balanced-corpus provenance: every source and every synthetic kind with at
+least 100 rows must keep its positive share within ±0.2 of the
+configuration's global share. The residual difference between the natural
+sources (Wikipedia sentences lean positive, LLM-summary sentences lean
+negative by roughly ±0.1) reflects genuine source quality and is a known
+property of the data, not a template shortcut.
 
 ## Limitations
 

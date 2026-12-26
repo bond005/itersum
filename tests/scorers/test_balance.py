@@ -61,10 +61,11 @@ def test_keeps_prefix_of_majority_class() -> None:
 
 
 def test_tiny_bin_dropped_others_kept() -> None:
-    # Бин 3–4 (4 строки) меньше MIN_BIN_SIZE → выброшен; бин 10–14 сбалансирован.
+    # Бин 3–4 (4 строки) меньше MIN_BIN_SIZE → выброшен; бин 10–14 выравнивается
+    # к глобальной доле (0.516) триммингом негативов.
     rows = make_rows([(3, 1)] * 3 + [(3, 0)] * 1 + [(10, 0)] * 30 + [(10, 1)] * 30)
     kept, report = balance_rows(rows)
-    assert len(kept) == 60
+    assert len(kept) == 58
     assert all(words_of(r["text"]) >= 10 for r in kept)
     dropped = [
         bin_name for bin_name, entry in report["last_pass"]["bins"].items() if entry.get("dropped")
@@ -73,8 +74,8 @@ def test_tiny_bin_dropped_others_kept() -> None:
 
 
 def test_single_class_bin_dropped() -> None:
-    # Одноклассовый бин невозможно привести в полосу — выбрасывается целиком;
-    # второй бин приводится к полосе триммингом мажоритарного класса.
+    # Одноклассовый бин невозможно привести к доле — выбрасывается целиком;
+    # второй бин сбалансирован и остаётся как есть.
     rows = make_rows([(3, 1)] * 30 + [(10, 1)] * 30 + [(10, 0)] * 30)
     kept, report = balance_rows(rows)
     assert all(words_of(r["text"]) == 10 for r in kept)
@@ -83,8 +84,9 @@ def test_single_class_bin_dropped() -> None:
     ]
     assert "(3, 4)" in dropped
     positives = sum(1 for r in kept if r["label"] == 1)
-    share = positives / len(kept)
-    assert 0.575 - 1e-9 <= share <= 0.675 + 1e-9
+    # бин выравнен к исходной глобальной доле (2/3), а не к 50/50
+    assert len(kept) == 45
+    assert abs(positives / len(kept) - 2 / 3) < 1e-9
 
 
 def test_deterministic_and_validation() -> None:
@@ -98,6 +100,24 @@ def test_deterministic_and_validation() -> None:
         balance_rows([{"text": "w w w", "label": 2}])
     with pytest.raises(InvalidConfigError, match="max_words"):
         balance_rows(rows, max_words=0)
+    with pytest.raises(InvalidConfigError, match="protected"):
+        balance_rows(rows, protected=[True] * (len(rows) - 1))
+
+
+def test_protected_rows_survive() -> None:
+    # F1-D7: защищённые строки не триммятся по бинам и все сохраняются.
+    rows = make_rows([(3, 1)] * 20 + [(3, 0)] * 10 + [(10, 1)] * 10 + [(10, 0)] * 20)
+    protected = [False] * len(rows)
+    for index, row in enumerate(rows):
+        if words_of(row["text"]) == 3 and row["label"] == 0:
+            protected[index] = True
+        if words_of(row["text"]) == 10 and row["label"] == 1:
+            protected[index] = True
+    kept, report = balance_rows(rows, protected=protected)
+    protected_texts = {row["text"] for row, flag in zip(rows, protected, strict=True) if flag}
+    kept_texts = {row["text"] for row in kept}
+    assert protected_texts <= kept_texts
+    assert report["protected_rows"] == sum(protected)
 
 
 def test_min_bin_size_constant() -> None:

@@ -28,6 +28,7 @@ from train.corpora import filter_sentences, split_into_sentences  # noqa: E402
 from train.synthetic import (  # noqa: E402
     agreement_breaks,
     agreement_controls,
+    short_controls,
     short_pairs,
 )
 
@@ -143,11 +144,19 @@ def main() -> int:
     )
     # Минимальные пары «грамматичное / ломка согласования» (F1-D7): блок
     # сбалансирован по построению, сигнал — чистая морфология согласования.
+    # Грамматичных шаблонов берём втрое больше ломок, чтобы доля позитивных
+    # в блоке сидела вблизи глобальной доли корпуса (ловушка F1-D7: при
+    # 1:1 блок даёт ~50%, и гейт источника видит отклонение).
     pairs = short_pairs("en", rng, count=10_000)
+    extras = short_controls("en", rng, count=20_000)
     extend(
         [
             (good, json.dumps({"kind": "short_pairs", "variant": "grammatical"}))
             for good, _ in pairs
+        ]
+        + [
+            (extra, json.dumps({"kind": "short_pairs", "variant": "grammatical"}))
+            for extra in extras
         ],
         "synthetic",
     )

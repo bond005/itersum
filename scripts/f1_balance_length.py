@@ -62,10 +62,14 @@ def main() -> int:
                 "label": label_row["label"],
             }
         )
+    # F1-D7: синтетические пары защищены от тримминга по длине — их доля
+    # задана построением (минимальные пары), тримминг портит баланс блока.
+    protected = [row["corpus"].get("source") == "synthetic" for row in rows]
 
-    kept, report = balance_rows(rows, max_words=args.max_words)
+    kept, report = balance_rows(rows, max_words=args.max_words, protected=protected)
     print(f"model={args.model}")
     print(f"  cap {args.max_words} слов: выброшено {report['capped_rows']}")
+    print(f"  защищённых (синтетика): {report['protected_rows']}")
     print(f"  до:   {report['before']['rows']} строк, доля {report['before']['share']:.3f}")
     print(f"  после: {report['after']['rows']} строк, доля {report['after']['share']:.3f}")
     before_bins = report["first_pass"]["bins"]
