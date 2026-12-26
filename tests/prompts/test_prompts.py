@@ -48,17 +48,18 @@ def test_representative_params_render_all_default_templates() -> None:
             template.format(**REPRESENTATIVE_PARAMS)
 
 
-def test_criteria_block_appears_only_when_provided() -> None:
-    # B2-D3: пустые критерии ничего не добавляют; непустые дают блок
-    # «Criteria: …» (EN) / «Критерии: …» (RU).
-    plain = render_prompt("leaf", "en", part=1, total=1, text="X")
-    assert "Criteria:" not in plain
-    with_criteria = render_prompt(
-        "leaf", "en", part=1, total=1, text="X", criteria="Focus on dates."
-    )
-    assert "Criteria: Focus on dates." in with_criteria
-    ru = render_prompt("final", "ru", part=1, total=1, text="X", criteria="Пишите формально.")
-    assert "Критерии: Пишите формально." in ru
+def test_question_block_appears_only_when_provided() -> None:
+    # B2-D3: пустой вопрос ничего не добавляет; непустой попадает в системный
+    # промпт после инструкции, отделённый двумя переводами строки, без
+    # префиксов.
+    plain = render_prompt("system", "en")
+    assert "Focus on dates." not in plain
+    with_question = render_prompt("system", "en", question="Focus on dates.")
+    assert "\n\nFocus on dates." in with_question
+    assert "Criteria" not in with_question
+    ru = render_prompt("system", "ru", question="Пишите формально.")
+    assert "\n\nПишите формально." in ru
+    assert "Критерии" not in ru
 
 
 def test_extra_prompts_override_default() -> None:
@@ -114,5 +115,5 @@ def test_render_default_template_ignores_question() -> None:
 
 
 def test_validate_extra_prompts_accepts_question_placeholder() -> None:
-    validate_extra_prompts({"leaf": "Вопрос: {question}\n\n{text} {criteria}"})
+    validate_extra_prompts({"leaf": "Вопрос: {question}\n\n{text} {question}"})
     validate_extra_prompts({"final": "Ответь: {question}\n\n{text}"})

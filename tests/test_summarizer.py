@@ -79,37 +79,111 @@ class TestSinglePass:
         user_content = messages[1]["content"]
         assert isinstance(user_content, str)
         assert "short text" in user_content
-        assert "coherent summary" in user_content  # шаблон без счётчика слов (B2-D3)
-        assert "words" not in user_content
+        # B2-D3: инструкция — в system, входной текст — в user
+        system_content = messages[0]["content"]
+        assert "Synthesize the given parts" in system_content  # финальная инструкция прохода
+        assert "words" not in user_content and "words" not in system_content
 
     async def test_ru_text_with_auto_language(self) -> None:
-        captured: list[str] = []
+        captured: list[dict[str, object]] = []
 
         async def handler(request: httpx.Request) -> httpx.Response:
-            captured.append(cast(str, json.loads(request.content)["messages"][1]["content"]))
+            captured.append(json.loads(request.content))
             return httpx.Response(200, json=chat_body("итог"))
 
         client = CachedAsyncOpenAI(make_client_cfg(), http_client=make_transport(handler))
         engine = make_engine(client, language="auto")
         result = await engine.summarize("Русский текст для проверки.")
         assert result.text == "итог"
-        assert "резюме" in captured[0]  # the RU final template was used
+        messages = cast(list[dict[str, object]], captured[0]["messages"])
+        system_content = cast(str, messages[0]["content"])
+        assert "редактор" in system_content  # RU-системный промпт
+        assert "Объедините" in system_content  # финальная инструкция прохода
 
-    async def test_criteria_reaches_the_prompt(self) -> None:
-        # B2-D3: пользовательские критерии попадают в промпт, а технический
-        # кап завершения на них не влияет (даже малый кап их не трогает).
+    async def test_question_reaches_the_system_prompt(self) -> None:
+        # B2-D3: пользовательское дополнение из конфига попадает в системный
+        # промпт, отделённое двумя переводами строки; технический кап на него
+        # не влияет (даже малый кап его не трогает).
         captured: list[dict[str, object]] = []
 
         async def handler(request: httpx.Request) -> httpx.Response:
             captured.append(json.loads(request.content))
             return httpx.Response(200, json=chat_body())
 
-        config = make_engine_config(criteria="Focus on dates.", max_completion_tokens=64)
+        config = make_engine_config(question="Focus on dates.", max_completion_tokens=64)
         client = CachedAsyncOpenAI(config.client, http_client=make_transport(handler))
         await IterativeSummarizer(config, client=client).summarize("short text")
         messages = cast(list[dict[str, object]], captured[0]["messages"])
-        content = cast(str, messages[1]["content"])
-        assert "Criteria: Focus on dates." in content
+        content = cast(str, messages[0]["content"])
+        assert "\n\nFocus on dates." in content
+        assert "Criteria" not in content
+
+    async def test_compression_equality_boundary_breaks_silently(self) -> None:
+        # Мутант `<` вместо `<=` в `if merged_tokens <= usable` меняет поведение
+        # ровно на равенстве: появляется предупреждение о застое сжатия. Вход
+        # длиннее usable (два чанка), оба листа возвращают один и тот же текст A,
+        # и бинарным поиском подгоняем count("[1] A\n\n[2] A") == usable.
+        from itersum.infra.tokens import TokenCounter
+
+        counter = TokenCounter(model_name="gpt-4o-mini")
+        config = make_engine_config()
+        usable = config.payload_usable(counter)
+
+        def merged_count(a_words: int) -> int:
+            a = "слово " * a_words
+            return counter.count(f"[1] {a}\n\n[2] {a}")
+
+        low, high = 1, 2000
+        while low < high:
+            mid = (low + high) // 2
+            if merged_count(mid) >= usable:
+                high = mid
+            else:
+                low = mid + 1
+        summary = "слово " * low
+        assert counter.count(f"[1] {summary}\n\n[2] {summary}") == usable
+
+        input_text = "слово. " * 700  # гарантированно больше usable -> два чанка
+
+        async def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(200, json=chat_body(summary))
+
+        client = CachedAsyncOpenAI(config.client, http_client=make_transport(handler))
+        engine = IterativeSummarizer(config, client=client)
+        result = await engine.summarize(input_text)
+        assert result.warnings == []
+
+    async def test_final_candidate_scores_are_reported(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        # Мутант `if result.scores:` -> всегда ложь прячет скоры финального
+        # кандидата; тест с фейковым селектором возвращает их и проверяет путь.
+        from itersum.core.selector import CandidateResult
+
+        class FakeSelector:
+            def __init__(self, *args: object, **kwargs: object) -> None:
+                pass
+
+            async def select(self, messages: object, temperatures: object) -> CandidateResult:
+                return CandidateResult(
+                    text="fixed",
+                    retried=False,
+                    completions=(),
+                    rejected=(),
+                    accepted=1,
+                    scores=((0.0, 0.9, 0.8, 0.85),),
+                )
+
+        monkeypatch.setattr(
+            "itersum.core.summarizer.CandidateSelector", FakeSelector
+        )
+        config = make_engine_config()
+        client = CachedAsyncOpenAI(config.client, http_client=make_transport(
+            lambda request: httpx.Response(200, json=chat_body())
+        ))
+        engine = IterativeSummarizer(config, client=client)
+        result = await engine.summarize("short text")
+        assert result.candidate_scores == {0: {0: [(0.0, 0.9, 0.8, 0.85)]}}
 
     async def test_tokenizer_fallback_warning_is_collected(self, tmp_path: Path) -> None:
         async def handler(request: httpx.Request) -> httpx.Response:

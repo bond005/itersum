@@ -26,7 +26,7 @@
 4. `n_candidates > 1` или `n_candidates_final > 1` → `NotImplementedError` (временно; D1 заменяет на генерацию кандидатов и скоринг);
 5. `trace=True` → `NotImplementedError` (временно; C4 заменяет на дерево саммари);
 6. определяет `language` / `prompt_lang` (B1);
-7. отрисовывает шаблон `final` с `part=1, total=1, position=начало`, `criteria = config.criteria` (B2-D3);
+7. отрисовывает шаблон `final` с `part=1, total=1, position=начало`, `question = question or config.question` в system (B2-D3);
 8. вызывает `ensure_budget(...)` до отправки (B2);
 9. вызывает `complete()` один раз с `temperature = sampling_temperatures[0]`;
 10. собирает `SummaryResult`: `text` из ответа, `tree=None`, `usage` через `UsageStats.add_completion`, `candidate_scores={}`, `warnings` = предупреждение счётчика о запасном токенизаторе + предупреждения кэша (B2, B4).

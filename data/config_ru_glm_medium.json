@@ -35,5 +35,5 @@
   "language": "ru",
   "prompt_lang": "ru",
   "client.cache_dir": "/tmp/opencode/e8/llm-cache-glm-ru-medium",
-  "criteria": "Аннотация должна содержать примерно 250 слов."
+  "question": "Аннотация должна содержать примерно 250 слов."
 }

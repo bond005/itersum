@@ -11,32 +11,26 @@ DEFAULT_TEMPLATES: dict[str, dict[str, str]] = {
         "system": (
             "You are a professional summarizer. Produce concise, faithful summaries "
             "that keep all key facts, named entities and numbers."
+            "{instruction}{extension}"
         ),
         "leaf": (
-            "Summarize part {part} of {total} of a long document ({position} of the document). "
-            "Keep key facts, named entities and numbers; drop redundant detail."
-            "{criteria}\n\n{text}"
+            "Part {part} of {total} ({position} of the document):\n\n{text}"
         ),
         "final": (
-            "Synthesize the following intermediate summaries of one document into a single "
-            "coherent summary. Merge and restructure their content; do not list the parts."
-            "{criteria}\n\n{text}"
+            "{text}"
         ),
     },
     "ru": {
         "system": (
             "Вы — профессиональный редактор. Составляйте краткие и точные аннотации, "
             "сохраняя все ключевые факты, имена и числа."
+            "{instruction}{extension}"
         ),
         "leaf": (
-            "Суммаризируйте часть {part} из {total} длинного документа ({position} документа). "
-            "Сохраните ключевые факты, имена и числа; опустите второстепенные детали."
-            "{criteria}\n\n{text}"
+            "Часть {part} из {total} ({position} документа):\n\n{text}"
         ),
         "final": (
-            "Объедините следующие промежуточные аннотации одного документа в единое связное "
-            "резюме. Слейте и перестройте их содержание; не перечисляйте части."
-            "{criteria}\n\n{text}"
+            "{text}"
         ),
     },
 }
@@ -46,11 +40,17 @@ POSITION_WORDS: dict[str, tuple[str, str, str]] = {
     "ru": ("начало", "середина", "конец"),
 }
 
-# Локализованный заголовок блока пользовательских критериев (B2-D3) — тот же
-# способ централизации локализованных слов промптов, что и POSITION_WORDS.
-CRITERIA_PREFIX: dict[str, str] = {
-    "en": "Criteria",
-    "ru": "Критерии",
+# Инструкция прохода, добавляемая в системный промпт (B2-D3): для листовых
+# фолдов — «суммаризируй часть», для финального — «объедини в единое резюме».
+FOLD_INSTRUCTIONS: dict[str, dict[str, str]] = {
+    "en": {
+        "leaf": "Summarize each given part of the document.",
+        "final": "Synthesize the given parts into one coherent summary.",
+    },
+    "ru": {
+        "leaf": "Суммаризируйте каждую приведённую часть документа.",
+        "final": "Объедините приведённые части в единое связное резюме.",
+    },
 }
 
 # Placeholder values used to compute `usable` at config validation (A2 D1).
@@ -61,7 +61,8 @@ REPRESENTATIVE_PARAMS: dict[str, object] = {
     "position": POSITION_WORDS["en"][0],
     "text": "",
     "question": "",
-    "criteria": "",
+    "instruction": "",
+    "extension": "",
 }
 
 
@@ -75,14 +76,15 @@ def render_prompt(
     total: int | str = 1,
     position: str | None = None,
     question: str = "",
-    criteria: str = "",
+    instruction: str = "",
 ) -> str:
     """Render a prompt template of `kind` in `lang`; pure function.
 
-    ``question`` (E10-D1) подставляется как ``{question}``; дефолтные шаблоны
-    его не используют. ``criteria`` (B2-D3) — дополнительные критерии
-    саммаризации пользователя: пустая строка ничего не добавляет, иначе
-    блок «Criteria: …» / «Критерии: …» вставляется перед текстом.
+    ``question`` (E10-D1, B2-D3) — пользовательское дополнение: попадает в
+    системный промпт после базовой инструкции, отделённое двумя переводами
+    строки; пустая строка ничего не добавляет. ``instruction`` — инструкция
+    прохода (leaf/final), тоже в системном промпте. Листовой и финальный
+    шаблоны несут только рамку с входным текстом.
     """
     if kind not in KINDS:
         raise ValueError(f"unknown prompt kind: {kind!r}")
@@ -91,18 +93,16 @@ def render_prompt(
     if position is None:
         position = POSITION_WORDS[lang][0]
     template = (extra_prompts or {}).get(kind) or DEFAULT_TEMPLATES[lang][kind]
-    criteria_block = (
-        f"\n{CRITERIA_PREFIX[lang]}: {criteria}"
-        if criteria.strip()
-        else ""
-    )
+    instruction_block = f"\n\n{instruction}" if instruction.strip() else ""
+    extension_block = f"\n\n{question}" if question.strip() else ""
     return template.format(
         part=part,
         total=total,
         position=position,
         text=text,
         question=question,
-        criteria=criteria_block,
+        instruction=instruction_block,
+        extension=extension_block,
     )
 
 

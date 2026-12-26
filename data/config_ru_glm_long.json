@@ -35,5 +35,5 @@
   "language": "ru",
   "prompt_lang": "ru",
   "client.cache_dir": "/tmp/opencode/e8/llm-cache-glm-ru-long",
-  "criteria": "Аннотация должна быть развёрнутой: примерно 500 слов."
+  "question": "Аннотация должна быть развёрнутой: примерно 500 слов."
 }

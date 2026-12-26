@@ -28,7 +28,7 @@ Goal: define the public surface of release 0.1.0: the immutable `SummarizerConfi
 |---|---|---|---|
 | `max_input_tokens` | int | required | ≥ 1024 |
 | `max_completion_tokens` | int | 512 | 64–8192; a pure technical stop — it never rewrites the instruction |
-| `criteria` | str | `""` | ≤ 10 000 chars; user-supplied extra criteria rendered into `{criteria}` (B2-D3) |
+| `question` | str | `""` | user extension rendered into the system prompt after the instruction, separated by two newlines (E10-D1, B2-D3) |
 | `overlap_ratio` | float | 0.1 | 0.0–0.25 |
 | `max_depth` | int | 8 | 1–32 |
 | `n_candidates` | int | 3 | 1–8; 1 disables scoring |

@@ -35,5 +35,5 @@
   "language": "en",
   "prompt_lang": "en",
   "client.cache_dir": "/tmp/opencode/e8/llm-cache-glm-en-long",
-  "criteria": "The summary should be detailed: about 500 words."
+  "question": "The summary should be detailed: about 500 words."
 }

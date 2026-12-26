@@ -53,25 +53,26 @@ def ensure_budget(prompt_tokens: int, max_input_tokens: int, max_completion_toke
 
 ## Prompts
 
-Template kinds: `"system"`, `"leaf"`, `"final"`. Placeholders: `{text}` (payload), `{part}`, `{total}`, `{position}` (localized word), `{criteria}` (user-supplied extra criteria, B2-D3). Defaults for 0.1.0 (wording tunable in G1; tests assert structure, not wording):
+Template kinds: `"system"`, `"leaf"`, `"final"`. The system template carries the role, the pass instruction (`{instruction}`, leaf/final) and the user extension (`{extension}`, two newlines before `{question}` when non-empty); the leaf template carries the part framing `{part}`, `{total}`, `{position}` and `{text}`; the final template carries only `{text}`. Defaults for 0.1.0 (wording tunable in G1; tests assert structure, not wording):
 
 - system EN: *"You are a professional summarizer. Produce concise, faithful summaries that keep all key facts, named entities and numbers."*
-- leaf EN: *"Summarize part {part} of {total} of a long document ({position} of the document). Keep key facts, named entities and numbers; drop redundant detail.{criteria}\n\n{text}"*
-- final EN: *"Synthesize the following intermediate summaries of one document into a single coherent summary. Merge and restructure their content; do not list the parts.{criteria}\n\n{text}"*
+- system EN: *"You are a professional summarizer. …{instruction}{extension}"* (leaf instruction: "Summarize each given part of the document."; final instruction: "Synthesize the given parts into one coherent summary.")
+- leaf EN: *"Part {part} of {total} ({position} of the document):\n\n{text}"*; final EN: *"{text}"*
 - RU mirrors with the same placeholders; position words: `начало` / `середина` / `конец` (EN: `beginning` / `middle` / `end`).
 
-`REPRESENTATIVE_PARAMS = {"part": "1", "total": "1", "position": beginning, "text": "", "criteria": ""}` — used to compute `usable` at validation (A2 D1). The per-request check uses the actual rendering; C1 guarantees the chunk fits before the send, so `ensure_budget` never fires on legal paths.
+`REPRESENTATIVE_PARAMS = {"part": "1", "total": "1", "position": beginning, "text": "", "question": "", "instruction": "", "extension": ""}` — used to compute `usable` at validation (A2 D1). The per-request check uses the actual rendering; C1 guarantees the chunk fits before the send, so `ensure_budget` never fires on legal paths.
 
 `render_prompt(kind, lang, **params) -> str` — pure function. `validate_extra_prompts(extra: dict[str, str]) -> None` — raises `InvalidConfigError` on unknown kinds or on templates that fail to format with `REPRESENTATIVE_PARAMS`; called from B1 validation.
 
 The templates carry no built-in word count: the summary length is bounded
-only by the technical `max_completion_tokens` cap. `criteria` (a
-`SummarizerConfig` field, default `""`) renders into `{criteria}`: when
-non-empty the block `"\nCriteria: …"` / `"\nКритерии: …"` is inserted; when
-empty nothing is added. Any user constraint (length, style, aspects,
-questions) goes through `criteria` or `extra_prompts` — the library itself
-never mixes semantic requests with the token budget. Decisions B2-D2/B2-D3
-supersede the draft derivation.
+only by the technical `max_completion_tokens` cap. The single user-extension
+mechanism is `question` (a `SummarizerConfig` field, default `""`; the
+per-call `summarize(..., question=...)` argument overrides it): when
+non-empty it is appended to the **system** prompt after the pass
+instruction, separated by two newlines, with no prefixes — the base
+instruction stays in the system role and the input text stays in the user
+role. `extra_prompts` remains the whole-template override escape hatch.
+Decisions B2-D2/B2-D3 supersede the draft derivation.
 
 ## Errors
 
@@ -109,10 +110,10 @@ supersede the draft derivation.
   constraints, when wanted at all, are the user's call, not the library's.
 - **The fix.** (1) The default templates carry no word-count instruction; the
   summary length is bounded only by the technical `max_completion_tokens`
-  stop and the compression gate. (2) `criteria` (config field, default `""`,
-  at most 10 000 characters) renders into the `{criteria}` placeholder of
-  every template kind: non-empty values insert a localized
-  `"Criteria: …"` / `"Критерии: …"` block; empty values add nothing.
-  (3) `extra_prompts` keeps overriding whole templates and `{question}`
-  (E10-D1) keeps carrying user questions. `target_words` and
-  `WORDS_PER_TOKEN` are removed from the engine entirely.
+  stop and the compression gate. (2) One user-extension mechanism, `question`
+  (config field, default `""`, per-call override): non-empty values append
+  to the **system** prompt after the pass instruction, separated by two
+  newlines, without prefixes; the base instruction stays in the system role
+  and the input text in the user role. (3) `extra_prompts` keeps overriding
+  whole templates. `target_words` and `WORDS_PER_TOKEN` are removed from the
+  engine entirely.

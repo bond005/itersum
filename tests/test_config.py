@@ -57,17 +57,15 @@ class TestFieldValidation:
         with pytest.raises(InvalidConfigError, match="max_completion_tokens"):
             make_config(max_completion_tokens=8193)
 
-    def test_criteria_default_round_trip_and_length(self) -> None:
-        # B2-D3: criteria — механизм расширения промптов пользователем;
-        # пусто по умолчанию, необязательно, ограничено по длине.
-        assert make_config().criteria == ""
-        cfg = make_config(criteria="Сосредоточьтесь на датах и числах.")
+    def test_question_default_and_round_trip(self) -> None:
+        # B2-D3: question — единый механизм пользовательского дополнения;
+        # пусто по умолчанию.
+        assert make_config().question == ""
+        cfg = make_config(question="Сосредоточьтесь на датах и числах.")
         restored = SummarizerConfig.from_json(
             json.loads(json.dumps(cfg.to_json()))
         )
-        assert restored.criteria == "Сосредоточьтесь на датах и числах."
-        with pytest.raises(InvalidConfigError, match="criteria"):
-            make_config(criteria="x" * 10_001)
+        assert restored.question == "Сосредоточьтесь на датах и числах."
 
     def test_reasoning_effort_values(self) -> None:
         cfg = make_config(client=ClientConfig(model="m", base_url="http://x/v1",

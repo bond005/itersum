@@ -28,7 +28,7 @@ E6 (ladder infra, EN tasks), E7 (RU corpus conventions).
   into **every** leaf prompt and into the final prompt — chunk N must see the
   question even though it never sees the document head.
 - **Prompt packs (extra_prompts).** A QA pack overrides `system`/`leaf`/
-  `final`: leaf = "extract facts relevant to the question; {criteria}";
+  `final`: leaf = "extract facts relevant to the question; {question}";
   final = "answer the question strictly from the collected facts; if
   they are insufficient, say so". Packs ship as config JSONs with provenance
   (like the fiction pack, E7-D3): `data/config_en_qwen_qa.json`,

@@ -291,7 +291,7 @@ A3 (packaging), F2 (the comparison that decides publication).
   pipeline commit d2ae961 for RU and the meno-lite-0.2-grpo-006 GRPO
   checkpoint for EN (lineage not recorded in the checkpoint metadata) —
   and by GLM-5.3-Flash (Z.AI cloud API) with three user-supplied length
-  criteria (about 100 / 250 / 500 words, via the `criteria` mechanism,
+  instructions (about 100 / 250 / 500 words, via the `question` extension,
   B2-D3) under one generous 2048-token technical budget, for both
   languages. A summary row's `p`
   is the mean of its sentences' combined probabilities (per-sentence

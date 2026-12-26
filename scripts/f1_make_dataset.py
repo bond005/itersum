@@ -116,9 +116,9 @@ Each configuration mixes two kinds of rows:
   by meno-lite-0.2 — the October pipeline commit (`d2ae961`) for RU and the
   `meno-lite-0.2-grpo-006` GRPO checkpoint for EN (its lineage is not
   recorded in the checkpoint metadata) — and by GLM-5.3-Flash (Z.AI cloud
-  API) with three user-supplied length criteria (about 100 / 250 / 500 words,
-  via the `criteria` prompt extension) under one generous 2048-token
-  technical budget, for both
+  API) with three user-supplied length instructions (about 100 / 250 / 500
+  words, via the `question` prompt extension) under one generous
+  2048-token technical budget, for both
   languages. These rows carry the length distribution of the target domain —
   the candidate summaries the classifier will score at inference.
 

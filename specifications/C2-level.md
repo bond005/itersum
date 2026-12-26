@@ -33,7 +33,7 @@ class LevelResult:
 
 ## Behavior
 
-**Phase 1 — render and check (before any send).** For each chunk, sequentially: the leaf prompt is rendered with `part = chunk.index + 1`, `total = M`, `position` localized from `chunk.position` via `POSITION_WORDS[lang]`, `criteria = config.criteria` (B2-D3), `text = chunk.text`. The full prompt (system + leaf) is counted and `ensure_budget` runs: a violation raises `BudgetViolationError` before **any** request is sent (I1 includes the actual markers and positions, not the representative ones).
+**Phase 1 — render and check (before any send).** For each chunk, sequentially: the leaf prompt is rendered with `part = chunk.index + 1`, `total = M`, `position` localized from `chunk.position` via `POSITION_WORDS[lang]`, `question = question or config.question` в system-промпт (B2-D3), `text = chunk.text` в user-промпт. The full prompt (system + leaf) is counted and `ensure_budget` runs: a violation raises `BudgetViolationError` before **any** request is sent (I1 includes the actual markers and positions, not the representative ones).
 
 **Phase 2 — concurrent map.** All chunks are sent via `asyncio.gather`, which returns results in task (source) order regardless of completion order; the client's `RateLimiter` enforces `rate_max_simultaneous` and the per-minute window. `LevelResult.summaries` is in source order.
 

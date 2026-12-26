@@ -20,7 +20,7 @@ from itersum.core.selector import CandidateResult, CandidateSelector
 from itersum.infra.client import CachedAsyncOpenAI
 from itersum.infra.storage import DiskResponseCache, build_cache
 from itersum.infra.tokens import TokenCounter, ensure_budget
-from itersum.prompts import POSITION_WORDS, render_prompt
+from itersum.prompts import FOLD_INSTRUCTIONS, POSITION_WORDS, render_prompt
 from itersum.result import (
     CandidateScore,
     ChunkTrace,
@@ -197,7 +197,13 @@ class IterativeSummarizer:
         counter = self._counter()
         lang = config.resolve_prompt_lang("".join(chunk.text for chunk in chunks))
         position_words = POSITION_WORDS[lang]
-        system = render_prompt("system", lang, extra_prompts=config.extra_prompts)
+        system = render_prompt(
+            "system",
+            lang,
+            extra_prompts=config.extra_prompts,
+            instruction=FOLD_INSTRUCTIONS[lang]["leaf"],
+            question=question or config.question,
+        )
         total = len(chunks)
         prompts: list[tuple[str, str]] = []
         for chunk in chunks:
@@ -208,7 +214,6 @@ class IterativeSummarizer:
                 part=chunk.index + 1,
                 total=total,
                 position=position_words[_POSITION_INDEX[chunk.position]],
-                criteria=self._config.criteria,
                 text=chunk.text,
                 question=question or "",
             )
@@ -304,7 +309,13 @@ class IterativeSummarizer:
         """One final-fold round: render the final template, check I1, select a candidate."""
         config = self._config
         lang = config.resolve_prompt_lang(text)
-        system = render_prompt("system", lang, extra_prompts=config.extra_prompts)
+        system = render_prompt(
+            "system",
+            lang,
+            extra_prompts=config.extra_prompts,
+            instruction=FOLD_INSTRUCTIONS[lang]["final"],
+            question=question or config.question,
+        )
         prompt = render_prompt(
             "final",
             lang,
@@ -312,7 +323,6 @@ class IterativeSummarizer:
             part=1,
             total=1,
             position=POSITION_WORDS[lang][0],
-            criteria=self._config.criteria,
             text=text,
             question=question or "",
         )

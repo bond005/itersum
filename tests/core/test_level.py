@@ -94,9 +94,13 @@ class TestLevelOrder:
         for body in captured:
             messages = cast(list[dict[str, object]], body["messages"])
             contents.append(cast(str, messages[1]["content"]))
-        assert "part 1 of 3" in contents[0] and "beginning" in contents[0]
-        assert "part 2 of 3" in contents[1] and "middle" in contents[1]
-        assert "part 3 of 3" in contents[2] and "end" in contents[2]
+        # порядок прихода ответов конкурентен — проверяем пары без индекса
+        pairs = [
+            ("Part 1 of 3", "beginning"),
+            ("Part 2 of 3", "middle"),
+            ("Part 3 of 3", "end"),
+        ]
+        assert all(any(p in c and pos in c for c in contents) for p, pos in pairs)
 
     async def test_ru_positions_are_localized(self) -> None:
         captured: list[dict[str, object]] = []
@@ -113,8 +117,8 @@ class TestLevelOrder:
         for body in captured:
             messages = cast(list[dict[str, object]], body["messages"])
             contents.append(cast(str, messages[1]["content"]))
-        assert "часть 1 из 2" in contents[0] and "начало" in contents[0]
-        assert "часть 2 из 2" in contents[1] and "конец" in contents[1]
+        pairs = [("Часть 1 из 2", "начало"), ("Часть 2 из 2", "конец")]
+        assert all(any(p in c and pos in c for c in contents) for p, pos in pairs)
 
 
 class TestBudgetWithMarkers:
@@ -205,9 +209,10 @@ class TestMergeAndUsage:
         assert second.usage.requests == 0  # replay: cached
         assert (second.usage.input_tokens, second.usage.output_tokens) == (30, 60)
 
-    async def test_leaf_criteria_comes_from_the_config(self) -> None:
-        # B2-D3: leaf-промпт несёт пользовательские критерии из конфига —
-        # семантическое расширение, независимое от технического капа.
+    async def test_leaf_question_from_the_config_reaches_the_system_prompt(self) -> None:
+        # B2-D3: пользовательское дополнение из конфига попадает в системный
+        # промпт после инструкции, отделённое двумя переводами строки, без
+        # каких-либо префиксов.
         captured: list[dict[str, object]] = []
 
         async def handler(request: httpx.Request) -> httpx.Response:
@@ -215,14 +220,15 @@ class TestMergeAndUsage:
             return httpx.Response(200, json=chat_body())
 
         config = make_config(
-            language="auto", criteria="Сосредоточьтесь на датах.", max_completion_tokens=64
+            language="auto", question="Сосредоточьтесь на датах.", max_completion_tokens=64
         )
         client = CachedAsyncOpenAI(config.client, http_client=make_transport(handler))
         engine = IterativeSummarizer(config, client=client)
         await engine.process_level(chunks(["Длинный текст для листового промпта."]), level=0)
         messages = cast(list[dict[str, object]], captured[0]["messages"])
-        content = cast(str, messages[1]["content"])
-        assert "Критерии: Сосредоточьтесь на датах." in content
+        system = cast(str, messages[0]["content"])
+        assert "\n\nСосредоточьтесь на датах." in system
+        assert "Критерии" not in system
 
     async def test_empty_chunk_list_yields_empty_level(self) -> None:
         config = make_config()

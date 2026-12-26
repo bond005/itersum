@@ -35,5 +35,5 @@
   "language": "en",
   "prompt_lang": "en",
   "client.cache_dir": "/tmp/opencode/e8/llm-cache-glm-en-short",
-  "criteria": "The summary must be concise: about 100 words."
+  "question": "The summary must be concise: about 100 words."
 }
