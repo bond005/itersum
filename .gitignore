@@ -238,3 +238,11 @@ reports/mutatest2.rst
 # F1 corpora, labels and summaries are reproducible artifacts (build scripts
 # are the source of truth; hashes are recorded in the F1 report/specs).
 data/f1-corpora/
+
+# F1 trained students, staged wheel data and built wheels are reproducible
+# artifacts (hashes recorded in the F1 report/specs; sources in scorers/).
+data/f1-corpora/students/
+scorers/ru/itersum_scorers_ru/data/
+scorers/en/itersum_scorers_en/data/
+scorers/ru/dist/
+scorers/en/dist/
