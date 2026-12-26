@@ -74,6 +74,55 @@ def sha256_of(dataset) -> str:
     return digest.hexdigest()
 
 
+def _check_composition(model: str, model_dir: Path, dataset) -> None:
+    """Построчная сверка датасета с исходной разметкой (до импорта в HF).
+
+    Исходник — сбалансированный файл разметки (text, p, label); публичная
+    схема по замыслу не несёт p_grammar/p_readability (F1-D3), поэтому
+    сверяются текст, вероятность p (точное равенство float32 после
+    приведения) и жёсткая метка, плюс порядок строк.
+    """
+    import numpy as np
+
+    labels_dir = model_dir.parents[2] / model
+    labels_path = labels_dir / f"{model}.balanced.labels.jsonl"
+    if not labels_path.exists():
+        labels_path = labels_dir / f"{model}.labels.jsonl"
+    if not labels_path.exists():
+        check(False, f"нет файла разметки для сверки состава: {labels_path}")
+        return
+    source = [
+        json.loads(line)
+        for line in labels_path.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    check(
+        len(dataset) == len(source),
+        f"число строк совпадает: {len(dataset)} == {len(source)}",
+    )
+    if len(dataset) != len(source):
+        return
+    mismatches = 0
+    first_bad: list[str] = []
+    for index, row in enumerate(dataset):
+        record = source[index]
+        same_text = row["text"] == record["text"]
+        same_label = int(row["label"]) == int(record["label"])
+        same_p = np.float32(record["p"]) == row["p"]
+        if not (same_text and same_label and same_p):
+            mismatches += 1
+            if len(first_bad) < 3:
+                first_bad.append(
+                    f"строка {index}: text={same_text}, label={same_label}, p={same_p}"
+                )
+    check(
+        mismatches == 0,
+        f"построчная сверка состава (текст/p/метка, порядок): расхождений {mismatches}",
+    )
+    for detail in first_bad:
+        print(f"    {detail}")
+
+
 def _check_source_invariance(model: str, model_dir: Path, share: float) -> None:
     """F1-D7: ворота «источник не предсказывает метку».
 
@@ -270,22 +319,10 @@ def verify_config(model: str, model_dir: Path) -> None:
         f"инварианты строк: {bad}, дубликатов текста {duplicates}",
     )
 
-    # Размер сверяем с файлом разметки (источник экспорта), а не с константой:
-    # корпуса пересобираются, и захардкоженное число устаревает первым.
-    labels_dir = model_dir.parents[2] / model
-    labels_path = labels_dir / f"{model}.balanced.labels.jsonl"
-    if not labels_path.exists():
-        labels_path = labels_dir / f"{model}.labels.jsonl"
-    if labels_path.exists():
-        expected_size = sum(
-            1 for line in labels_path.read_text(encoding="utf-8").splitlines() if line.strip()
-        )
-        check(
-            len(dataset) == expected_size,
-            f"размер {len(dataset)} == строк разметки {expected_size}",
-        )
-    else:
-        check(len(dataset) > 0, f"размер {len(dataset)} > 0")
+    # Размер и состав сверяем с файлом разметки (источник экспорта), а не с
+    # константой: корпуса пересобираются, и захардкоженное число устаревает
+    # первым. Построчная сверка покрывает текст, p и метку в исходном порядке.
+    _check_composition(model, model_dir, dataset)
 
     # 4. Детерминизм сплитов: пересчёт должен совпасть построчно.
     records = [{"text": row["text"]} for row in dataset]
@@ -389,6 +426,11 @@ def verify_config(model: str, model_dir: Path) -> None:
             check(
                 hub_like.features["label"].names == [negative, positive],
                 f"parquet-эмуляция Hub: ClassLabel {hub_like.features['label'].names}",
+            )
+            check(
+                sha256_of(hub_like) == sha256_of(dataset),
+                "parquet-эмуляция Hub: состав строк совпадает с датасетом "
+                "(построчный sha256)",
             )
     except Exception as exc:  # pragma: no cover - диагностика
         check(False, f"parquet-эмуляция Hub упала: {exc!r}")
