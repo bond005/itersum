@@ -283,7 +283,9 @@ def card_table(language: str, records: list[dict[str, object]], seed: int) -> st
     )
 
 
-def write_card(out_dir: Path, current_language: str, records: list[dict[str, object]], seed: int) -> None:
+def write_card(
+    out_dir: Path, current_language: str, records: list[dict[str, object]], seed: int
+) -> None:
     """Карточка содержит строки таблицы обоих конфигов: для текущего языка —
     из только что собранных записей, для второго — из его файла-источника."""
     rows = [card_table(current_language, records, seed)]
