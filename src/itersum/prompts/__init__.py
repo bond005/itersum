@@ -6,9 +6,6 @@ from itersum.exceptions import InvalidConfigError
 
 KINDS: tuple[str, ...] = ("system", "leaf", "final")
 
-# Words per token for deriving the target summary length (B2).
-WORDS_PER_TOKEN = 0.75
-
 DEFAULT_TEMPLATES: dict[str, dict[str, str]] = {
     "en": {
         "system": (
@@ -16,14 +13,14 @@ DEFAULT_TEMPLATES: dict[str, dict[str, str]] = {
             "that keep all key facts, named entities and numbers."
         ),
         "leaf": (
-            "Summarize part {part} of {total} of a long document ({position} of the document) "
-            "in about {target_words} words. Keep key facts, named entities and numbers; "
-            "drop redundant detail.\n\n{text}"
+            "Summarize part {part} of {total} of a long document ({position} of the document). "
+            "Keep key facts, named entities and numbers; drop redundant detail."
+            "{criteria}\n\n{text}"
         ),
         "final": (
             "Synthesize the following intermediate summaries of one document into a single "
-            "coherent summary in about {target_words} words. Merge and restructure their "
-            "content; do not list the parts.\n\n{text}"
+            "coherent summary. Merge and restructure their content; do not list the parts."
+            "{criteria}\n\n{text}"
         ),
     },
     "ru": {
@@ -32,14 +29,14 @@ DEFAULT_TEMPLATES: dict[str, dict[str, str]] = {
             "сохраняя все ключевые факты, имена и числа."
         ),
         "leaf": (
-            "Суммаризируйте часть {part} из {total} длинного документа ({position} документа) "
-            "примерно в {target_words} слов. Сохраните ключевые факты, имена и числа; "
-            "опустите второстепенные детали.\n\n{text}"
+            "Суммаризируйте часть {part} из {total} длинного документа ({position} документа). "
+            "Сохраните ключевые факты, имена и числа; опустите второстепенные детали."
+            "{criteria}\n\n{text}"
         ),
         "final": (
             "Объедините следующие промежуточные аннотации одного документа в единое связное "
-            "резюме примерно в {target_words} слов. Слейте и перестройте их содержание; "
-            "не перечисляйте части.\n\n{text}"
+            "резюме. Слейте и перестройте их содержание; не перечисляйте части."
+            "{criteria}\n\n{text}"
         ),
     },
 }
@@ -55,9 +52,9 @@ REPRESENTATIVE_PARAMS: dict[str, object] = {
     "part": "1",
     "total": "1",
     "position": POSITION_WORDS["en"][0],
-    "target_words": 200,
     "text": "",
     "question": "",
+    "criteria": "",
 }
 
 
@@ -70,13 +67,15 @@ def render_prompt(
     part: int | str = 1,
     total: int | str = 1,
     position: str | None = None,
-    target_words: int = 200,
     question: str = "",
+    criteria: str = "",
 ) -> str:
     """Render a prompt template of `kind` in `lang`; pure function.
 
     ``question`` (E10-D1) подставляется как ``{question}``; дефолтные шаблоны
-    его не используют, поэтому рендерятся идентично без вопроса.
+    его не используют. ``criteria`` (B2-D3) — дополнительные критерии
+    саммаризации пользователя: пустая строка ничего не добавляет, иначе
+    блок «Criteria: …» / «Критерии: …» вставляется перед текстом.
     """
     if kind not in KINDS:
         raise ValueError(f"unknown prompt kind: {kind!r}")
@@ -85,13 +84,18 @@ def render_prompt(
     if position is None:
         position = POSITION_WORDS[lang][0]
     template = (extra_prompts or {}).get(kind) or DEFAULT_TEMPLATES[lang][kind]
+    criteria_block = (
+        f"\n{'Criteria' if lang == 'en' else 'Критерии'}: {criteria}"
+        if criteria.strip()
+        else ""
+    )
     return template.format(
         part=part,
         total=total,
         position=position,
-        target_words=target_words,
         text=text,
         question=question,
+        criteria=criteria_block,
     )
 
 

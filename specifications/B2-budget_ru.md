@@ -15,7 +15,7 @@
 | Модуль | Содержание |
 |---|---|
 | `infra/tokens.py` | `TokenCounter` (лестница D3), `compute_usable()`, `ensure_budget()` |
-| `prompts/__init__.py` | `DEFAULT_TEMPLATES`, `render_prompt()`, `validate_extra_prompts()`, `REPRESENTATIVE_PARAMS`, `WORDS_PER_TOKEN = 0.75` |
+| `prompts/__init__.py` | `DEFAULT_TEMPLATES`, `render_prompt()`, `validate_extra_prompts()`, `REPRESENTATIVE_PARAMS` |
 
 ## TokenCounter
 
@@ -53,18 +53,25 @@ def ensure_budget(prompt_tokens: int, max_input_tokens: int, max_completion_toke
 
 ## Промпты
 
-Виды шаблонов: `"system"`, `"leaf"`, `"final"`. Подстановки: `{text}` (полезная нагрузка), `{part}`, `{total}`, `{position}` (локализованное слово), `{target_words}`. Черновики по умолчанию для 0.1.0 (формулировки настраиваются в G1; тесты проверяют структуру, не формулировки):
+Виды шаблонов: `"system"`, `"leaf"`, `"final"`. Подстановки: `{text}` (полезная нагрузка), `{part}`, `{total}`, `{position}` (локализованное слово), `{criteria}` (пользовательские дополнительные критерии, B2-D3). Черновики по умолчанию для 0.1.0 (формулировки настраиваются в G1; тесты проверяют структуру, не формулировки):
 
 - system EN: *«You are a professional summarizer. Produce concise, faithful summaries that keep all key facts, named entities and numbers.»*
-- leaf EN: *«Summarize part {part} of {total} of a long document ({position} of the document) in about {target_words} words. Keep key facts, named entities and numbers; drop redundant detail.\n\n{text}»*
-- final EN: *«Synthesize the following intermediate summaries of one document into a single coherent summary in about {target_words} words. Merge and restructure their content; do not list the parts.\n\n{text}»*
+- leaf EN: *«Summarize part {part} of {total} of a long document ({position} of the document). Keep key facts, named entities and numbers; drop redundant detail.{criteria}\n\n{text}»*
+- final EN: *«Synthesize the following intermediate summaries of one document into a single coherent summary. Merge and restructure their content; do not list the parts.{criteria}\n\n{text}»*
 - Русские версии с теми же подстановками; слова позиции: «начало» / «середина» / «конец» (EN: `beginning` / `middle` / `end`).
 
-`REPRESENTATIVE_PARAMS = {"part": "1", "total": "1", "position": начало, "target_words": 200, "text": ""}` — используется для вычисления `usable` при валидации (A2 D1). Проверка перед запросом использует фактическую отрисовку; C1 гарантирует, что чанк помещается до отправки, поэтому на корректных путях `ensure_budget` не срабатывает.
+`REPRESENTATIVE_PARAMS = {"part": "1", "total": "1", "position": начало, "text": "", "criteria": ""}` — используется для вычисления `usable` при валидации (A2 D1). Проверка перед запросом использует фактическую отрисовку; C1 гарантирует, что чанк помещается до отправки, поэтому на корректных путях `ensure_budget` не срабатывает.
 
 `render_prompt(kind, lang, **params) -> str` — чистая функция. `validate_extra_prompts(extra: dict[str, str]) -> None` — даёт `InvalidConfigError` при неизвестных видах или шаблонах, не форматирующихся с `REPRESENTATIVE_PARAMS`; вызывается из валидации B1.
 
-`WORDS_PER_TOKEN = 0.75`: движок вычисляет `target_words = max(30, int(payload_tokens * 0.75))`.
+Шаблоны не несут встроенного счётчика слов: длину аннотации ограничивает
+только технический кап `max_completion_tokens`. `criteria` (поле
+`SummarizerConfig`, по умолчанию `""`) рендерится в `{criteria}`: непустое
+значение вставляет блок `"\nCriteria: …"` / `"\nКритерии: …"`, пустое не
+добавляет ничего. Любое пользовательское ограничение (длина, стиль,
+аспекты, вопросы) идёт через `criteria` или `extra_prompts` — библиотека
+сама никогда не смешивает семантические запросы с токенным бюджетом.
+Решения B2-D2/B2-D3 отменяют черновую производную.
 
 ## Ошибки
 
@@ -82,10 +89,31 @@ def ensure_budget(prompt_tokens: int, max_input_tokens: int, max_completion_toke
 6. `backend="hf"` с заглушённым импортом `transformers` → `InvalidConfigError`.
 7. `ensure_budget`: `max_input=1024`, `max_completion=512`, промпт 512 → допустимо (равенство); промпт 513 → `BudgetViolationError`, в сообщении `513`, `512`, `1024`.
 8. `compute_usable(2048, 512, 100, 200)` → 1236.
-9. `render_prompt("leaf", "en", part=2, total=10, position="middle", target_words=150, text="X")` содержит `2`, `10`, `middle`, `150`, `X`; русская версия содержит русское слово позиции.
+9. `render_prompt("leaf", "en", part=2, total=10, position="middle", text="X")` содержит `2`, `10`, `middle`, `X`; `criteria="Focus on dates."` добавляет `Criteria: Focus on dates.`; русская версия содержит русское слово позиции и префикс `Критерии:`.
 10. `extra_prompts={"leaf": "Custom {text} {part}"}` переопределяет шаблон; неизвестный вид `"zzz"` → `InvalidConfigError`; шаблон с неизвестной подстановкой → `InvalidConfigError`.
 11. `count` детерминирован: два вызова дают равные результаты.
 
 ## Приёмка (строка B2 плана)
 
 `prompt_tokens + max_completion_tokens = max_input_tokens` допустимо. Превышение на один токен даёт `BudgetViolationError` с нулём отправок.
+
+## Решение (B2-D3): без встроенного счётчика слов; пользовательские критерии расширяют промпты (26.12.2026)
+
+- **Ошибка.** Черновик вычислял запрошенный объём аннотации из размера
+  входа: `target_words = max(30, int(payload_tokens * 0.75))` — примерно
+  число слов самого входа, инструкция «перепиши той же длины», а не
+  суммаризация; технический кап затем молча резал вывод (малые капы) или
+  позволял модели заполнять абсурдные объёмы (большие). Счётчик слов внутри
+  библиотеки смешивает семантический параметр задачи с техническими
+  лимитами инференса. `itersum` существует ради преодоления **технических**
+  ограничений; семантические ограничения длины, если они вообще нужны, —
+  выбор пользователя, а не библиотеки.
+- **Исправление.** (1) Дефолтные шаблоны не содержат инструкции о числе
+  слов; длину ограничивают только технический стоп `max_completion_tokens`
+  и ворота сжатия. (2) `criteria` (поле конфига, по умолчанию `""`, не более
+  10 000 символов) рендерится в плейсхолдер `{criteria}` всех видов
+  шаблонов: непустые значения вставляют локализованный блок
+  `"Criteria: …"` / `"Критерии: …"`, пустые не добавляют ничего.
+  (3) `extra_prompts` по-прежнему переопределяет шаблоны целиком, а
+  `{question}` (E10-D1) несёт пользовательские вопросы. `target_words` и
+  `WORDS_PER_TOKEN` удалены из движка полностью.

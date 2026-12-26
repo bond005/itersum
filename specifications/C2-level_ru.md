@@ -6,7 +6,7 @@
 
 ## Зависимости
 
-- B2 (`render_prompt`, `POSITION_WORDS`, `WORDS_PER_TOKEN`, `ensure_budget`), B3 (клиент), C1 (`Chunk`, `ChunkPlanner`).
+- B2 (`render_prompt`, `POSITION_WORDS`, `ensure_budget`), B3 (клиент), C1 (`Chunk`, `ChunkPlanner`).
 - D1 (далее) заменяет одного кандидата на чанк на N кандидатов.
 
 ## Модель данных (внутренняя)
@@ -33,7 +33,7 @@ class LevelResult:
 
 ## Поведение
 
-**Фаза 1 — отрисовка и проверка (до любых отправок).** Для каждого чанка последовательно: leaf-промпт отрисовывается с `part = chunk.index + 1`, `total = M`, локализованной позицией из `chunk.position` через `POSITION_WORDS[lang]`, `target_words = max(30, int(counter(chunk.text) * WORDS_PER_TOKEN))`, `text = chunk.text`. Полный промпт (system + leaf) считается и проходит `ensure_budget`: нарушение даёт `BudgetViolationError` до **любого** запроса (I1 учитывает фактические маркеры и позиции, а не представительные).
+**Фаза 1 — отрисовка и проверка (до любых отправок).** Для каждого чанка последовательно: leaf-промпт отрисовывается с `part = chunk.index + 1`, `total = M`, локализованной позицией из `chunk.position` через `POSITION_WORDS[lang]`, `criteria = config.criteria` (B2-D3), `text = chunk.text`. Полный промпт (system + leaf) считается и проходит `ensure_budget`: нарушение даёт `BudgetViolationError` до **любого** запроса (I1 учитывает фактические маркеры и позиции, а не представительные).
 
 **Фаза 2 — параллельный map.** Все чанки отправляются через `asyncio.gather`, который возвращает результаты в порядке задач (источника) независимо от порядка завершения; `RateLimiter` клиента держит `rate_max_simultaneous` и минутное окно. `LevelResult.summaries` — в порядке источника.
 

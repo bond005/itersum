@@ -17,11 +17,17 @@ _SCORING_BACKENDS = ("auto", "hf", "spacy")
 _MIN_USABLE = 512  # A2 D1: normative §7.3, not §5.2
 
 
-def _check_str(name: str, value: object, non_empty: bool = False) -> None:
+def _check_str(
+    name: str, value: object, non_empty: bool = False, max_length: int | None = None
+) -> None:
     if not isinstance(value, str):
         raise InvalidConfigError(f"{name}: expected str, got {type(value).__name__}")
     if non_empty and not value:
         raise InvalidConfigError(f"{name}: must be non-empty")
+    if max_length is not None and len(value) > max_length:
+        raise InvalidConfigError(
+            f"{name}: must be at most {max_length} characters, got {len(value)}"
+        )
 
 
 def _check_int(name: str, value: object, minimum: int, maximum: int) -> None:
@@ -163,6 +169,10 @@ class SummarizerConfig:
     tokenizer: TokenizerConfig = TokenizerConfig()
     trace: bool = False
     extra_prompts: dict[str, str] = None  # type: ignore[assignment]
+    # Дополнительные критерии саммаризации от пользователя (B2-D3):
+    # подставляются в {criteria} шаблонов. Технические параметры инференса
+    # (капы) с ними не связаны; пустая строка ничего не добавляет.
+    criteria: str = ""
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "extra_prompts", dict(self.extra_prompts or {}))
@@ -173,6 +183,7 @@ class SummarizerConfig:
     def _validate(self) -> None:
         _check_int("max_input_tokens", self.max_input_tokens, 1024, 1_000_000_000)
         _check_int("max_completion_tokens", self.max_completion_tokens, 64, 8192)
+        _check_str("criteria", self.criteria, non_empty=False, max_length=10_000)
         _check_float("overlap_ratio", self.overlap_ratio, minimum=0.0, maximum=0.25)
         _check_int("max_depth", self.max_depth, 1, 32)
         _check_int("n_candidates", self.n_candidates, 1, 8)
@@ -249,7 +260,7 @@ class SummarizerConfig:
                 extra_prompts=self.extra_prompts,
                 part=1,
                 total=1,
-                target_words=200,
+                criteria=self.criteria,
                 text="",
             )
         )
@@ -260,7 +271,7 @@ class SummarizerConfig:
                 extra_prompts=self.extra_prompts,
                 part=1,
                 total=1,
-                target_words=200,
+                criteria=self.criteria,
                 text="",
             )
         )
@@ -307,6 +318,7 @@ class SummarizerConfig:
             "min_compression_ratio": self.min_compression_ratio,
             "prompt_lang": self.prompt_lang,
             "trace": self.trace,
+            "criteria": self.criteria,
             "extra_prompts": dict(self.extra_prompts),
             "scoring.backend": self.scoring.backend,
             "scoring.spacy_package": self.scoring.spacy_package,
@@ -357,6 +369,7 @@ class SummarizerConfig:
             min_compression_ratio=get("min_compression_ratio", 0.95),  # type: ignore[arg-type]
             prompt_lang=get("prompt_lang", None),  # type: ignore[arg-type]
             trace=get("trace", False),  # type: ignore[arg-type]
+            criteria=get("criteria", ""),  # type: ignore[arg-type]
             extra_prompts=dict(cast(dict[str, str], get("extra_prompts", {}))),
             scoring=ScoringConfig(
                 backend=get("scoring.backend", "auto"),  # type: ignore[arg-type]
@@ -398,6 +411,7 @@ _JSON_KEYS = frozenset(
         "min_compression_ratio",
         "prompt_lang",
         "trace",
+        "criteria",
         "extra_prompts",
         "scoring.backend",
         "scoring.spacy_package",

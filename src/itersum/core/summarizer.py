@@ -20,7 +20,7 @@ from itersum.core.selector import CandidateResult, CandidateSelector
 from itersum.infra.client import CachedAsyncOpenAI
 from itersum.infra.storage import DiskResponseCache, build_cache
 from itersum.infra.tokens import TokenCounter, ensure_budget
-from itersum.prompts import POSITION_WORDS, WORDS_PER_TOKEN, render_prompt
+from itersum.prompts import POSITION_WORDS, render_prompt
 from itersum.result import (
     CandidateScore,
     ChunkTrace,
@@ -201,7 +201,6 @@ class IterativeSummarizer:
         total = len(chunks)
         prompts: list[tuple[str, str]] = []
         for chunk in chunks:
-            target_words = max(30, int(counter.count(chunk.text) * WORDS_PER_TOKEN))
             leaf = render_prompt(
                 "leaf",
                 lang,
@@ -209,7 +208,7 @@ class IterativeSummarizer:
                 part=chunk.index + 1,
                 total=total,
                 position=position_words[_POSITION_INDEX[chunk.position]],
-                target_words=target_words,
+                criteria=self._config.criteria,
                 text=chunk.text,
                 question=question or "",
             )
@@ -305,7 +304,6 @@ class IterativeSummarizer:
         """One final-fold round: render the final template, check I1, select a candidate."""
         config = self._config
         lang = config.resolve_prompt_lang(text)
-        target_words = max(30, int(counter.count(text) * WORDS_PER_TOKEN))
         system = render_prompt("system", lang, extra_prompts=config.extra_prompts)
         prompt = render_prompt(
             "final",
@@ -314,7 +312,7 @@ class IterativeSummarizer:
             part=1,
             total=1,
             position=POSITION_WORDS[lang][0],
-            target_words=target_words,
+            criteria=self._config.criteria,
             text=text,
             question=question or "",
         )

@@ -15,7 +15,7 @@ Goal: count model tokens in `infra/tokens.py` per the A2 D3 ladder; provide RU/E
 | Module | Content |
 |---|---|
 | `infra/tokens.py` | `TokenCounter` (the D3 ladder), `compute_usable()`, `ensure_budget()` |
-| `prompts/__init__.py` | `DEFAULT_TEMPLATES`, `render_prompt()`, `validate_extra_prompts()`, `REPRESENTATIVE_PARAMS`, `WORDS_PER_TOKEN = 0.75` |
+| `prompts/__init__.py` | `DEFAULT_TEMPLATES`, `render_prompt()`, `validate_extra_prompts()`, `REPRESENTATIVE_PARAMS` |
 
 ## TokenCounter
 
@@ -53,18 +53,25 @@ def ensure_budget(prompt_tokens: int, max_input_tokens: int, max_completion_toke
 
 ## Prompts
 
-Template kinds: `"system"`, `"leaf"`, `"final"`. Placeholders: `{text}` (payload), `{part}`, `{total}`, `{position}` (localized word), `{target_words}`. Draft defaults for 0.1.0 (wording tunable in G1; tests assert structure, not wording):
+Template kinds: `"system"`, `"leaf"`, `"final"`. Placeholders: `{text}` (payload), `{part}`, `{total}`, `{position}` (localized word), `{criteria}` (user-supplied extra criteria, B2-D3). Defaults for 0.1.0 (wording tunable in G1; tests assert structure, not wording):
 
 - system EN: *"You are a professional summarizer. Produce concise, faithful summaries that keep all key facts, named entities and numbers."*
-- leaf EN: *"Summarize part {part} of {total} of a long document ({position} of the document) in about {target_words} words. Keep key facts, named entities and numbers; drop redundant detail.\n\n{text}"*
-- final EN: *"Synthesize the following intermediate summaries of one document into a single coherent summary in about {target_words} words. Merge and restructure their content; do not list the parts.\n\n{text}"*
+- leaf EN: *"Summarize part {part} of {total} of a long document ({position} of the document). Keep key facts, named entities and numbers; drop redundant detail.{criteria}\n\n{text}"*
+- final EN: *"Synthesize the following intermediate summaries of one document into a single coherent summary. Merge and restructure their content; do not list the parts.{criteria}\n\n{text}"*
 - RU mirrors with the same placeholders; position words: `начало` / `середина` / `конец` (EN: `beginning` / `middle` / `end`).
 
-`REPRESENTATIVE_PARAMS = {"part": "1", "total": "1", "position": beginning, "target_words": 200, "text": ""}` — used to compute `usable` at validation (A2 D1). The per-request check uses the actual rendering; C1 guarantees the chunk fits before the send, so `ensure_budget` never fires on legal paths.
+`REPRESENTATIVE_PARAMS = {"part": "1", "total": "1", "position": beginning, "text": "", "criteria": ""}` — used to compute `usable` at validation (A2 D1). The per-request check uses the actual rendering; C1 guarantees the chunk fits before the send, so `ensure_budget` never fires on legal paths.
 
 `render_prompt(kind, lang, **params) -> str` — pure function. `validate_extra_prompts(extra: dict[str, str]) -> None` — raises `InvalidConfigError` on unknown kinds or on templates that fail to format with `REPRESENTATIVE_PARAMS`; called from B1 validation.
 
-`WORDS_PER_TOKEN = 0.75`: the engine derives `target_words = max(30, int(payload_tokens * 0.75))`.
+The templates carry no built-in word count: the summary length is bounded
+only by the technical `max_completion_tokens` cap. `criteria` (a
+`SummarizerConfig` field, default `""`) renders into `{criteria}`: when
+non-empty the block `"\nCriteria: …"` / `"\nКритерии: …"` is inserted; when
+empty nothing is added. Any user constraint (length, style, aspects,
+questions) goes through `criteria` or `extra_prompts` — the library itself
+never mixes semantic requests with the token budget. Decisions B2-D2/B2-D3
+supersede the draft derivation.
 
 ## Errors
 
@@ -82,10 +89,30 @@ Template kinds: `"system"`, `"leaf"`, `"final"`. Placeholders: `{text}` (payload
 6. `backend="hf"` with `transformers` import stubbed out → `InvalidConfigError`.
 7. `ensure_budget`: `max_input=1024`, `max_completion=512`, prompt 512 → ok (equality); prompt 513 → `BudgetViolationError` with `513`, `512`, `1024` in the message.
 8. `compute_usable(2048, 512, 100, 200)` → 1236.
-9. `render_prompt("leaf", "en", part=2, total=10, position="middle", target_words=150, text="X")` contains `2`, `10`, `middle`, `150`, `X`; RU variant contains the RU position word.
+9. `render_prompt("leaf", "en", part=2, total=10, position="middle", text="X")` contains `2`, `10`, `middle`, `X`; `criteria="Focus on dates."` adds `Criteria: Focus on dates.`; RU variant contains the RU position word and `Критерии:` prefix.
 10. `extra_prompts={"leaf": "Custom {text} {part}"}` overrides the default; unknown kind `"zzz"` → `InvalidConfigError`; template with an unknown placeholder → `InvalidConfigError`.
 11. `count` is deterministic: two calls, equal results.
 
 ## Acceptance (PLAN B2)
 
 `prompt_tokens + max_completion_tokens = max_input_tokens` is allowed. One token over raises `BudgetViolationError` with zero sends.
+
+## Decision (B2-D3): no built-in word count; user criteria extend the prompts (2026-12-26)
+
+- **The flaw.** The draft derived a requested summary volume from the payload
+  size: `target_words = max(30, int(payload_tokens * 0.75))` — roughly the
+  input's own word count, a "rewrite at the same length" instruction, not
+  summarization; the technical cap then silently truncated (small caps) or
+  let the model fill absurd volumes (large caps). A word count inside the
+  library mixes a semantic task parameter with technical inference limits.
+  `itersum` exists to overcome **technical** limits; semantic length
+  constraints, when wanted at all, are the user's call, not the library's.
+- **The fix.** (1) The default templates carry no word-count instruction; the
+  summary length is bounded only by the technical `max_completion_tokens`
+  stop and the compression gate. (2) `criteria` (config field, default `""`,
+  at most 10 000 characters) renders into the `{criteria}` placeholder of
+  every template kind: non-empty values insert a localized
+  `"Criteria: …"` / `"Критерии: …"` block; empty values add nothing.
+  (3) `extra_prompts` keeps overriding whole templates and `{question}`
+  (E10-D1) keeps carrying user questions. `target_words` and
+  `WORDS_PER_TOKEN` are removed from the engine entirely.

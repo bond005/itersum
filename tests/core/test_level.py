@@ -205,30 +205,24 @@ class TestMergeAndUsage:
         assert second.usage.requests == 0  # replay: cached
         assert (second.usage.input_tokens, second.usage.output_tokens) == (30, 60)
 
-    async def test_leaf_target_words_follows_the_formula(self) -> None:
-        # Pins target_words in the leaf prompt; the multiplier/operator mutation
-        # changes the rendered hint and must be caught.
-        from itersum.infra.tokens import TokenCounter
-
-        counter = TokenCounter(model_name="gpt-4o-mini")
-        text = ""
-        while counter.count(text) < 60:
-            text += "слово "
-        n = counter.count(text)
-        expected = max(30, int(n * 0.75))
+    async def test_leaf_criteria_comes_from_the_config(self) -> None:
+        # B2-D3: leaf-промпт несёт пользовательские критерии из конфига —
+        # семантическое расширение, независимое от технического капа.
         captured: list[dict[str, object]] = []
 
         async def handler(request: httpx.Request) -> httpx.Response:
             captured.append(json.loads(request.content))
             return httpx.Response(200, json=chat_body())
 
-        config = make_config()
+        config = make_config(
+            language="auto", criteria="Сосредоточьтесь на датах.", max_completion_tokens=64
+        )
         client = CachedAsyncOpenAI(config.client, http_client=make_transport(handler))
         engine = IterativeSummarizer(config, client=client)
-        await engine.process_level(chunks([text]), level=0)
+        await engine.process_level(chunks(["Длинный текст для листового промпта."]), level=0)
         messages = cast(list[dict[str, object]], captured[0]["messages"])
         content = cast(str, messages[1]["content"])
-        assert f"about {expected} words" in content
+        assert "Критерии: Сосредоточьтесь на датах." in content
 
     async def test_empty_chunk_list_yields_empty_level(self) -> None:
         config = make_config()

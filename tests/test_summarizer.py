@@ -15,7 +15,6 @@ from itersum.config import SummarizerConfig
 from itersum.core.summarizer import IterativeSummarizer
 from itersum.infra.client import CachedAsyncOpenAI
 from itersum.infra.storage import DiskResponseCache
-from itersum.infra.tokens import TokenCounter
 from tests.helpers import chat_body, make_client_cfg, make_transport
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -80,7 +79,8 @@ class TestSinglePass:
         user_content = messages[1]["content"]
         assert isinstance(user_content, str)
         assert "short text" in user_content
-        assert "30" in user_content  # target_words = max(30, int(2 * 0.75))
+        assert "coherent summary" in user_content  # шаблон без счётчика слов (B2-D3)
+        assert "words" not in user_content
 
     async def test_ru_text_with_auto_language(self) -> None:
         captured: list[str] = []
@@ -95,26 +95,21 @@ class TestSinglePass:
         assert result.text == "итог"
         assert "резюме" in captured[0]  # the RU final template was used
 
-    async def test_target_words_follows_the_formula(self) -> None:
-        # Pins target_words = max(30, int(n * WORDS_PER_TOKEN)): mutation of
-        # the multiplier or the operator changes the rendered hint.
-        counter = TokenCounter(model_name="gpt-4o-mini")
-        text = ""
-        while counter.count(text) < 60:
-            text += "слово "
-        n = counter.count(text)
-        expected = max(30, int(n * 0.75))
+    async def test_criteria_reaches_the_prompt(self) -> None:
+        # B2-D3: пользовательские критерии попадают в промпт, а технический
+        # кап завершения на них не влияет (даже малый кап их не трогает).
         captured: list[dict[str, object]] = []
 
         async def handler(request: httpx.Request) -> httpx.Response:
             captured.append(json.loads(request.content))
             return httpx.Response(200, json=chat_body())
 
-        client = CachedAsyncOpenAI(make_client_cfg(), http_client=make_transport(handler))
-        await make_engine(client, language="en").summarize(text)
+        config = make_engine_config(criteria="Focus on dates.", max_completion_tokens=64)
+        client = CachedAsyncOpenAI(config.client, http_client=make_transport(handler))
+        await IterativeSummarizer(config, client=client).summarize("short text")
         messages = cast(list[dict[str, object]], captured[0]["messages"])
         content = cast(str, messages[1]["content"])
-        assert f"about {expected} words" in content
+        assert "Criteria: Focus on dates." in content
 
     async def test_tokenizer_fallback_warning_is_collected(self, tmp_path: Path) -> None:
         async def handler(request: httpx.Request) -> httpx.Response:

@@ -26,7 +26,7 @@ The engine per run:
 4. `n_candidates > 1 or n_candidates_final > 1` → `NotImplementedError` (temporary; D1 replaces it with candidate generation and scoring);
 5. `trace=True` → `NotImplementedError` (temporary; C4 replaces it with the summary tree);
 6. resolves `language` / `prompt_lang` (B1);
-7. renders the `final` template with `part=1, total=1, position=beginning`, `target_words = max(30, int(n * WORDS_PER_TOKEN))` (B2);
+7. renders the `final` template with `part=1, total=1, position=beginning`, `criteria = config.criteria` (B2-D3);
 8. `ensure_budget(...)` before the send (B2);
 9. calls `complete()` once with `temperature = sampling_temperatures[0]`;
 10. builds `SummaryResult`: `text` from the completion, `tree=None`, `usage` via `UsageStats.add_completion`, `candidate_scores={}`, `warnings` = counter fallback warning + cache warnings (B2, B4).

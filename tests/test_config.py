@@ -1,5 +1,7 @@
 """B1 tests: SummarizerConfig fields, validation order, JSON round-trip, helpers."""
 
+import json
+
 import pytest
 
 from itersum.config import (
@@ -31,10 +33,10 @@ def scaffold_tokens(model: str = "gpt-4o-mini", language: str = "en") -> int:
     counter = TokenCounter(model_name=model)
     system = counter.count(render_prompt("system", language))
     leaf = counter.count(
-        render_prompt("leaf", language, part=1, total=1, target_words=200, text="")
+        render_prompt("leaf", language, part=1, total=1, text="")
     )
     final = counter.count(
-        render_prompt("final", language, part=1, total=1, target_words=200, text="")
+        render_prompt("final", language, part=1, total=1, text="")
     )
     return system + max(leaf, final)
 
@@ -54,6 +56,18 @@ class TestFieldValidation:
             make_config(max_completion_tokens=63)
         with pytest.raises(InvalidConfigError, match="max_completion_tokens"):
             make_config(max_completion_tokens=8193)
+
+    def test_criteria_default_round_trip_and_length(self) -> None:
+        # B2-D3: criteria — механизм расширения промптов пользователем;
+        # пусто по умолчанию, необязательно, ограничено по длине.
+        assert make_config().criteria == ""
+        cfg = make_config(criteria="Сосредоточьтесь на датах и числах.")
+        restored = SummarizerConfig.from_json(
+            json.loads(json.dumps(cfg.to_json()))
+        )
+        assert restored.criteria == "Сосредоточьтесь на датах и числах."
+        with pytest.raises(InvalidConfigError, match="criteria"):
+            make_config(criteria="x" * 10_001)
 
     def test_reasoning_effort_values(self) -> None:
         cfg = make_config(client=ClientConfig(model="m", base_url="http://x/v1",

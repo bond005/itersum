@@ -1,5 +1,6 @@
 {
   "max_input_tokens": 32768,
+  "max_completion_tokens": 2048,
   "overlap_ratio": 0.1,
   "max_depth": 8,
   "n_candidates": 1,
@@ -7,15 +8,12 @@
   "sampling_temperatures": [
     0.0
   ],
-  "language": "en",
-  "prompt_lang": "en",
   "weights": [
     0.5,
     0.5
   ],
   "min_compression_ratio": 0.95,
   "trace": false,
-  "extra_prompts": {},
   "scoring.backend": "auto",
   "scoring.spacy_package": "itersum_scorers",
   "client.base_url": "https://api.z.ai/api/paas/v4/",
@@ -33,7 +31,9 @@
   "tokenizer.backend": "hf",
   "tokenizer.name": "zai-org/GLM-5.3-Flash",
   "client.timeout_sec": 300,
-  "max_completion_tokens": 4096,
-  "client.cache_dir": "/tmp/opencode/e8/llm-cache-glm-en-4096",
-  "client.reasoning_effort": "low"
+  "client.reasoning_effort": "low",
+  "language": "ru",
+  "prompt_lang": "ru",
+  "client.cache_dir": "/tmp/opencode/e8/llm-cache-glm-ru-medium",
+  "criteria": "Аннотация должна содержать примерно 250 слов."
 }

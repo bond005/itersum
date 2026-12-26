@@ -7,7 +7,6 @@ from itersum.prompts import (
     DEFAULT_TEMPLATES,
     POSITION_WORDS,
     REPRESENTATIVE_PARAMS,
-    WORDS_PER_TOKEN,
     render_prompt,
     validate_extra_prompts,
 )
@@ -15,10 +14,11 @@ from itersum.prompts import (
 
 def test_render_leaf_en_contains_all_params() -> None:
     rendered = render_prompt(
-        "leaf", "en", part=2, total=10, position="middle", target_words=150, text="X"
+        "leaf", "en", part=2, total=10, position="middle", text="X"
     )
-    for fragment in ("2", "10", "middle", "150", "X"):
+    for fragment in ("2", "10", "middle", "X"):
         assert fragment in rendered
+    assert "words" not in rendered  # B2-D3: никакого встроенного счётчика слов
 
 
 def test_render_leaf_ru_contains_position_word() -> None:
@@ -48,8 +48,17 @@ def test_representative_params_render_all_default_templates() -> None:
             template.format(**REPRESENTATIVE_PARAMS)
 
 
-def test_words_per_token_constant() -> None:
-    assert WORDS_PER_TOKEN == 0.75
+def test_criteria_block_appears_only_when_provided() -> None:
+    # B2-D3: пустые критерии ничего не добавляют; непустые дают блок
+    # «Criteria: …» (EN) / «Критерии: …» (RU).
+    plain = render_prompt("leaf", "en", part=1, total=1, text="X")
+    assert "Criteria:" not in plain
+    with_criteria = render_prompt(
+        "leaf", "en", part=1, total=1, text="X", criteria="Focus on dates."
+    )
+    assert "Criteria: Focus on dates." in with_criteria
+    ru = render_prompt("final", "ru", part=1, total=1, text="X", criteria="Пишите формально.")
+    assert "Критерии: Пишите формально." in ru
 
 
 def test_extra_prompts_override_default() -> None:
@@ -105,5 +114,5 @@ def test_render_default_template_ignores_question() -> None:
 
 
 def test_validate_extra_prompts_accepts_question_placeholder() -> None:
-    validate_extra_prompts({"leaf": "Вопрос: {question}\n\n{text} {target_words}"})
+    validate_extra_prompts({"leaf": "Вопрос: {question}\n\n{text} {criteria}"})
     validate_extra_prompts({"final": "Ответь: {question}\n\n{text}"})
