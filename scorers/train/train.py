@@ -40,14 +40,13 @@ _BASE_MODELS: dict[str, str] = {
     "en": "en_core_web_md",
 }
 
-# Модель textcat (F1-D9, F1-D12): статико-векторный канал в духе Kim (2014) —
-# TextCatReduce.v1 (mean-редукция) поверх HashEmbedCNN.v2 с
-# pretrained_vectors=true и БЕЗ обучаемых таблиц субсловных признаков
-# (subword_features=false): floret уже субсловный, а 480 тыс. обучаемых
-# параметров таблиц необучаемы на 8–51 тыс. строк (переобучение с первой
-# эпохи). embed_size=64 оставляет таблице NORM роль пренебрежимой поправки
-# (полное удаление потребовало бы кастомной архитектуры и связало бы колесо
-# с обучающим кодом). Конфиг целиком попадает в метаданные.
+# Модель textcat (F1-D9, F1-D12, F1-D13): статико-векторный канал в духе
+# Kim (2014) с уменьшенной свёрточной частью. pretrained_vectors=true и
+# subword_features=false (F1-D12): floret уже субсловный, обучаемые таблицы
+# не нужны. F1-D13: width 96→64, depth 4→2, maxout_pieces 3→1,
+# window_size 1→2 (рецептивное поле 9 токенов ≈ окна 3–5 слов у Кима) —
+# обучаемых ~73 тыс. против 424 тыс., риск оверфиттинга снижен. Конфиг
+# целиком попадает в метаданные.
 TEXTCAT_MODEL: dict[str, object] = {
     "@architectures": "spacy.TextCatReduce.v1",
     "exclusive_classes": True,
@@ -58,11 +57,11 @@ TEXTCAT_MODEL: dict[str, object] = {
     "tok2vec": {
         "@architectures": "spacy.HashEmbedCNN.v2",
         "pretrained_vectors": True,
-        "width": 96,
-        "depth": 4,
+        "width": 64,
+        "depth": 2,
         "embed_size": 64,
-        "window_size": 1,
-        "maxout_pieces": 3,
+        "window_size": 2,
+        "maxout_pieces": 1,
         "subword_features": False,
     },
 }

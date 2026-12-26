@@ -562,6 +562,21 @@ A3 (packaging), F2 (the comparison that decides publication).
   soft-target objective (F1-D11) and early stopping are unchanged;
   `trainable_params` in metadata now records the reduced count.
 
+## Decision (F1-D13): smaller Kim-scale convolutional part (2026-12-26)
+
+- **Sizing.** Kim's own conv part is ~360k (100 filters × 3 windows ×
+  300-dim) — our previous config was already at that scale. With noisy
+  labels and 8k–51k rows, going below Kim is worthwhile: `width` 96→64,
+  `depth` 4→2, `maxout_pieces` 3→1, `window_size` 1→2 (the receptive field
+  stays at 9 tokens, matching Kim's 3–5-word windows). Trainable parameters
+  drop from ~424k to **~73k** (conv ~41k + static-vector projection ~19k +
+  embed FF ~8k + head). All architectures remain built-in; the wheel stays
+  self-contained.
+- **Consequences.** Lower overfitting risk at the cost of representational
+  capacity; the soft-target objective (F1-D11) and early stopping decide
+  whether the small model suffices. `trainable_params` in metadata records
+  the new count.
+
 ## Module contracts (scorers/train/)
 
 ```python

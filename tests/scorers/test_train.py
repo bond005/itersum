@@ -279,6 +279,10 @@ def test_train_student_writes_artifacts(fake_pipeline: FakeNlp, tmp_path: Path) 
     assert metadata["training"]["textcat_model"]["tok2vec"]["pretrained_vectors"] is True
     assert metadata["training"]["textcat_model"]["tok2vec"]["subword_features"] is False
     assert metadata["training"]["textcat_model"]["tok2vec"]["embed_size"] == 64
+    assert metadata["training"]["textcat_model"]["tok2vec"]["width"] == 64
+    assert metadata["training"]["textcat_model"]["tok2vec"]["depth"] == 2
+    assert metadata["training"]["textcat_model"]["tok2vec"]["window_size"] == 2
+    assert metadata["training"]["textcat_model"]["tok2vec"]["maxout_pieces"] == 1
     assert metadata["positive_share"]["train"] == pytest.approx(0.5)
     assert fake_pipeline.trained
     assert fake_pipeline.to_disk_path == out / "model"
