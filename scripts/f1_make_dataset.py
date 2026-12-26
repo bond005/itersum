@@ -283,8 +283,18 @@ def card_table(language: str, records: list[dict[str, object]], seed: int) -> st
     )
 
 
-def write_card(out_dir: Path, table: str) -> None:
-    card = _CARD.format(config_table=table)
+def write_card(out_dir: Path, current_language: str, records: list[dict[str, object]], seed: int) -> None:
+    """Карточка содержит строки таблицы обоих конфигов: для текущего языка —
+    из только что собранных записей, для второго — из его файла-источника."""
+    rows = [card_table(current_language, records, seed)]
+    for other in ("ru", "en"):
+        if other == current_language:
+            continue
+        records_path = Path("data/f1-corpora") / other / f"{other}.dataset_records.jsonl"
+        if records_path.exists():
+            other_records = load_jsonl(records_path)
+            rows.append(card_table(other, other_records, seed))
+    card = _CARD.format(config_table="\n".join(sorted(rows)))
     (out_dir / "README.md").write_text(card, encoding="utf-8")
 
 
@@ -367,8 +377,7 @@ def main() -> int:
             print(f"pushed {args.model}/{split_name}", flush=True)
 
     if args.write_card:
-        table = card_table(args.model, records, args.seed)
-        write_card(Path(args.out_dir), table)
+        write_card(Path(args.out_dir), args.model, records, args.seed)
         print(f"card: {Path(args.out_dir) / 'README.md'} (repo {REPO_NAME})")
         if args.push:
             from huggingface_hub import HfApi  # type: ignore[import-not-found]
