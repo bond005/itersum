@@ -2,7 +2,7 @@
 
 Метрики на приёмочном сплите (не участвовал ни в обучении, ни в калибровке):
 размер колеса и каталога модели (измеряется и отчитывается, F2-D2 — порога
-нет), однопоточная пропускная способность (≥ 20 000 предложений/мин),
+нет), однопоточная пропускная способность (≥ 15 000 текстов/мин, F2-D3),
 точность пар порога студента против свежего бернуллиевского сэмпла учителя
 (≥ самосогласие учителя − 0.05; обучающие метки никогда не используются) и
 ρ Спирмена между P(positive) учителя и калиброванной вероятностью студента
@@ -30,7 +30,7 @@ from train.split import split_records
 from itersum.exceptions import InvalidConfigError
 
 THRESHOLDS: dict[str, float] = {
-    "throughput": 20_000.0,  # предложений/мин, один поток CPU
+    "throughput": 15_000.0,  # текстов/мин, один поток CPU (F2-D3)
     "pair_margin": 0.05,  # точность пар ≥ самосогласие − 0.05
     "rho": 0.85,  # ρ Спирмена учитель ↔ студент
 }
@@ -224,7 +224,7 @@ def _print_report(report: CompareReport) -> None:
     print(f"language:            {report.language}")
     print(f"wheel size:          {report.wheel_size_mb:.1f} MB")
     print(f"model dir size:      {report.model_size_mb:.1f} MB")
-    print(f"throughput:          {report.throughput_sent_per_min:.0f} sentences/min")
+    print(f"throughput:          {report.throughput_sent_per_min:.0f} texts/min (F2-D3)")
     print(f"pair accuracy:       {report.pair_accuracy:.4f}")
     print(f"teacher self-agree:  {report.teacher_self_agreement:.4f}")
     print(f"spearman rho:        {report.spearman_rho:.4f}")

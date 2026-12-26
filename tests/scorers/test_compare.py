@@ -79,7 +79,7 @@ def test_measure_throughput_timing_free() -> None:
     texts = [f"text {i}" for i in range(130)]  # 10 на прогрев, 120 в замер
     calls = [0.0, 0.5]
     throughput = measure_throughput(score_fn, texts, batch_size=64, warmup=10, timer=fake_timer)
-    assert throughput == pytest.approx(120 / 0.5 * 60)  # 14400 предложений/мин
+    assert throughput == pytest.approx(120 / 0.5 * 60)  # 14400 текстов/мин
 
 
 def test_measure_throughput_small_sample_caps_warmup() -> None:
@@ -135,7 +135,7 @@ def test_verdict_boundaries() -> None:
         scores,
         wheel_mb=100.0,
         model_mb=100.0,
-        throughput_sent_per_min=20_000.0,
+        throughput_sent_per_min=15_000.0,
         seed_a=1,
         seed_b=2,
     )
@@ -148,7 +148,7 @@ def test_verdict_boundaries() -> None:
         scores,
         wheel_mb=100.0,
         model_mb=100.0,
-        throughput_sent_per_min=19_999.0,
+        throughput_sent_per_min=14_999.0,
         seed_a=1,
         seed_b=2,
     )

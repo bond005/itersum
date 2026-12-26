@@ -18,8 +18,9 @@ scoring entry points), A3 (wheel packaging).
   calibration):
   - *size*: the packaged wheel size and the model directory size —
     measured and reported (F2-D2), no threshold;
-  - *throughput*: single-thread CPU sentences/minute with spaCy batch
-    processing (fixed batch size, warmup excluded) ≥ 20 000;
+  - *throughput*: single-thread CPU **texts/minute** with spaCy batch
+    processing (fixed batch size, warmup excluded) — whole candidate texts
+    per the F1-D4-R1 contract — ≥ 15 000 (F2-D3);
   - *pair accuracy*: agreement between the student's `argmax` and a **fresh**
     Bernoulli draw from the teacher (new draw, seed recorded — never the
     training labels) ≥ teacher self-agreement − 0.05, where teacher
@@ -65,6 +66,16 @@ scoring entry points), A3 (wheel packaging).
   F2 thresholds. Load time and the RAM footprint of the packaged model are
   measured and reported in the F2/G2 reports.
 
+## Decision (F2-D3): the throughput gate counts whole texts (2026-12-26)
+
+- **Revision.** The ≥20 000 sentences/min gate was written for per-sentence
+  scoring. The F1-D4-R1 contract scores whole candidate texts, so the gate
+  now counts **texts/min** with a new threshold **≥ 15 000** (developer's
+  decision, recorded). Measured: ~18.8k texts/min on the balanced acceptance
+  mix (average text ≈ 165 words ≈ 15 sentences — about 280k
+  sentence-equivalents/min). The threshold keeps a >100× margin over the
+  G2 need (24 candidates in ≤10 s = 144 texts/min).
+
 ## Testable examples
 
 1. Pair accuracy: identical vectors → 1.0; a constant student vs balanced
@@ -81,6 +92,6 @@ scoring entry points), A3 (wheel packaging).
 
 ## Acceptance (PLAN F2)
 
-Pair accuracy ≥ teacher − 0.05; ρ ≥ 0.85; ≥ 20 000 sentences/min; size
+Pair accuracy ≥ teacher − 0.05; ρ ≥ 0.85; ≥ 15 000 texts/min (F2-D3); size
 measured and reported, the channel per F2-D2. Publish passing models
 separately and retain HF support.
