@@ -48,6 +48,9 @@ _BASE_MODELS: dict[str, str] = {
 TEXTCAT_MODEL: dict[str, object] = {
     "@architectures": "spacy.TextCatReduce.v1",
     "exclusive_classes": True,
+    "use_reduce_first": False,
+    "use_reduce_last": False,
+    "use_reduce_max": False,
     "use_reduce_mean": True,
     "tok2vec": {
         "@architectures": "spacy.HashEmbedCNN.v2",
@@ -298,6 +301,16 @@ def _base_model_info(language: str, nlp: Any) -> dict[str, str]:
     }
 
 
+# Лицензионный блок модели (PLAN F): код пакета — Apache-2.0; веса студента
+# обучены на данных с долей Википедии (CC BY-SA) — share-alike применяется к
+# публикуемым весам; базовая модель spaCy — MIT.
+_LICENSE: dict[str, str] = {
+    "code": "Apache-2.0",
+    "weights": "CC BY-SA-4.0 (Wikipedia-derived training data; share-alike, PLAN F)",
+    "base_model": "MIT (spaCy trained pipelines)",
+}
+
+
 def build_metadata(
     config: TrainingConfig,
     splits: dict[str, tuple[dict[str, object], ...]],
@@ -331,6 +344,7 @@ def build_metadata(
         },
         "teachers": _TEACHERS[config.language],
         "base_model": base_model,
+        "license": dict(_LICENSE),
         "positive_share": {
             "train": share(splits["train"]),
             "validation": share(splits["validation"]),

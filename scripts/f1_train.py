@@ -42,6 +42,12 @@ def main() -> int:
     parser.add_argument("--iterations", type=int, default=10)
     parser.add_argument("--min-batch", type=int, default=64)
     parser.add_argument("--max-batch", type=int, default=512)
+    parser.add_argument(
+        "--limit",
+        type=int,
+        default=0,
+        help="take only the first N records (smoke runs; 0 = full dataset)",
+    )
     args = parser.parse_args()
     config = TrainingConfig(
         language=args.language,
@@ -58,6 +64,8 @@ def main() -> int:
     random.seed(config.train_seed)
     np.random.seed(config.train_seed)
     records = load_dataset_records(config.language, revision=config.dataset_revision)
+    if args.limit and len(records) > args.limit:
+        records = records[: args.limit]
     print(
         f"{config.language}: {len(records)} records from bond005/accept "
         f"(revision {config.dataset_revision or 'latest'})"
