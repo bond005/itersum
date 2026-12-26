@@ -113,7 +113,9 @@ Each configuration mixes two kinds of rows:
   "The cat sleep.", "Кот спит." / "Кот спят."), three grammatical templates
   per broken one.
 - **whole summaries**: multi-sentence summaries of Wikipedia articles written
-  by meno-lite-0.2 (the October serving commit) and GigaChat 3.1, for both
+  by meno-lite-0.2 — the October pipeline commit (`d2ae961`) for RU and the
+  `meno-lite-0.2-grpo-006` GRPO checkpoint for EN (its lineage is not
+  recorded in the checkpoint metadata) — and by GigaChat 3.1, for both
   languages. These rows carry the length distribution of the target domain —
   the candidate summaries the classifier will score at inference.
 
