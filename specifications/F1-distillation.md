@@ -120,6 +120,22 @@ A3 (packaging), F2 (the comparison that decides publication).
   model). Each sentence is then labeled `round(Bernoulli(P))` with a fixed
   per-model seed. Teacher soft scores may be saved for F2 diagnostics but
   never enter training.
+- **Why stochastic, not thresholded (addendum 2026-12-26, literature-checked).**
+  Mainstream knowledge distillation avoids binarization entirely — students
+  consume soft targets ("dark knowledge", Hinton et al.). Here binarization
+  is forced by §7.4.1, and the soft target is **preserved**: `p` ships in the
+  dataset and drives the isotonic calibration. When binarization is forced,
+  the established unbiased technique is **stochastic rounding** (SR): round
+  `x` to the nearest values randomly, proportional to proximity, so
+  `E[round(x)] = x` (Croci et al. 2022, PMC8905452; "Why Stochastic Rounding
+  is Essential for Modern Generative AI", Google Cloud; SR is standard in
+  low-precision ML). `label = round(Bernoulli(p))` is exactly SR for {0,1};
+  deterministic thresholding `p ≥ 0.5` is biased — it shifts the positive
+  share and collapses the upper half of the scale, destroying the calibration
+  the teacher conveys. The price of SR is label noise with variance
+  `p(1−p)`: it is compensated by dataset size and by the F2 gate, which
+  measures the student against the teacher's self-agreement (the noise
+  floor), not an unreachable ideal.
 - **Splits.** Training / calibration / acceptance are disjoint, split by a
   deterministic hash of the sentence (seed-salted), so reruns reproduce the
   same split even after corpus additions. Calibration maps the student's raw
