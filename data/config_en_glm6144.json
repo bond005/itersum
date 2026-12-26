@@ -7,7 +7,8 @@
   "sampling_temperatures": [
     0.0
   ],
-  "prompt_lang": "ru",
+  "language": "en",
+  "prompt_lang": "en",
   "weights": [
     0.5,
     0.5
@@ -32,7 +33,6 @@
   "tokenizer.backend": "hf",
   "tokenizer.name": "zai-org/GLM-5.3-Flash",
   "client.timeout_sec": 300,
-  "language": "ru",
-  "max_completion_tokens": 2048,
-  "client.cache_dir": "/tmp/opencode/e8/llm-cache-glm-ru-2048"
+  "max_completion_tokens": 6144,
+  "client.cache_dir": "/tmp/opencode/e8/llm-cache-glm-en-6144"
 }
