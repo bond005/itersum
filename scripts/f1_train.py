@@ -39,7 +39,8 @@ def main() -> int:
     parser.add_argument("--revision", default=None, help="pinned bond005/accept revision")
     parser.add_argument("--label-seed", type=int, default=42)
     parser.add_argument("--train-seed", type=int, default=20261226)
-    parser.add_argument("--iterations", type=int, default=10)
+    parser.add_argument("--iterations", type=int, default=300)
+    parser.add_argument("--patience", type=int, default=10)
     parser.add_argument("--min-batch", type=int, default=64)
     parser.add_argument("--max-batch", type=int, default=512)
     parser.add_argument(
@@ -55,6 +56,7 @@ def main() -> int:
         label_seed=args.label_seed,
         train_seed=args.train_seed,
         iterations=args.iterations,
+        patience=args.patience,
         min_batch=args.min_batch,
         max_batch=args.max_batch,
     )

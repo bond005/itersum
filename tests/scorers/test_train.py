@@ -118,9 +118,11 @@ def fake_pipeline(monkeypatch: pytest.MonkeyPatch) -> FakeNlp:
     def fake_training(
         nlp: FakeNlp,
         train_records: list[dict[str, object]],
+        validation_records: list[dict[str, object]],
         config: TrainingConfig,
-    ) -> None:
+    ) -> dict[str, object]:
         nlp.trained = True
+        return {"epochs_run": 7, "best_epoch": 4, "trainable_params": 123}
 
     monkeypatch.setattr(train_mod, "_run_training", fake_training)
     monkeypatch.setattr(train_mod, "_sklearn_isotonic", lambda: FakeIso)
@@ -267,7 +269,11 @@ def test_train_student_writes_artifacts(fake_pipeline: FakeNlp, tmp_path: Path) 
         metadata["dataset"]["local_label_sha256"]
         == hashlib.sha256(label_file.read_bytes()).hexdigest()
     )
-    assert metadata["training"]["iterations"] == 10
+    assert metadata["training"]["iterations"] == 300
+    assert metadata["training"]["patience"] == 10
+    assert metadata["training"]["epochs_run"] == 7
+    assert metadata["training"]["best_epoch"] == 4
+    assert metadata["training"]["trainable_params"] == 123
     assert metadata["training"]["textcat_model"]["@architectures"] == "spacy.TextCatReduce.v1"
     assert metadata["training"]["textcat_model"]["use_reduce_mean"] is True
     assert metadata["training"]["textcat_model"]["tok2vec"]["pretrained_vectors"] is True
@@ -300,12 +306,31 @@ def test_missing_label_file(fake_pipeline: FakeNlp, tmp_path: Path) -> None:
         )
 
 
+def test_early_stop_semantics() -> None:
+    """Остановка после patience эпох без улучшения; лучшая эпоха — argmin."""
+    # монотонное улучшение — не останавливаемся
+    assert train_mod._early_stop([0.5, 0.4, 0.3], 3) == (False, 3)
+    # плато после эпохи 1: при patience=2 стоп на третьей
+    assert train_mod._early_stop([0.5, 0.4, 0.45, 0.46], 2) == (True, 2)
+    # улучшение на последней эпохе — не останавливаемся
+    assert train_mod._early_stop([0.5, 0.4, 0.45, 0.35], 2) == (False, 4)
+    # patience=0 — стоп сразу после первой эпохи без улучшения
+    assert train_mod._early_stop([0.5, 0.6], 0) == (True, 1)
+
+
+def test_validate_config_patience() -> None:
+    with pytest.raises(InvalidConfigError, match="patience"):
+        train_mod._validate_config(TrainingConfig(language=_RU, patience=-1))
+
+
 def test_calibration_too_few_scores(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Меньше двух различных сырых скоров → калибровка прерывается, а не пропускается."""
     fake = FakeNlp(scores={"sentence 8": 0.5, "sentence 9": 0.5})
     monkeypatch.setattr(train_mod, "_build_pipeline", lambda language: fake)
 
-    def fake_training(nlp: object, train_records: object, config: object) -> None:
+    def fake_training(
+        nlp: object, train_records: object, validation_records: object, config: object
+    ) -> None:
         pass
 
     monkeypatch.setattr(train_mod, "_run_training", fake_training)

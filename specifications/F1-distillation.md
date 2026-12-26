@@ -419,8 +419,17 @@ A3 (packaging), F2 (the comparison that decides publication).
   metadata for traceability.
 - **Training loop.** Programmatic spaCy training over `Example`s,
   deterministic: a fixed per-language seed, minibatch compounding 64 → 512,
-  10 iterations, dropout 0.0 (TextCatBOW needs no further regularization
-  beyond BOW hashing; the settings are recorded in metadata). The base
+  dropout 0.0 (the settings are recorded in metadata). The iteration cap is
+  **300 with early stopping**: after each epoch the textcat CE loss is
+  computed on the validation split (`model.begin_update` + `get_loss`, no
+  weight updates); after `patience = 10` epochs without improvement the
+  weights are rolled back to the best epoch. Rationale (measured): the
+  textcat CNN has ~981k trainable parameters — ~480k hash-embedding tables,
+  ~333k conv encoder, ~138k embed FF, ~29k static-vector projection —
+  against 8k–51k training rows (121/19 params per example for EN/RU), so the
+  earlier fixed 10 epochs was undertraining (F2 evidence: ρ = 0.36 while
+  pair accuracy matched the teacher noise floor). The static floret vectors
+  (205M) stay frozen, as in Kim (2014). The base
   components are frozen with `nlp.select_pipes(enable=["textcat"])` — the
   programmatic equivalent of the config-level `frozen_components` used by
   the `spacy train` CLI (verified against the spaCy v3 docs, 2026-12-26:
@@ -430,8 +439,10 @@ A3 (packaging), F2 (the comparison that decides publication).
   `nlp.initialize(get_examples=...)` — the canonical v3 API that returns
   the optimizer and never resets the weights of already-initialized
   components (`begin_training` is the pre-v3 name). During training the
-  frozen components do not run at all: TextCatBOW consumes only tokenization
-  (`nlp.make_doc`), so their predictions are not needed. The positive-share
+  frozen components do not run at all: TextCatReduce consumes only
+  tokenization (`nlp.make_doc`) and the internal tok2vec, so their
+  predictions are not needed. `epochs_run`, `best_epoch` and
+  `trainable_params` are recorded in metadata. The positive-share
   gate (`check_positive_share`) runs on the train split before training:
   outside the window the run aborts with a clear error, nothing is
   trained.

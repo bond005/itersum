@@ -96,7 +96,8 @@ class TrainingConfig:
     dataset_revision: str | None = None  # закреплённая ревизия bond005/accept
     label_seed: int = 42  # seed разметки Бернулли (из карточки датасета)
     train_seed: int = 20261226  # seed перемешивания эпох
-    iterations: int = 10
+    iterations: int = 300  # потолок эпох; ранняя остановка режет раньше
+    patience: int = 10  # эпох без улучшения валидационного лосса до остановки
     min_batch: int = 64
     max_batch: int = 512
     dropout: float = 0.0
@@ -110,6 +111,8 @@ def _validate_config(config: TrainingConfig) -> None:
         )
     if config.iterations < 1:
         raise InvalidConfigError(f"train_student: iterations must be >= 1, got {config.iterations}")
+    if config.patience < 0:
+        raise InvalidConfigError(f"train_student: patience must be >= 0, got {config.patience}")
     if not 1 <= config.min_batch <= config.max_batch:
         raise InvalidConfigError(
             "train_student: min_batch must satisfy 1 <= min_batch <= max_batch, "
@@ -208,23 +211,37 @@ def _build_pipeline(language: str) -> Any:
     return nlp
 
 
-def _run_training(nlp: Any, train_records: list[dict[str, object]], config: TrainingConfig) -> None:
-    """Детерминированный цикл обучения на Example (F1-D9).
+def _early_stop(losses: list[float], patience: int) -> tuple[bool, int]:
+    """(остановиться, лучшая эпоха 1-based): без улучшения ``patience`` эпох."""
+    best = min(range(len(losses)), key=losses.__getitem__) + 1
+    return (len(losses) - best) >= patience, best
 
-    Обновляется только ``textcat`` — базовые компоненты заморожены через
-    ``select_pipes`` (программный эквивалент ``frozen_components`` из
-    конфига ``spacy train``; сверено с доками v3). Оптимизатор — из
-    ``nlp.initialize(get_examples=...)`` (канонический v3 API; веса
-    инициализированных компонентов не сбрасываются). Перемешивание эпох — от
-    ``random.Random(train_seed + epoch)``; мини-батчи — ``spacy.util.minibatch``
-    с ростом. Реальные веса побайтно воспроизводимы, если вызывающая сторона
-    засеяла numpy/random (см. docstring модуля).
-    """
+
+def _validation_loss(nlp: Any, validation_examples: list[Any]) -> float:
+    """Средний CE-лосс textcat на валидации: ``begin_update`` без применения
+    градиентов (веса не меняются)."""
+    textcat = nlp.get_pipe("textcat")
+    predicted = [example.predicted for example in validation_examples]
+    scores, _ = textcat.model.begin_update(predicted)
+    loss, _ = textcat.get_loss(validation_examples, scores)
+    return float(loss) / len(validation_examples)
+
+
+def _count_trainable_params(model: Any) -> int:
+    """Сумма размеров обучаемых тензоров thinc-модели (рекурсивно)."""
+    total = 0
+    for name in model.param_names:
+        total += int(model.get_param(name).size)
+    for child in model.layers:
+        total += _count_trainable_params(child)
+    return total
+
+
+def _make_examples(nlp: Any, records: list[dict[str, object]], language: str) -> list[Any]:
     from spacy.training import Example  # type: ignore[import-not-found]
-    from spacy.util import compounding, minibatch  # type: ignore[import-not-found]
 
-    negative, positive = label_names(config.language)
-    examples = [
+    negative, positive = label_names(language)
+    return [
         Example.from_dict(
             nlp.make_doc(str(record["text"])),
             {
@@ -234,11 +251,43 @@ def _run_training(nlp: Any, train_records: list[dict[str, object]], config: Trai
                 }
             },
         )
-        for record in train_records
+        for record in records
     ]
+
+
+def _run_training(
+    nlp: Any,
+    train_records: list[dict[str, object]],
+    validation_records: list[dict[str, object]],
+    config: TrainingConfig,
+) -> dict[str, object]:
+    """Детерминированный цикл обучения на Example (F1-D9).
+
+    Обновляется только ``textcat`` — базовые компоненты заморожены через
+    ``select_pipes`` (программный эквивалент ``frozen_components`` из
+    конфига ``spacy train``; сверено с доками v3). Оптимизатор — из
+    ``nlp.initialize(get_examples=...)`` (канонический v3 API; веса
+    инициализированных компонентов не сбрасываются). Перемешивание эпох — от
+    ``random.Random(train_seed + epoch)``; мини-батчи — ``spacy.util.minibatch``
+    с ростом. Ранняя остановка: после каждой эпохи считается CE-лосс textcat
+    на валидации; при ``patience`` эпохах без улучшения веса откатываются к
+    лучшей эпохе. Реальные веса побайтно воспроизводимы, если вызывающая
+    сторона засеяла numpy/random (см. docstring модуля).
+
+    Возвращает ``{epochs_run, best_epoch, trainable_params}`` для метаданных.
+    """
+    from spacy.util import compounding, minibatch  # type: ignore[import-not-found]
+
+    examples = _make_examples(nlp, train_records, config.language)
+    validation_examples = _make_examples(nlp, validation_records, config.language)
     optimizer = nlp.initialize(get_examples=lambda: examples)
+    losses: list[float] = []
+    best_bytes: bytes | None = None
+    best_epoch = 0
+    epochs_run = 0
     with nlp.select_pipes(enable=["textcat"]):
-        for epoch in range(config.iterations):
+        for epoch in range(1, config.iterations + 1):
+            epochs_run = epoch
             order = list(range(len(examples)))
             random.Random(config.train_seed + epoch).shuffle(order)
             batches = minibatch(
@@ -247,6 +296,21 @@ def _run_training(nlp: Any, train_records: list[dict[str, object]], config: Trai
             )
             for batch in batches:
                 nlp.update(batch, sgd=optimizer, drop=config.dropout)
+            if validation_examples:
+                losses.append(_validation_loss(nlp, validation_examples))
+                stop, best_epoch = _early_stop(losses, config.patience)
+                if len(losses) == best_epoch:
+                    best_bytes = nlp.to_bytes()
+                if stop:
+                    break
+    if best_bytes is not None and best_epoch < epochs_run:
+        nlp.from_bytes(best_bytes)
+    textcat = nlp.get_pipe("textcat")
+    return {
+        "epochs_run": epochs_run,
+        "best_epoch": best_epoch if best_bytes is not None else epochs_run,
+        "trainable_params": _count_trainable_params(textcat.model),
+    }
 
 
 def _sklearn_isotonic() -> Any:
@@ -317,6 +381,7 @@ def build_metadata(
     calibration: dict[str, object],
     label_sha256: str,
     base_model: dict[str, str],
+    training_info: dict[str, object],
 ) -> dict[str, object]:
     """Метаданные модели (F1-D9): версии, seed, хэши, учителя, провенанс.
 
@@ -352,10 +417,12 @@ def build_metadata(
         },
         "training": {
             "iterations": config.iterations,
+            "patience": config.patience,
             "min_batch": config.min_batch,
             "max_batch": config.max_batch,
             "dropout": config.dropout,
             "textcat_model": dict(TEXTCAT_MODEL),
+            **training_info,
         },
         "calibration": {"kind": calibration["kind"], "rows": len(splits["validation"])},
         "provenance": dict(config.provenance),
@@ -433,10 +500,17 @@ def train_student(
     train_labels = [cast(int, record["label"]) for record in splits["train"]]
     check_positive_share(positive_share(train_labels))
     nlp = _build_pipeline(config.language)
-    _run_training(nlp, list(splits["train"]), config)
+    training_info = (
+        _run_training(nlp, list(splits["train"]), list(splits["validation"]), config) or {}
+    )
     calibration = _fit_calibration(nlp, list(splits["validation"]), config.language)
     metadata = build_metadata(
-        config, splits, calibration, label_sha256, _base_model_info(config.language, nlp)
+        config,
+        splits,
+        calibration,
+        label_sha256,
+        _base_model_info(config.language, nlp),
+        training_info,
     )
     _write_artifacts(nlp, calibration, metadata, Path(out_dir))
     return Path(out_dir)

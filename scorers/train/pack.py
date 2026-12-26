@@ -160,7 +160,7 @@ def build_wheel(
     dist = distribution_name(language)
     root = Path(scorers_root) if scorers_root is not None else Path(__file__).resolve().parents[1]
     stage_package(language, model_dir, version=version, scorers_root=root)
-    output = Path(out_dir) if out_dir is not None else root / language / "dist"
+    output = (Path(out_dir) if out_dir is not None else root / language / "dist").resolve()
     output.mkdir(parents=True, exist_ok=True)
     subprocess.run(
         [sys.executable, "-m", "build", "--wheel", "--outdir", str(output)],

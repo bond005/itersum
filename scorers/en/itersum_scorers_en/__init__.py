@@ -100,16 +100,33 @@ class Scorer:
         return apply_calibration(self.calibration, raw)
 
 
+# Heavy base components that are not loaded at all (spaCy docs: `exclude`
+# skips the component and its data on disk; scoring needs only the tokenizer
+# + textcat, F1-D4-R1). Names absent from the pipeline are ignored.
+_HEAVY_COMPONENTS = (
+    "tok2vec",
+    "tagger",
+    "parser",
+    "morphologizer",
+    "attribute_ruler",
+    "lemmatizer",
+    "ner",
+    "senter",
+    "sentencizer",
+)
+
+
 def load(data_dir: Path | None = None) -> Scorer:
     """Load the student from the wheel data (model/, calibration.json, metadata.json).
 
     ``data_dir`` is a testing seam / custom layout; by default it is the
-    ``data/`` directory next to the package.
+    ``data/`` directory next to the package. The heavy base components are
+    excluded at load time (`exclude`), not disabled per run.
     """
     import spacy  # the wheel's only dependency (see the package pyproject)
 
     directory = data_dir or Path(__file__).parent / "data"
-    nlp = spacy.load(str(directory / "model"))
+    nlp = spacy.load(str(directory / "model"), exclude=list(_HEAVY_COMPONENTS))
     calibration = json.loads((directory / "calibration.json").read_text(encoding="utf-8"))
     metadata = json.loads((directory / "metadata.json").read_text(encoding="utf-8"))
     return Scorer(nlp, calibration, metadata)

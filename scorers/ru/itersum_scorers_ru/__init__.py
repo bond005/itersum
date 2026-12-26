@@ -99,16 +99,33 @@ class Scorer:
         return apply_calibration(self.calibration, raw)
 
 
+# Тяжёлые компоненты базы, которые не загружаются вовсе (docs spaCy:
+# «exclude» — компонент и его данные не читаются с диска; для скоринга нужен
+# только токенизатор + textcat, F1-D4-R1). Отсутствующие имена игнорируются.
+_HEAVY_COMPONENTS = (
+    "tok2vec",
+    "tagger",
+    "parser",
+    "morphologizer",
+    "attribute_ruler",
+    "lemmatizer",
+    "ner",
+    "senter",
+    "sentencizer",
+)
+
+
 def load(data_dir: Path | None = None) -> Scorer:
     """Загрузить студента из данных колеса (model/, calibration.json, metadata.json).
 
     ``data_dir`` — тестовый шов / нестандартная раскладка; по умолчанию —
-    ``data/`` рядом с пакетом.
+    ``data/`` рядом с пакетом. Тяжёлые компоненты базы исключаются при
+    загрузке (``exclude``), а не отключаются на прогоне.
     """
     import spacy  # единственная зависимость колеса (см. pyproject пакета)
 
     directory = data_dir or Path(__file__).parent / "data"
-    nlp = spacy.load(str(directory / "model"))
+    nlp = spacy.load(str(directory / "model"), exclude=list(_HEAVY_COMPONENTS))
     calibration = json.loads((directory / "calibration.json").read_text(encoding="utf-8"))
     metadata = json.loads((directory / "metadata.json").read_text(encoding="utf-8"))
     return Scorer(nlp, calibration, metadata)

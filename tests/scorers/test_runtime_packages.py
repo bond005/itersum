@@ -106,16 +106,19 @@ def test_load(module: Any, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> N
 
     class FakeSpacy:
         @staticmethod
-        def load(path: str) -> FakeNlp:
+        def load(path: str, exclude: object = None) -> FakeNlp:
             loaded_paths.append(path)
+            excluded.extend(exclude or [])
             return FakeNlp({"ok": 0.9})
 
     monkeypatch.setitem(sys.modules, "spacy", FakeSpacy)
+    excluded: list[str] = []
     data_dir = tmp_path / "data"
     (data_dir / "model").mkdir(parents=True)
     (data_dir / "calibration.json").write_text(json.dumps(CALIBRATION), encoding="utf-8")
     (data_dir / "metadata.json").write_text(json.dumps({"language": "test"}), encoding="utf-8")
     scorer = module.load(data_dir=data_dir)
     assert loaded_paths == [str(data_dir / "model")]
+    assert "tagger" in excluded and "parser" in excluded  # exclude, не disable
     assert scorer.metadata == {"language": "test"}
     assert scorer.score("ok") == pytest.approx(1.0)
