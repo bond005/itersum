@@ -180,6 +180,22 @@ A3 (packaging), F2 (the comparison that decides publication).
   spacy-backend spec when it lands.
 - **Card.** The dataset card states this contract under "Intended use": split
   the candidate text into sentences, score each, average.
+- **Who splits, and with what (addendum 2026-12-26, verified).** The
+  sentence-splitting layer belongs to the **library backends**, not to the
+  student package: `Scorer.score` takes a single sentence by contract. The
+  HF backend already splits candidates with `itersum.core.chunker.
+  split_sentences` (rule-based: sentence enders + closers + whitespace,
+  protected dots) and averages per-sentence scores. The spaCy backend is a
+  stub until the F1 backend spec lands; whether it reuses the library's
+  `split_sentences` (identical segmentation across backends) or the shipped
+  pipeline's `doc.sents` (parser-based in md — no `senter` component in
+  `en_core_web_md`/`ru_core_news_md` 3.8) is an **open decision for that
+  spec**. Robustness caveat either way: broken punctuation (run-on
+  sentences, missing enders) can merge or split sentences — the scorer does
+  not crash (no truncation, F1-D9 edge case), but the per-sentence units
+  shift and very long merged units degrade through the CNN receptive field.
+  Candidates are LLM summaries, usually well-punctuated; length guards or a
+  fallback splitter may be defined in the backend spec.
 - **Wikipedia provenance.** Preferred: re-extract from the
   `wikimedia/wikipedia` dump with the revision recorded. If the dump is not
   re-fetchable locally, the E4-extracted sentences may be used with the
