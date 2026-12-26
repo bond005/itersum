@@ -1,15 +1,17 @@
-"""F1: assemble the Hugging Face Datasets commit for the distillation corpora.
+"""F1-D8: assemble the accept dataset with real Hugging Face splits.
 
-Saves each model's labeled corpus as a datasets.Dataset (text/p/split/label)
-into the repo folder and (re)writes the dataset card with the recommended
-YAML metadata. The folder is ready for `hf upload`; pushing the configs uses
-`--push` (push_to_hub; datasets >= 4.x no longer supports loading scripts).
+Each configuration mixes sentence-level rows (the balanced distillation
+corpus) and whole multi-sentence summaries (target-domain long texts,
+labeled by averaging the teachers over the sentences). Rows are assigned to
+`train` / `validation` / `test` (80/10/10) by the deterministic text hash and
+saved as a DatasetDict — the split lives in the Hub file names, not in a
+column. The schema is `text` / `p` / `label`.
 
 Usage:
-    python scripts/f1_make_dataset.py --model readability_ru \
-        --labels data/f1-corpora/ru/readability_ru.labels.jsonl \
-        --out-dir data/f1-corpora/hf/accept \
-        [--seed 42] [--write-card] [--push]
+    python scripts/f1_make_dataset.py --model ru \
+        --sentence-labels data/f1-corpora/ru/ru.balanced.labels.jsonl \
+        --summary-labels data/f1-corpora/ru/ru.summary_labels_*.jsonl \
+        --out-dir data/f1-corpora/hf/accept [--write-card] [--push]
 """
 
 from __future__ import annotations
@@ -22,7 +24,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scorers"))
 
-from train.hf_export import build_hf_dataset  # noqa: E402
+from train.split import split_records  # noqa: E402
 
 REPO_NAME = "bond005/accept"
 
@@ -33,7 +35,7 @@ language:
 - en
 - ru
 license: cc-by-sa-4.0
-pretty_name: accept — sentence text-quality labels (RU, EN)
+pretty_name: accept — text-quality labels (RU, EN)
 size_categories:
 - 100K<n<1M
 source_datasets:
@@ -53,11 +55,11 @@ configs:
 
 # accept
 
-`accept` is a sentence-level corpus for training compact text-quality
-classifiers. Each row is one sentence with a hard binary label that answers a
-single question: would a native speaker find the sentence grammatical and
-readable? The labels are machine-generated samples of teacher-model
-probabilities. No human judgments enter the data.
+`accept` is a corpus for training compact text-quality classifiers. Each row
+is a text — a single sentence, or a whole multi-sentence summary — with a
+hard binary label answering one question: would a native speaker find the
+text grammatical and readable? The labels are machine-generated samples of
+teacher-model probabilities. No human judgments enter the data.
 
 The name comes from linguistic **accept**ability, the property the
 grammaticality teachers estimate (cf. RuCoLA, the Russian Corpus of
@@ -68,56 +70,56 @@ Linguistic Acceptability).
 Load a configuration and train a text classifier on the `text`/`label`
 columns. The labels are sentence-level properties: at inference, split the
 candidate text into sentences, score each sentence with the classifier and
-average the positive probability. The `split` column separates `train`,
-`calibration` and `acceptance` (80/10/10 of the rows).
+average the positive probability. Whole-summary rows carry the mean of their
+sentences' combined probabilities, so they match this contract exactly.
 
 ```python
 from datasets import load_dataset
 
 data = load_dataset("bond005/accept", "ru")
 print(data["train"].features["label"].names)  # ["unacceptable", "acceptable"]
+print(data)  # DatasetDict with train / validation / test
 ```
 
 ## Configurations
 
-| config | language | sentences | label seed | positive share |
-|---|---|---|---|---|
+| config | language | rows | label seed | positive share | train / validation / test |
+|---|---|---|---|---|---|
 {config_table}
 
 ## Data Fields
 
-- `text` (string): the sentence.
+- `text` (string): the sentence or the whole summary.
 - `p` (float32): the combined teacher probability (harmonic mean of the
-  grammar and the readability teacher). Diagnostic only.
-  Training uses the hard label.
-- `split` (string): `train`, `calibration` or `acceptance`.
+  grammar and the readability teacher, averaged over sentences for
+  summaries). Diagnostic only. Training uses the hard label.
 - `label` (ClassLabel): the hard label, `round(Bernoulli(p))` with the seed
   listed above.
+
+The dataset has three splits, `train`, `validation` and `test` (80/10/10).
+There is no `split` column: the split is encoded in the Hub file names.
 
 ## Methodology
 
 ### Sources
 
-Each configuration mixes three sentence sources so that the combined
-probability's positive share lands in the 20–80% window:
+Each configuration mixes two kinds of rows:
 
-- Wikipedia article sentences, extracted with a sentence-splitting pipeline.
-  The RU sentences come from a local article corpus. The exact dump revision
-  is not recorded, which the build script documents. The EN sentences come
-  from the pinned `20231101.en` revision of `wikimedia/wikipedia`.
-- sentences from LLM-written summaries of encyclopedia articles, generated by
-  several models of different strength (meno-lite-0.2, Qwen3-8B, T-lite,
-  GigaChat3.1-10B-A1.8B, T-pro, Qwen3.5-9B for EN, and meno-lite-0.2,
-  GigaChat3.1-10B-A1.8B and T-pro for RU). The generation prompts are recorded
-  in the build scripts.
-- synthetic sentences: agreement breaks with their grammatical controls, and
-  minimal agreement pairs — templated short sentences together with their
-  one-morpheme-broken variants (e.g. "The cat sleeps." / "The cat sleep.",
-  "Кот спит." / "Кот спят."), balanced by construction.
+- **sentences** from three sources: Wikipedia article sentences (the RU ones
+  come from a local article corpus, the EN ones from the pinned `20231101.en`
+  revision of `wikimedia/wikipedia`), sentences from LLM-written summaries of
+  encyclopedia articles, and synthetic agreement pairs — templated short
+  sentences with their one-morpheme-broken variants (e.g. "The cat sleeps." /
+  "The cat sleep.", "Кот спит." / "Кот спят."), three grammatical templates
+  per broken one.
+- **whole summaries**: multi-sentence summaries of Wikipedia articles written
+  by meno-lite-0.2 (the October serving commit) and GigaChat 3.1, for both
+  languages. These rows carry the length distribution of the target domain —
+  the candidate summaries the classifier will score at inference.
 
 ### Teachers and the combined label
 
-Two teachers score every sentence:
+Two teachers score every sentence of every row:
 
 - grammar: `s-nlp/ruRoberta-large-RuCoLa-v1` (positive class `acceptable`)
   for RU and `agentlans/snowflake-arctic-xs-grammar-classifier` (positive
@@ -127,47 +129,32 @@ Two teachers score every sentence:
   inverted) for EN, and a feature-based proxy (mean sentence length,
   long-word share, lexical diversity) for RU.
 
-The combined probability is the harmonic mean of the two teachers,
-`P = 2·P_g·P_r / (P_g + P_r)`. It is zero when either teacher is zero and
-stricter than the arithmetic mean: a sentence must be grammatical and
-readable at once. The hard label is a Bernoulli sample of `P` with a fixed
-per-configuration seed. RuCoLA is Apache-2.0. Its sentence texts are not
-redistributed.
+The combined probability of a sentence is the harmonic mean of the two
+teachers, `P = 2·P_g·P_r / (P_g + P_r)`; a summary row's probability is the
+average of its sentences' combined probabilities. The hard label is a
+Bernoulli sample of `P` with a fixed per-configuration seed. RuCoLA is
+Apache-2.0. Its sentence texts are not redistributed.
 
 ### Split construction and leakage
 
-The `split` assignment is a deterministic hash of the sentence text salted
-per configuration. Identical sentences therefore always fall into the same
-split, and `train`, `calibration` and `acceptance` are disjoint by
-construction. Sentences are deduplicated within each source during the build.
+The split assignment is a deterministic hash of the text salted per
+configuration (80/10/10). Identical texts therefore always fall into the
+same split, and `train`, `validation` and `test` are disjoint by
+construction. Texts are deduplicated within each source during the build.
 Near-duplicates that differ in punctuation or casing can still land in
-different splits. The sentence-level granularity keeps this effect small.
+different splits; the sentence-level granularity keeps this effect small.
 
-### Length invariance
+### Length and source control
 
-The composition is controlled so that the label cannot be recovered from the
-text length alone. Rows longer than 60 words are dropped (this removes the
-deterministic long tail of concatenated synthetic sentences), and within each
-word-count bin (3–4, 5–6, 7–9, 10–14, 15–21, 22–30, 31–45, 46–60 words) the
-majority class is trimmed until the bin's positive share lies within
-±0.05 of the configuration's global share. The dataset verifier
-(`scripts/f1_verify_dataset.py`) gates publication on this property: per-bin
-band, a two-sample Kolmogorov–Smirnov distance between the class length
-distributions below 0.10, and a log-length-only logistic regression not
-exceeding the base rate by more than 0.02.
-
-### Source invariance
-
-Deterministic synthetic tails are excluded: the synthetic block consists of
-minimal agreement pairs (three grammatical templates per broken one), so the
-block's positive share sits near the configuration's global share, and the
-length balancing never trims synthetic rows. The verifier gates on the
-balanced-corpus provenance: every source and every synthetic kind with at
-least 100 rows must keep its positive share within ±0.2 of the
-configuration's global share. A residual difference remains between the
-natural sources (Wikipedia sentences lean positive, LLM-summary sentences
-lean negative, within the gate's band): it reflects genuine source quality
-and is a known property of the data, not a template shortcut.
+The sentence share is length-controlled: the majority class within each
+word-count bin is trimmed so no bin's positive share deviates from the
+sentence share by more than a narrow band, and rows over 60 words are
+dropped from the sentence share. The summary share is kept natural — its
+length distribution mirrors the generated summaries of the target domain
+(tens to hundreds of words). The verifier gates publication: every
+word-count bin with at least 100 rows must keep its positive share inside
+[0.25, 0.75], and every source (wikipedia, llm_summaries, synthetic,
+summaries) with at least 100 rows must stay within ±0.2 of the global share.
 
 ## Limitations
 
@@ -189,98 +176,212 @@ of their source, and redistributed derivatives keep the same license.
 
 ```bibtex
 @misc{{accept2026,
-    title = {{accept: sentence text-quality labels for compact classifiers}},
+    title = {{accept: text-quality labels for compact classifiers}},
     howpublished = {{\\url{{https://huggingface.co/datasets/bond005/accept}}}},
     year = {{2026}},
 }}
 ```
 """
 
-def card_table(entries: list[dict[str, str]]) -> str:
-    rows = []
-    for entry in entries:
-        rows.append(
-            "| {model} | {language} | {sentences} | {seed} | {share} |".format(**entry)
-        )
-    return "\n".join(rows)
+SPLIT_NAMES = {"train": "train", "calibration": "validation", "acceptance": "test"}
 
 
-def write_card(out_dir: Path, entries: list[dict[str, str]]) -> None:
-    card = _CARD.format(config_table=card_table(entries))
-    (out_dir / "README.md").write_text(card, encoding="utf-8")
-
-
-def _entry(language: str, path: Path, seed: int) -> dict[str, str]:
-    records = load_labels(str(path))
-    share = sum(record["label"] for record in records) / len(records)
-    return {
-        "model": language,
-        "language": language,
-        "sentences": str(len(records)),
-        "seed": str(seed),
-        "share": f"{share:.3f}",
-    }
-
-
-def collect_card_entries(seed: int) -> list[dict[str, str]]:
-    """Записи карточки для языков, чьи комбинированные метки найдены.
-
-    Предпочитаются сбалансированные метки (F1-D6) — они и экспортируются в
-    датасет; до-балансировочный файл — только запасной вариант.
-    """
-    entries: list[dict[str, str]] = []
-    for language in ("ru", "en"):
-        path = Path(f"data/f1-corpora/{language}/{language}.balanced.labels.jsonl")
-        if not path.exists():
-            path = Path(f"data/f1-corpora/{language}/{language}.labels.jsonl")
-        if path.exists():
-            entries.append(_entry(language, path, seed))
-    return entries
-
-
-def load_labels(path: str) -> list[dict[str, object]]:
+def load_jsonl(path: Path) -> list[dict[str, object]]:
     records: list[dict[str, object]] = []
-    for line in Path(path).read_text(encoding="utf-8").splitlines():
+    for line in path.read_text(encoding="utf-8").splitlines():
         if not line.strip():
             continue
         records.append(json.loads(line))
     return records
 
 
+def assemble_records(
+    sentence_labels: list[dict[str, object]],
+    sentence_corpus: list[dict[str, object]],
+    summary_labels: list[dict[str, object]],
+    seed: int,
+) -> tuple[list[dict[str, object]], dict[str, int]]:
+    """Слить строки предложений и саммари, назначить сплиты хэшем текста."""
+    if len(sentence_corpus) != len(sentence_labels):
+        raise SystemExit(
+            f"sentence corpus ({len(sentence_corpus)}) and labels "
+            f"({len(sentence_labels)}) are not aligned"
+        )
+    seen: set[str] = set()
+    records: list[dict[str, object]] = []
+    for corpus_row, label_row in zip(sentence_corpus, sentence_labels, strict=True):
+        text = str(label_row["text"])
+        if text in seen:
+            continue
+        seen.add(text)
+        records.append(
+            {
+                "text": text,
+                "p": float(label_row["p"]),
+                "label": int(label_row["label"]),
+                "source": str(corpus_row.get("source", "?")),
+                "provenance": corpus_row.get("provenance", {}),
+            }
+        )
+    for label_row in summary_labels:
+        text = str(label_row["text"])
+        if text in seen:
+            continue
+        seen.add(text)
+        records.append(
+            {
+                "text": text,
+                "p": float(label_row["p"]),
+                "label": int(label_row["label"]),
+                "source": str(label_row.get("source", "summaries")),
+                "provenance": label_row.get("provenance", {}),
+            }
+        )
+    splits = split_records(records, seed, text_of=lambda record: str(record["text"]))
+    counts: dict[str, int] = {}
+    for name, group in (
+        ("train", splits.train),
+        ("calibration", splits.calibration),
+        ("acceptance", splits.acceptance),
+    ):
+        counts[SPLIT_NAMES[name]] = len(group)
+        for record in group:
+            record["split"] = SPLIT_NAMES[name]
+    return records, counts
+
+
+def build_datasetdict(
+    records: list[dict[str, object]],
+) -> object:
+    from datasets import ClassLabel, Dataset, DatasetDict, Features, Value  # type: ignore[import-not-found]
+
+    features = Features(
+        {
+            "text": Value("string"),
+            "p": Value("float32"),
+            "label": ClassLabel(names=["unacceptable", "acceptable"]),
+        }
+    )
+    splits: dict[str, object] = {}
+    for name in ("train", "validation", "test"):
+        rows = [
+            {key: record[key] for key in ("text", "p", "label")}
+            for record in records
+            if record.get("split") == name
+        ]
+        splits[name] = Dataset.from_list(rows, features=features)
+    return DatasetDict(splits)  # type: ignore[return-value]
+
+
+def card_table(language: str, records: list[dict[str, object]], seed: int) -> str:
+    share = sum(int(record["label"]) for record in records) / len(records)
+    counts = {name: sum(1 for r in records if r.get("split") == name)
+              for name in ("train", "validation", "test")}
+    return (
+        f"| {language} | {language} | {len(records)} | {seed} | {share:.3f} | "
+        f"{counts['train']} / {counts['validation']} / {counts['test']} |"
+    )
+
+
+def write_card(out_dir: Path, table: str) -> None:
+    card = _CARD.format(config_table=table)
+    (out_dir / "README.md").write_text(card, encoding="utf-8")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--model", required=True)
-    parser.add_argument("--labels", required=True, help="labels JSONL from f1_label.py")
+    parser.add_argument("--model", required=True, help="ru | en")
+    parser.add_argument(
+        "--sentence-labels", required=True, type=Path,
+        help="balanced sentence labels JSONL",
+    )
+    parser.add_argument(
+        "--summary-labels", nargs="*", default=[], type=Path,
+        help="summary label JSONLs (whole multi-sentence texts)",
+    )
     parser.add_argument("--out-dir", default="data/f1-corpora/hf/accept")
     parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--write-card", action="store_true", help="(re)write the dataset card")
-    parser.add_argument("--push", action="store_true", help="push the config to the Hub")
+    parser.add_argument("--write-card", action="store_true")
+    parser.add_argument("--push", action="store_true")
     args = parser.parse_args()
+    if args.model not in ("ru", "en"):
+        raise SystemExit(f"--model must be ru or en, got {args.model!r}")
 
-    records = load_labels(args.labels)
-    dataset = build_hf_dataset(records, args.model, seed=args.seed)
+    sentence_labels = load_jsonl(args.sentence_labels)
+    sentence_corpus_path = (
+        Path("data/f1-corpora") / args.model / f"{args.model}.balanced.jsonl"
+    )
+    if not sentence_corpus_path.exists():
+        raise SystemExit(f"sentence corpus not found: {sentence_corpus_path}")
+    sentence_corpus = load_jsonl(sentence_corpus_path)
+    summary_labels: list[dict[str, object]] = []
+    for path in args.summary_labels:
+        summary_labels.extend(load_jsonl(path))
+
+    records, counts = assemble_records(
+        sentence_labels, sentence_corpus, summary_labels, seed=args.seed
+    )
+    dataset = build_datasetdict(records)
     model_dir = Path(args.out_dir) / args.model
-    dataset.save_to_disk(str(model_dir))
+    dataset.save_to_disk(str(model_dir))  # type: ignore[union-attr]
+
+    records_path = Path("data/f1-corpora") / args.model / f"{args.model}.dataset_records.jsonl"
+    records_path.write_text(
+        "\n".join(
+            json.dumps(
+                {
+                    "text": record["text"],
+                    "p": record["p"],
+                    "label": record["label"],
+                    "split": record["split"],
+                    "source": record["source"],
+                    "provenance": record["provenance"],
+                },
+                ensure_ascii=False,
+            )
+            for record in records
+        )
+        + "\n",
+        encoding="utf-8",
+    )
     digest = hashlib.sha256(
         json.dumps([record["text"] for record in records], ensure_ascii=False).encode()
     ).hexdigest()
-    print(f"{args.model}: {len(records)} rows -> {model_dir} (text-sha {digest[:16]}…)")
+    share = sum(int(record["label"]) for record in records) / len(records)
+    print(
+        f"{args.model}: {len(records)} rows, share {share:.3f}, "
+        f"splits {counts} -> {model_dir} (text-sha {digest[:16]}…)",
+        flush=True,
+    )
+
     if args.push:
-        # datasets ≥ 4.x: push_to_hub — сервер генерирует parquet и
-        # dataset_info с ClassLabel-фичами (скрипты загрузки не поддерживаются).
-        dataset.push_to_hub(
-            repo_id=REPO_NAME,
-            config_name=args.model,
-            commit_message=f"add {args.model}: {len(records)} sentences",
-            max_shard_size="100MB",
-        )
-        print(f"pushed config {args.model} to {REPO_NAME}")
+        for split_name in ("train", "validation", "test"):
+            dataset[split_name].push_to_hub(  # type: ignore[union-attr]
+                repo_id=REPO_NAME,
+                config_name=args.model,
+                split=split_name,
+                commit_message=f"add {args.model}/{split_name}: "
+                f"{len(dataset[split_name])} rows",  # type: ignore[union-attr]
+                max_shard_size="100MB",
+            )
+            print(f"pushed {args.model}/{split_name}", flush=True)
+
     if args.write_card:
-        entries = collect_card_entries(args.seed)
-        if not entries:
-            raise SystemExit("no *.labels.jsonl found — label the corpora first")
-        write_card(Path(args.out_dir), entries)
+        table = card_table(args.model, records, args.seed)
+        write_card(Path(args.out_dir), table)
         print(f"card: {Path(args.out_dir) / 'README.md'} (repo {REPO_NAME})")
+        if args.push:
+            from huggingface_hub import HfApi  # type: ignore[import-not-found]
+
+            api = HfApi()
+            api.upload_file(
+                path_or_fileobj=str(Path(args.out_dir) / "README.md"),
+                path_in_repo="README.md",
+                repo_id=REPO_NAME,
+                repo_type="dataset",
+                commit_message="update the dataset card",
+            )
+            print("card pushed")
     return 0
 
 
