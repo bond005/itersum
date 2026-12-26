@@ -93,13 +93,15 @@ def giant_sentences(
     return giants
 
 
-_SHORT_VOCAB: dict[str, dict[str, list[str]]] = {
+_SHORT_VOCAB: dict[str, dict[str, object]] = {
     "en": {
         "nouns": [
             "cat", "dog", "bird", "tree", "book", "river", "house", "child",
             "song", "road", "star", "fish", "moon", "fire", "rain", "wind",
             "door", "garden", "letter", "train",
         ],
+        # verbs[i] — форма 3-го лица ед.ч., verbs_base[i] — её базовая форма;
+        # пара по индексу даёт минимальную ломку согласования.
         "verbs": [
             "sleeps", "runs", "sings", "reads", "writes", "jumps", "grows",
             "falls", "shines", "flows", "walks", "laughs", "works", "dreams",
@@ -116,24 +118,26 @@ _SHORT_VOCAB: dict[str, dict[str, list[str]]] = {
     },
     "ru": {
         # Только существительные мужского рода в именительном падеже:
-        # согласование с прилагательными и глаголами 3-го лица не ломается.
+        # согласование с прилагательными и глаголами не ломается.
         "nouns": [
             "кот", "пёс", "дом", "лес", "сад", "мост", "стол", "мяч", "дождь",
             "ветер", "сын", "брат", "ученик", "писатель", "инженер", "врач",
             "поэт", "трамвай", "поезд", "корабль",
         ],
-        "verbs3sg": [
-            "спит", "бежит", "поёт", "читает", "пишет", "прыгает", "растёт",
-            "молчит", "работает", "мечтает", "ждёт", "играет", "рисует",
-            "думает",
+        # (3-е л. ед.ч., 3-е л. мн.ч.) одного глагола — минимальная ломка
+        # согласования подлежащего со сказуемым.
+        "verbs_sg_pl": [
+            ("спит", "спят"), ("бежит", "бегут"), ("поёт", "поют"),
+            ("читает", "читают"), ("пишет", "пишут"), ("прыгает", "прыгают"),
+            ("растёт", "растут"), ("молчит", "молчат"), ("работает", "работают"),
+            ("мечтает", "мечтают"), ("ждёт", "ждут"), ("играет", "играют"),
+            ("рисует", "рисуют"), ("думает", "думают"),
         ],
-        "verbs1pl": [
-            "читаем", "пишем", "видим", "строим", "рисуем", "поём", "любим",
-            "знаем",
-        ],
-        "verbs3pl": [
-            "играют", "поют", "бегают", "рисуют", "читают", "работают",
-            "мечтают", "гуляют",
+        # (1-е л. мн.ч., 3-е л. ед.ч.) — ломка согласования с «Мы»/«Он».
+        "verbs_1pl_3sg": [
+            ("читаем", "читает"), ("пишем", "пишет"), ("видим", "видит"),
+            ("строим", "строит"), ("рисуем", "рисует"), ("поём", "поёт"),
+            ("любим", "любит"), ("знаем", "знает"),
         ],
         "objects": [
             "книгу", "песню", "письмо", "дом", "мост", "мяч", "лес", "рассказ",
@@ -150,89 +154,138 @@ _SHORT_VOCAB: dict[str, dict[str, list[str]]] = {
 }
 
 
-def short_controls(language: str, rng: random.Random, count: int) -> list[str]:
-    """Шаблонные короткие грамматичные предложения (3–8 слов) — F1-D6.
+def short_pairs(
+    language: str, rng: random.Random, count: int
+) -> list[tuple[str, str]]:
+    """Минимальные пары «грамматичное / ломка согласования» (3–8 слов) — F1-D7.
 
-    Длинный позитивный конец шкалы длин короток естественным образом, а
-    короткий негативный (фрагменты, салаты) перевешивает; эти шаблоны
-    пополняют короткий позитивный конец. Для RU все существительные — только
-    мужского рода в именительном падеже, поэтому согласование с
-    прилагательными и глаголами не ломается. Комбинации детерминированы
-    (фиксированный словарь, перемешивание rng); если пул меньше `count`,
-    возвращаются все.
+    Каждая пара отличается ровно одной морфемой (формой глагола или
+    вспомогательного слова), поэтому блок сбалансирован по построению, а
+    сигнал метки — чистая морфология согласования, инвариантная к длине и
+    источнику. Для RU все существительные — мужского рода в именительном
+    падеже, поэтому ломается только согласование подлежащего со сказуемым.
+    Комбинации детерминированы (фиксированный словарь, перемешивание rng);
+    если пул меньше `count`, возвращаются все пары.
     """
     if language not in _SHORT_VOCAB:
-        raise InvalidConfigError(f"short_controls: unknown language {language!r}")
+        raise InvalidConfigError(f"short_pairs: unknown language {language!r}")
     if count < 0:
-        raise InvalidConfigError(f"short_controls: count must be >= 0, got {count}")
+        raise InvalidConfigError(f"short_pairs: count must be >= 0, got {count}")
     if count == 0:
         return []
     vocab = _SHORT_VOCAB[language]
-    pool: list[str] = []
+    pairs: list[tuple[str, str]] = []
     if language == "en":
-        nouns, verbs, verbs_base, adjectives = (
-            vocab["nouns"], vocab["verbs"], vocab["verbs_base"], vocab["adjectives"],
-        )
+        nouns = vocab["nouns"]
+        verbs = vocab["verbs"]
+        verbs_base = vocab["verbs_base"]
+        adjectives = vocab["adjectives"]
+        assert isinstance(nouns, list) and isinstance(verbs, list)
+        assert isinstance(verbs_base, list) and isinstance(adjectives, list)
         for noun in nouns:
-            for verb in verbs:
-                pool.append(f"The {noun} {verb}.")
-        for adj, noun, verb in (
-            (a, n, v) for a in adjectives for n in nouns for v in verbs
+            for verb, base in zip(verbs, verbs_base, strict=True):
+                pairs.append((f"The {noun} {verb}.", f"The {noun} {base}."))
+        for adj, noun, verb, base in (
+            (a, n, v, b)
+            for a in adjectives for n in nouns
+            for v, b in zip(verbs, verbs_base, strict=True)
         ):
-            pool.append(f"A {adj} {noun} {verb} quietly.")
-        for noun, verb, noun2 in (
-            (n, v, n2) for n in nouns for v in verbs for n2 in nouns
+            pairs.append(
+                (f"A {adj} {noun} {verb} quietly.", f"A {adj} {noun} {base} quietly.")
+            )
+        for noun, verb, base, noun2 in (
+            (n, v, b, n2)
+            for n in nouns for n2 in nouns
+            for v, b in zip(verbs, verbs_base, strict=True)
         ):
             if noun != noun2:
-                pool.append(f"The {noun} {verb} in the {noun2}.")
-        for verb in verbs_base:
-            pool.append(f"We {verb} every day.")
-        for verb, noun in ((v, n) for v in verbs_base for n in nouns):
-            pool.append(f"They {verb} in the {noun}.")
+                pairs.append(
+                    (f"The {noun} {verb} in the {noun2}.",
+                     f"The {noun} {base} in the {noun2}.")
+                )
+        for verb, base in zip(verbs, verbs_base, strict=True):
+            pairs.append((f"We {base} every day.", f"We {verb} every day."))
+        for verb, base, noun in (
+            (v, b, n)
+            for v, b in zip(verbs, verbs_base, strict=True) for n in nouns
+        ):
+            pairs.append((f"They {base} in the {noun}.", f"They {verb} in the {noun}."))
         for adj, noun in ((a, n) for a in adjectives for n in nouns):
-            pool.append(f"It is a {adj} {noun}.")
-        for noun, verb in ((n, v) for n in nouns for v in verbs):
-            pool.append(f"My {noun} {verb} outside.")
-        for noun, verb, noun2 in (
-            (n, v, n2) for n in nouns for v in verbs_base for n2 in nouns
+            pairs.append((f"It is a {adj} {noun}.", f"It are a {adj} {noun}."))
+        for noun, verb, base in (
+            (n, v, b)
+            for n in nouns for v, b in zip(verbs, verbs_base, strict=True)
+        ):
+            pairs.append((f"My {noun} {verb} outside.", f"My {noun} {base} outside."))
+        for noun, verb, base, noun2 in (
+            (n, v, b, n2)
+            for n in nouns for n2 in nouns
+            for v, b in zip(verbs, verbs_base, strict=True)
         ):
             if noun != noun2:
-                pool.append(f"The {noun} and the {noun2} {verb}.")
+                pairs.append(
+                    (f"The {noun} and the {noun2} {base}.",
+                     f"The {noun} and the {noun2} {verb}.")
+                )
     else:
-        nouns, verbs3sg, verbs1pl, verbs3pl = (
-            vocab["nouns"], vocab["verbs3sg"], vocab["verbs1pl"], vocab["verbs3pl"],
-        )
-        objects, locatives, adjectives = (
-            vocab["objects"], vocab["locatives"], vocab["adjectives"],
-        )
-        for adj, noun, verb in (
-            (a, n, v) for a in adjectives for n in nouns for v in verbs3sg
+        nouns = vocab["nouns"]
+        sg_pl = vocab["verbs_sg_pl"]
+        one_three = vocab["verbs_1pl_3sg"]
+        objects = vocab["objects"]
+        locatives = vocab["locatives"]
+        adjectives = vocab["adjectives"]
+        assert isinstance(nouns, list) and isinstance(sg_pl, list)
+        assert isinstance(one_three, list) and isinstance(objects, list)
+        assert isinstance(locatives, list) and isinstance(adjectives, list)
+        for adj, noun, sg, pl in (
+            (a, n, s, p)
+            for a in adjectives for n in nouns for s, p in sg_pl
         ):
-            pool.append(f"{adj.capitalize()} {noun} {verb}.")
-        for noun, verb, loc in (
-            (n, v, loc) for n in nouns for v in verbs3sg for loc in locatives
+            pairs.append((f"{adj.capitalize()} {noun} {sg}.", f"{adj.capitalize()} {noun} {pl}."))
+        for noun, sg, pl, loc in (
+            (n, s, p, loc) for n in nouns for s, p in sg_pl for loc in locatives
         ):
-            pool.append(f"{noun.capitalize()} {verb} {loc}.")
-        for verb, obj in ((v, o) for v in verbs1pl for o in objects):
-            pool.append(f"Мы {verb} {obj}.")
-        for verb, obj in ((v, o) for v in verbs3sg for o in objects):
-            pool.append(f"Он {verb} {obj}.")
-        for verb, loc in ((v, loc) for v in verbs3pl for loc in locatives):
-            pool.append(f"Дети {verb} {loc}.")
-        for adj, noun, verb, loc in (
-            (a, n, v, loc)
-            for a in adjectives for n in nouns for v in verbs3sg for loc in locatives
+            pairs.append((f"{noun.capitalize()} {sg} {loc}.", f"{noun.capitalize()} {pl} {loc}."))
+        for one, three, obj in (
+            (o, t, x) for o, t in one_three for x in objects
         ):
-            pool.append(f"{adj.capitalize()} {noun} {verb} {loc}.")
-    rng.shuffle(pool)
-    unique: list[str] = []
-    for sentence in pool:
-        if sentence in unique:
+            pairs.append((f"Мы {one} {obj}.", f"Мы {three} {obj}."))
+        for three, one, obj in (
+            (t, o, x) for t, o in ((t, o) for o, t in one_three) for x in objects
+        ):
+            pairs.append((f"Он {three} {obj}.", f"Он {one} {obj}."))
+        for sg, pl, loc in ((s, p, loc) for s, p in sg_pl for loc in locatives):
+            pairs.append((f"Дети {pl} {loc}.", f"Дети {sg} {loc}."))
+        for adj, noun, sg, pl, loc in (
+            (a, n, s, p, loc)
+            for a in adjectives for n in nouns for s, p in sg_pl for loc in locatives
+        ):
+            pairs.append(
+                (f"{adj.capitalize()} {noun} {sg} {loc}.",
+                 f"{adj.capitalize()} {noun} {pl} {loc}.")
+            )
+    rng.shuffle(pairs)
+    unique: list[tuple[str, str]] = []
+    seen: set[str] = set()
+    for good, broken in pairs:
+        if good in seen or broken in seen:
             continue
-        unique.append(sentence)
+        seen.add(good)
+        seen.add(broken)
+        unique.append((good, broken))
         if len(unique) >= count:
             break
     return unique
+
+
+def short_controls(language: str, rng: random.Random, count: int) -> list[str]:
+    """Грамматичные половины минимальных пар (F1-D7)."""
+    return [good for good, _ in short_pairs(language, rng, count)]
+
+
+def short_breaks(language: str, rng: random.Random, count: int) -> list[str]:
+    """Ломки согласования — вторые половины минимальных пар (F1-D7)."""
+    return [broken for _, broken in short_pairs(language, rng, count)]
 
 
 def clean_shorts(

@@ -10,7 +10,9 @@ from train.synthetic import (
     agreement_controls,
     clean_shorts,
     giant_sentences,
+    short_breaks,
     short_controls,
+    short_pairs,
     synthetic_batch,
     word_salads,
 )
@@ -86,6 +88,38 @@ def test_short_controls_edges() -> None:
         short_controls("fr", random.Random(0), 10)
     with pytest.raises(InvalidConfigError, match="count"):
         short_controls("en", random.Random(0), -1)
+
+
+def test_short_pairs_minimal_and_balanced() -> None:
+    for language in ("ru", "en"):
+        pairs = short_pairs(language, random.Random(7), 300)
+        assert len(pairs) == 300
+        for good, broken in pairs:
+            assert good != broken
+            # минимальность: ровно одно слово отличается
+            good_words, broken_words = good.split(), broken.split()
+            assert len(good_words) == len(broken_words)
+            differing = [
+                (g, b) for g, b in zip(good_words, broken_words, strict=True) if g != b
+            ]
+            assert len(differing) == 1
+            assert good.endswith(".") and broken.endswith(".")
+            assert 3 <= len(good.split()) <= 8
+    # половинки пар согласованы: controls и breaks из одного rng — пары
+    good = short_controls("en", random.Random(11), 50)
+    bad = short_breaks("en", random.Random(11), 50)
+    pairs = short_pairs("en", random.Random(11), 50)
+    assert good == [p[0] for p in pairs]
+    assert bad == [p[1] for p in pairs]
+
+
+def test_short_pairs_deterministic_and_edges() -> None:
+    first = short_pairs("ru", random.Random(3), 100)
+    second = short_pairs("ru", random.Random(3), 100)
+    assert first == second
+    assert short_pairs("en", random.Random(0), 0) == []
+    with pytest.raises(InvalidConfigError, match="count"):
+        short_pairs("en", random.Random(0), -1)
 
 
 def test_synthetic_batch_routing_and_determinism() -> None:

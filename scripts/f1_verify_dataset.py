@@ -74,6 +74,62 @@ def sha256_of(dataset) -> str:
     return digest.hexdigest()
 
 
+def _check_source_invariance(model: str, model_dir: Path, share: float) -> None:
+    """F1-D7: ворота «источник не предсказывает метку».
+
+    По провенансу сбалансированного корпуса: каждый источник и каждый вид
+    синтетики размером ≥ 100 строк обязан держать долю позитивных в
+    пределах ±0.2 от глобальной доли; меньшие группы освобождены.
+    """
+    corpus_path = model_dir.parents[2] / model / f"{model}.balanced.jsonl"
+    labels_path = model_dir.parents[2] / model / f"{model}.balanced.labels.jsonl"
+    if not corpus_path.exists() or not labels_path.exists():
+        check(False, f"нет сбалансированных файлов для гейта источника: {corpus_path}")
+        return
+    corpus = [
+        json.loads(line)
+        for line in corpus_path.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    labels = [
+        json.loads(line)
+        for line in labels_path.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    if len(corpus) != len(labels):
+        check(False, "корпус и разметка не выровнены для гейта источника")
+        return
+    from collections import defaultdict
+
+    groups: dict[tuple[str, str], list[int]] = defaultdict(list)
+    for corpus_row, label_row in zip(corpus, labels, strict=True):
+        provenance = corpus_row.get("provenance")
+        if isinstance(provenance, str):
+            try:
+                provenance = json.loads(provenance)
+            except ValueError:
+                provenance = {}
+        if isinstance(provenance, dict):
+            kind = str(provenance.get("kind", provenance))
+        else:
+            kind = str(provenance)
+        source = str(corpus_row.get("source"))
+        groups[(source, kind)].append(int(label_row["label"]))
+        groups[(source, "…")].append(int(label_row["label"]))
+
+    low, high = share - 0.2, share + 0.2
+    ok_all = True
+    report: list[str] = []
+    for (source, kind), group_labels in sorted(groups.items()):
+        if kind != "…" or len(group_labels) < 100:
+            continue
+        group_share = sum(group_labels) / len(group_labels)
+        in_band = low - 1e-9 <= group_share <= high + 1e-9
+        ok_all = ok_all and in_band
+        report.append(f"{source}:{group_share:.3f}{'' if in_band else '!'}")
+    check(ok_all, f"доли источников в полосе [{low:.2f}, {high:.2f}]: {report}")
+
+
 def _check_length_invariance(dataset, share: float) -> None:
     """F1-D6: ворота «длина не предсказывает метку».
 
@@ -283,6 +339,9 @@ def verify_config(model: str, model_dir: Path) -> None:
 
     # 5a. F1-D6: длина не должна определять метку.
     _check_length_invariance(dataset, share)
+
+    # 5b. F1-D7: источник не должен определять метку.
+    _check_source_invariance(model, model_dir, share)
 
     # 6. Стабильность двух чтений.
     reloaded = load_from_disk(str(model_dir))

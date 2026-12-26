@@ -104,9 +104,10 @@ probability's positive share lands in the 20–80% window:
   GigaChat3.1-10B-A1.8B, T-pro, Qwen3.5-9B for EN, and meno-lite-0.2,
   GigaChat3.1-10B-A1.8B and T-pro for RU). The generation prompts are recorded
   in the build scripts.
-- synthetic sentences that cover the score tails: agreement breaks and their
-  grammatical controls, word salads, templated short grammatical sentences
-  and clean short sentences.
+- synthetic sentences: agreement breaks with their grammatical controls, and
+  minimal agreement pairs — templated short sentences together with their
+  one-morpheme-broken variants (e.g. "The cat sleeps." / "The cat sleep.",
+  "Кот спит." / "Кот спят."), balanced by construction.
 
 ### Teachers and the combined label
 
@@ -148,6 +149,17 @@ majority class is trimmed until the bin's positive share lies within
 band, a two-sample Kolmogorov–Smirnov distance between the class length
 distributions below 0.10, and a log-length-only logistic regression not
 exceeding the base rate by more than 0.02.
+
+### Source invariance
+
+Deterministic synthetic tails are excluded: the synthetic block consists of
+balanced minimal agreement pairs, so no synthetic kind carries a near-constant
+label. The verifier gates on the balanced-corpus provenance: every source and
+every synthetic kind with at least 100 rows must keep its positive share
+within ±0.2 of the configuration's global share. The residual difference
+between the natural sources (Wikipedia sentences lean positive, LLM-summary
+sentences lean negative by roughly ±0.1) reflects genuine source quality and
+is a known property of the data, not a template shortcut.
 
 ## Limitations
 
@@ -203,10 +215,16 @@ def _entry(language: str, path: Path, seed: int) -> dict[str, str]:
 
 
 def collect_card_entries(seed: int) -> list[dict[str, str]]:
-    """Записи карточки для языков, чьи комбинированные метки найдены."""
+    """Записи карточки для языков, чьи комбинированные метки найдены.
+
+    Предпочитаются сбалансированные метки (F1-D6) — они и экспортируются в
+    датасет; до-балансировочный файл — только запасной вариант.
+    """
     entries: list[dict[str, str]] = []
     for language in ("ru", "en"):
-        path = Path(f"data/f1-corpora/{language}/{language}.labels.jsonl")
+        path = Path(f"data/f1-corpora/{language}/{language}.balanced.labels.jsonl")
+        if not path.exists():
+            path = Path(f"data/f1-corpora/{language}/{language}.labels.jsonl")
         if path.exists():
             entries.append(_entry(language, path, seed))
     return entries

@@ -249,6 +249,30 @@ A3 (packaging), F2 (the comparison that decides publication).
   max(share, 1 − share) + 0.02. The label signal that remains is
   lexico-syntactic by construction.
 
+## Decision (F1-D7): source hygiene — no deterministic synthetic tails (2026-12-26)
+
+- **Problem.** After D6, the label could be recovered from the text source.
+  Measured on the balanced corpora: EN word_salads 1.3% positive over 29 149
+  rows, clean_shorts and short_controls 100% positive; the synthetic share
+  overall was 0.095 (RU) / 0.288 (EN) against 0.658 / 0.631 global, and a
+  source-only classifier reached 0.673 (RU) / 0.715 (EN). Deterministic
+  tails are a shortcut for any order-aware model, and for TextCatBOW the
+  salads are pure label noise (a bag of words cannot see the shuffled order).
+- **Mechanism.** (1) `word_salads` and `clean_shorts` are removed from both
+  corpora. (2) The EN `short_controls` tail becomes `short_pairs`: the
+  templated short grammatical sentences are emitted together with their
+  minimal agreement-broken variants (one morpheme swapped, e.g. "The cat
+  sleeps." / "The cat sleep.", "Кот спит." / "Кот спят."), so the block is
+  balanced by construction and the signal is pure agreement morphology.
+  (3) The corpus build uses the pair generator; the agreement templates stay.
+- **Gate.** The verifier gains a source gate over the balanced corpus
+  provenance: every source (wikipedia / llm_summaries / synthetic) and every
+  synthetic kind with at least 100 rows must keep its positive share within
+  ±0.2 of the global share; smaller groups are exempt. The residual
+  difference between natural sources (wikipedia ≈ +0.1, llm_summaries
+  ≈ −0.05) reflects genuine source quality and is documented in the card as
+  a known property, not a template shortcut.
+
 ## Module contracts (scorers/train/)
 
 ```python
