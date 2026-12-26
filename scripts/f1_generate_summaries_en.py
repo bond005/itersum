@@ -22,12 +22,30 @@ import argparse
 import asyncio
 import hashlib
 import json
+import random
 import sys
 import time
+from dataclasses import replace
 from pathlib import Path
 
 from itersum.api import summarize_async
 from itersum.config import SummarizerConfig
+
+_TEMP_BUCKET_STEP = 0.05  # сетка бакетов: движок кэшируется по конфигу (api._engine)
+
+
+def draw_temperature(query: str, run_seed: int, lo: float, hi: float) -> float:
+    """Temperature ~ U[lo; hi] rounded to the 0.05 bucket grid.
+
+    Deterministic in (run_seed, query): a restart reproduces the same cache
+    key (the client cache is keyed by temperature as well). Rounding gives a
+    finite set of buckets — one cached engine per bucket instead of one per
+    request (the engine is cached per full config in api._engine).
+    """
+    raw = random.Random(f"{run_seed}:{query}").uniform(lo, hi)
+    buckets = round((hi - lo) / _TEMP_BUCKET_STEP)
+    steps = round((raw - lo) / _TEMP_BUCKET_STEP)
+    return round(lo + min(steps, buckets) * _TEMP_BUCKET_STEP, 2)
 
 EN_SYSTEM = (
     "State the main thesis of the text and briefly list what supports it."
@@ -80,22 +98,34 @@ def load_seen_queries(path: Path) -> set[str]:
 
 
 async def generate(
-    articles, config: SummarizerConfig, handle, total: int, seen: set[str], initial: int = 0
+    articles,
+    config: SummarizerConfig,
+    handle,
+    total: int,
+    seen: set[str],
+    initial: int = 0,
+    temp_range: tuple[float, float] | None = None,
+    run_seed: int = 42,
 ) -> int:
     count = initial
     consecutive = 0
     restart_rounds = 0
     last_success = time.monotonic()
-    pending: list[tuple[str, str]] = []
+    pending: list[tuple[str, str, float | None, SummarizerConfig]] = []
 
-    async def flush(batch: list[tuple[str, str]]) -> bool:
+    async def flush(batch: list[tuple[str, str, float | None, SummarizerConfig]]) -> bool:
         nonlocal count, consecutive, last_success, restart_rounds
-        texts = [text for _, text in batch]
+        queries = [f"{title}\n\n{text}" for title, text, _, _ in batch]
         results = await asyncio.gather(
-            *[summarize_async(text, config) for text in texts],
+            *(
+                summarize_async(query, call_cfg)
+                for query, (_, _, _, call_cfg) in zip(queries, batch, strict=True)
+            ),
             return_exceptions=True,
         )
-        for (title, text), result in zip(batch, results, strict=True):
+        for (_title, _text, temperature, _), query, result in zip(
+            batch, queries, results, strict=True
+        ):
             if isinstance(result, BaseException) or not getattr(result, "text", "").strip():
                 consecutive += 1
                 if consecutive >= _CONSECUTIVE_FAILURE_LIMIT:
@@ -113,17 +143,15 @@ async def generate(
                 continue
             consecutive = 0
             last_success = time.monotonic()
-            handle.write(
-                json.dumps(
-                    {
-                        "system": EN_SYSTEM,
-                        "query": f"{title}\n\n{text}",
-                        "response": result.text,
-                    },
-                    ensure_ascii=False,
-                )
-                + "\n"
-            )
+            record: dict[str, object] = {
+                "system": EN_SYSTEM,
+                "query": query,
+                "response": result.text,
+                "max_completion_tokens": config.max_completion_tokens,
+            }
+            if temperature is not None:
+                record["temperature"] = temperature
+            handle.write(json.dumps(record, ensure_ascii=False) + "\n")
             count += 1
             if count % 100 == 0:
                 print(f"generated {count}/{total}", flush=True)
@@ -133,7 +161,12 @@ async def generate(
         query = f"{title}\n\n{text}"
         if query in seen:
             continue
-        pending.append((title, text))
+        temperature: float | None = None
+        call_cfg = config
+        if temp_range is not None:
+            temperature = draw_temperature(query, run_seed, temp_range[0], temp_range[1])
+            call_cfg = replace(config, sampling_temperatures=(temperature,))
+        pending.append((title, text, temperature, call_cfg))
         if len(pending) >= _BATCH:
             if not await flush(pending):
                 print(f"aborting: {_CONSECUTIVE_FAILURE_LIMIT} consecutive failures", flush=True)
@@ -155,7 +188,27 @@ async def main() -> int:
     parser.add_argument("--articles", type=int, default=3_000)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--out", required=True)
+    parser.add_argument(
+        "--temp-lo",
+        type=float,
+        default=None,
+        help="lower bound of the uniform per-request temperature (with --temp-h)",
+    )
+    parser.add_argument(
+        "--temp-h",
+        type=float,
+        default=None,
+        help="upper bound of the uniform per-request temperature (with --temp-lo)",
+    )
     args = parser.parse_args()
+
+    if (args.temp_lo is None) != (args.temp_h is None):
+        parser.error("--temp-lo and --temp-h must be given together")
+    if args.temp_lo is not None and not (0.0 < args.temp_lo <= args.temp_h):
+        parser.error("--temp-lo must satisfy 0 < lo <= hi")
+    temp_range = (
+        None if args.temp_lo is None else (args.temp_lo, args.temp_h)
+    )
 
     config = SummarizerConfig.from_json(json.loads(Path(args.config).read_text()))
     out_path = Path(args.out)
@@ -170,6 +223,7 @@ async def main() -> int:
             count = await generate(
                 stream_articles(args.articles, args.seed), config, handle,
                 args.articles, seen, initial=existing,
+                temp_range=temp_range, run_seed=args.seed,
             )
         except Exception as exc:  # noqa: BLE001 - сбой стрима: финиш с частичным результатом
             print(f"stream failed ({exc!r}); finishing with what was generated", flush=True)
@@ -191,6 +245,8 @@ async def main() -> int:
         "source_revision": "20231101.en",
         "sha256": digest,
     }
+    if temp_range is not None:
+        meta["temp_range"] = [temp_range[0], temp_range[1]]
     Path(str(out_path) + ".meta.json").write_text(
         json.dumps(meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )

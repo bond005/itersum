@@ -593,6 +593,30 @@ A3 (packaging), F2 (the comparison that decides publication).
   seed and the verifier gates are unchanged; the seed may need re-searching
   for the new ratio.
 
+## Decision (F1-D15): completion-budget scenario grid and per-request temperature (2026-12-26)
+
+- **Scenario grid.** The runtime distribution of candidate texts depends on
+  `max_completion_tokens` (a generation hitting the budget is cut
+  mid-sentence). The augmentation corpora model three scenarios:
+  **512** (the library default of `SummarizerConfig`), **1024** (the
+  canonical run) and **2048**. Per the maintainer's choice the scenarios are
+  *separate generation runs* (independent samples per scenario), not
+  post-hoc prefix truncation; outputs land in
+  `summary_responses_<lang>_<model>.b<budget>.jsonl` files. Measured
+  truncation shares at 1024 (server tokenizers, count == 1024):
+  ruadapt RU 9.0%, ruadapt EN 27.5%, meno RU 0.2%, meno EN 0.1%.
+- **Per-request temperature ~ U[0.7; 1.2]** for every new run (maintainer's
+  request, for diversity of the quality tail). The draw is deterministic in
+  `(run_seed, query)` so restarts reproduce cache keys (the client cache is
+  keyed by temperature too). Since the engine is cached per full config
+  (`api._engine`), the drawn value is rounded to a **0.05 bucket grid**
+  (11 buckets) — one cached engine per bucket instead of one per request.
+  Each record stores `temperature` and `max_completion_tokens`; the
+  provenance sidecar stores `temp_range`.
+- **Volumes per (language, model):** ~10k at 1024 (seeds 42/43) + ~5k at 512
+  (seed 44) + ~5k at 2048 (seed 45). The dataset rebuild (F1-D14 ratio)
+  samples the scenario mix; the mix proportions are a build-time parameter.
+
 ## Module contracts (scorers/train/)
 
 ```python
