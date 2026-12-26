@@ -29,6 +29,15 @@ from train.label import check_positive_share, positive_share
 
 _SPLIT_NAMES = ("train", "validation", "test")
 
+# Базовые CPU-пайплайны (F1-D9): обученный токенизатор и парсерная/сентерная
+# сегментация предложений. lg исключены гейтом размера F2 (≤ 50 МБ): их
+# floret-векторы — мёртвый груз для TextCatBOW. Версии закрепляются при
+# установке в venv обучения и записываются в метаданные модели.
+_BASE_MODELS: dict[str, str] = {
+    "ru": "ru_core_news_sm",
+    "en": "en_core_web_sm",
+}
+
 # Учителя, чьи вероятности вошли в разметку (F1-D3: комбинация двух учителей
 # на язык). Ревизии моделей записываются в метаданные обучаемой модели.
 _TEACHERS: dict[str, dict[str, dict[str, str]]] = {
@@ -152,34 +161,49 @@ def validate_records(records: list[dict[str, object]]) -> None:
 
 
 def _build_pipeline(language: str) -> Any:
-    """Пустой пайплайн языка + textcat TextCatBOW (exclusive classes, F1-D9)."""
+    """Базовый CPU-пайплайн + textcat TextCatBOW (exclusive classes, F1-D9).
+
+    База — обученная модель (``_BASE_MODELS``), а не ``spacy.blank``:
+    токенизатор и sentencizer нужны контракту применения F1-D4. Базовые
+    компоненты при обучении заморожены (см. ``_run_training``).
+    """
     import spacy  # type: ignore[import-not-found]  # ленивый импорт: обучение в отдельном venv
 
     negative, positive = label_names(language)
-    nlp = spacy.blank(language)
-    textcat = nlp.add_pipe(
-        "textcat",
-        config={
-            "model": {
-                "@architectures": "spacy.TextCatBOW.v3",
-                "exclusive_classes": True,
-                "ngram_size": 1,
-                "no_output_layer": False,
-                "nO": None,
-            }
-        },
-    )
-    textcat.add_label(negative)  # индекс 0
-    textcat.add_label(positive)  # индекс 1
+    nlp = spacy.load(_BASE_MODELS[language])
+    if "textcat" in nlp.pipe_names:
+        textcat = nlp.get_pipe("textcat")
+    else:
+        textcat = nlp.add_pipe(
+            "textcat",
+            config={
+                "model": {
+                    "@architectures": "spacy.TextCatBOW.v3",
+                    "exclusive_classes": True,
+                    "ngram_size": 1,
+                    "no_output_layer": False,
+                    "nO": None,
+                }
+            },
+        )
+    if negative not in textcat.labels:
+        textcat.add_label(negative)  # индекс 0
+    if positive not in textcat.labels:
+        textcat.add_label(positive)  # индекс 1
     return nlp
 
 
 def _run_training(nlp: Any, train_records: list[dict[str, object]], config: TrainingConfig) -> None:
     """Детерминированный цикл обучения на Example (F1-D9).
 
-    Перемешивание эпох — от ``random.Random(train_seed + epoch)``; мини-батчи —
-    ``spacy.util.minibatch`` с ростом. Реальные веса побайтно воспроизводимы,
-    если вызывающая сторона засеяла numpy/random (см. docstring модуля).
+    Обновляется только ``textcat`` — базовые компоненты заморожены через
+    ``select_pipes`` (программный эквивалент ``frozen_components`` из
+    конфига ``spacy train``; сверено с доками v3). Оптимизатор — из
+    ``nlp.initialize(get_examples=...)`` (канонический v3 API; веса
+    инициализированных компонентов не сбрасываются). Перемешивание эпох — от
+    ``random.Random(train_seed + epoch)``; мини-батчи — ``spacy.util.minibatch``
+    с ростом. Реальные веса побайтно воспроизводимы, если вызывающая сторона
+    засеяла numpy/random (см. docstring модуля).
     """
     from spacy.training import Example  # type: ignore[import-not-found]
     from spacy.util import compounding, minibatch  # type: ignore[import-not-found]
@@ -197,16 +221,17 @@ def _run_training(nlp: Any, train_records: list[dict[str, object]], config: Trai
         )
         for record in train_records
     ]
-    optimizer = nlp.begin_training()
-    for epoch in range(config.iterations):
-        order = list(range(len(examples)))
-        random.Random(config.train_seed + epoch).shuffle(order)
-        batches = minibatch(
-            [examples[i] for i in order],
-            size=compounding(config.min_batch, config.max_batch, 1.001),
-        )
-        for batch in batches:
-            nlp.update(batch, sgd=optimizer, drop=config.dropout)
+    optimizer = nlp.initialize(get_examples=lambda: examples)
+    with nlp.select_pipes(enable=["textcat"]):
+        for epoch in range(config.iterations):
+            order = list(range(len(examples)))
+            random.Random(config.train_seed + epoch).shuffle(order)
+            batches = minibatch(
+                [examples[i] for i in order],
+                size=compounding(config.min_batch, config.max_batch, 1.001),
+            )
+            for batch in batches:
+                nlp.update(batch, sgd=optimizer, drop=config.dropout)
 
 
 def _sklearn_isotonic() -> Any:
@@ -252,11 +277,21 @@ def _spacy_version() -> str:
     return str(spacy.__version__)
 
 
+def _base_model_info(language: str, nlp: Any) -> dict[str, str]:
+    """Имя и версия загруженной базовой модели из её метаданных."""
+    meta = getattr(nlp, "meta", None) or {}
+    return {
+        "name": str(meta.get("name", _BASE_MODELS[language])),
+        "version": str(meta.get("version", "unknown")),
+    }
+
+
 def build_metadata(
     config: TrainingConfig,
     splits: dict[str, tuple[dict[str, object], ...]],
     calibration: dict[str, object],
     label_sha256: str,
+    base_model: dict[str, str],
 ) -> dict[str, object]:
     """Метаданные модели (F1-D9): версии, seed, хэши, учителя, провенанс.
 
@@ -283,6 +318,7 @@ def build_metadata(
             "local_label_sha256": label_sha256,
         },
         "teachers": _TEACHERS[config.language],
+        "base_model": base_model,
         "positive_share": {
             "train": share(splits["train"]),
             "validation": share(splits["validation"]),
@@ -352,6 +388,8 @@ def train_student(
     nlp = _build_pipeline(config.language)
     _run_training(nlp, list(splits["train"]), config)
     calibration = _fit_calibration(nlp, list(splits["validation"]), config.language)
-    metadata = build_metadata(config, splits, calibration, label_sha256)
+    metadata = build_metadata(
+        config, splits, calibration, label_sha256, _base_model_info(config.language, nlp)
+    )
     _write_artifacts(nlp, calibration, metadata, Path(out_dir))
     return Path(out_dir)

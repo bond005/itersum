@@ -74,6 +74,7 @@ class FakeNlp:
         self.scores = scores or {}
         self.trained: bool = False
         self.to_disk_path: Path | None = None
+        self.meta: dict[str, str] = {"name": "fake_model", "version": "0.0.0"}
 
     def begin_training(self) -> object:
         return object()
@@ -250,6 +251,7 @@ def test_train_student_writes_artifacts(fake_pipeline: FakeNlp, tmp_path: Path) 
     metadata = json.loads((out / "metadata.json").read_text(encoding="utf-8"))
     assert metadata["language"] == _RU
     assert metadata["label_names"] == ["unacceptable", "acceptable"]
+    assert metadata["base_model"] == {"name": "fake_model", "version": "0.0.0"}
     assert metadata["dataset"]["revision"] == "abc123"
     assert (
         metadata["dataset"]["local_label_sha256"]

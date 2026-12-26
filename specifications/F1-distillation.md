@@ -321,14 +321,24 @@ A3 (packaging), F2 (the comparison that decides publication).
 ## Decision (F1-D9): spaCy training, calibration and wheel packaging (2026-12-26)
 
 - **Environment.** A dedicated CPU venv (`f1-spacy-venv`) with Python 3.12
-  and a pinned spaCy 3.x; the exact version lands in the model metadata. The
+  and a pinned spaCy 3.x; the exact version lands in the model metadata.
+  The base pipelines `en_core_web_sm` / `ru_core_news_sm` are installed in
+  the training venv with their exact versions recorded in metadata. The
   project venv stays spaCy-free; `scorers/train/train.py` imports spaCy and
   sklearn lazily, so the offline suite runs without them.
-- **Pipeline.** `spacy.blank(lang)` + `textcat` with the TextCatBOW
-  architecture (`exclusive_classes = true`, `ngram_size = 1`): a tokenizer +
-  textcat pipeline in the F1-D4 format, no downloaded models. Label indices
-  mirror the published ClassLabel order: 0 = `unacceptable`,
-  1 = `acceptable`.
+- **Pipeline.** The base is an existing trained CPU pipeline, not
+  `spacy.blank`: `en_core_web_sm` (EN) / `ru_core_news_sm` (RU) — trained
+  tokenizer and parser/senter sentence segmentation for the F1-D4
+  deployment contract, MIT license, ~13/16 MB. The `lg` pipelines are
+  **excluded by the F2 50 MB size gate**: their floret vectors (~430–560
+  MB) are dead weight for TextCatBOW, which never reads vectors. A `textcat`
+  component is added programmatically on top (TextCatBOW architecture,
+  `exclusive_classes = true`, `ngram_size = 1`); label indices mirror the
+  published ClassLabel order: 0 = `unacceptable`, 1 = `acceptable`. The
+  base model name and its exact pinned version are recorded in the model
+  metadata. During training all base components stay frozen
+  (`nlp.select_pipes(enable=["textcat"])`); calibration and F2 scoring run
+  the full pipeline (the sentencizer is needed there).
 - **Data and splits.** Input: the public dataset `bond005/accept`
   (`datasets.load_dataset("bond005/accept", "ru"|"en")`), loaded
   script-less with the dataset revision pinned; training consumes exactly
@@ -342,10 +352,21 @@ A3 (packaging), F2 (the comparison that decides publication).
 - **Training loop.** Programmatic spaCy training over `Example`s,
   deterministic: a fixed per-language seed, minibatch compounding 64 → 512,
   10 iterations, dropout 0.0 (TextCatBOW needs no further regularization
-  beyond BOW hashing; the settings are recorded in metadata). The
-  positive-share gate (`check_positive_share`) runs on the train split
-  before training: outside the window the run aborts with a clear error,
-  nothing is trained.
+  beyond BOW hashing; the settings are recorded in metadata). The base
+  components are frozen with `nlp.select_pipes(enable=["textcat"])` — the
+  programmatic equivalent of the config-level `frozen_components` used by
+  the `spacy train` CLI (verified against the spaCy v3 docs, 2026-12-26:
+  disabled pipes leave `nlp.pipeline`, so `nlp.update()` never touches
+  them; `frozen_components` is a `[training]`-config option and does not
+  apply to a hand-written loop). The optimizer comes from
+  `nlp.initialize(get_examples=...)` — the canonical v3 API that returns
+  the optimizer and never resets the weights of already-initialized
+  components (`begin_training` is the pre-v3 name). During training the
+  frozen components do not run at all: TextCatBOW consumes only tokenization
+  (`nlp.make_doc`), so their predictions are not needed. The positive-share
+  gate (`check_positive_share`) runs on the train split before training:
+  outside the window the run aborts with a clear error, nothing is
+  trained.
 - **Calibration.** The trained student scores the calibration split;
   isotonic regression (sklearn, `out_of_bounds="clip"`) maps the raw
   `doc.cats["acceptable"]` score to the teacher probability `p` from the
