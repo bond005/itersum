@@ -53,7 +53,7 @@ class TestFieldValidation:
         with pytest.raises(InvalidConfigError, match="max_completion_tokens"):
             make_config(max_completion_tokens=63)
         with pytest.raises(InvalidConfigError, match="max_completion_tokens"):
-            make_config(max_completion_tokens=4097)
+            make_config(max_completion_tokens=8193)
 
     def test_overlap_ratio_boundaries(self) -> None:
         make_config(overlap_ratio=0.25)

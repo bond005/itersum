@@ -161,7 +161,7 @@ class SummarizerConfig:
 
     def _validate(self) -> None:
         _check_int("max_input_tokens", self.max_input_tokens, 1024, 1_000_000_000)
-        _check_int("max_completion_tokens", self.max_completion_tokens, 64, 4096)
+        _check_int("max_completion_tokens", self.max_completion_tokens, 64, 8192)
         _check_float("overlap_ratio", self.overlap_ratio, minimum=0.0, maximum=0.25)
         _check_int("max_depth", self.max_depth, 1, 32)
         _check_int("n_candidates", self.n_candidates, 1, 8)

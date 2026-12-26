@@ -27,7 +27,7 @@
 | Поле | Тип | По умолчанию | Ограничение |
 |---|---|---|---|
 | `max_input_tokens` | int | обязательное | ≥ 1024 |
-| `max_completion_tokens` | int | 512 | 64–4096 |
+| `max_completion_tokens` | int | 512 | 64–8192 |
 | `overlap_ratio` | float | 0.1 | 0.0–0.25 |
 | `max_depth` | int | 8 | 1–32 |
 | `n_candidates` | int | 3 | 1–8; 1 отключает скоринг |
