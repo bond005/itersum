@@ -188,6 +188,22 @@ class TestUsableBoundary:
             language="auto",
         )
 
+    def test_from_json_defaults_tokenizer_name_to_none(self) -> None:
+        # Мутант None->True у get("tokenizer.name", None) меняет дефолт для
+        # JSON без ключа tokenizer.name; тест фиксирует None.
+        data = {"max_input_tokens": 2048, "client.model": "gpt-4o-mini"}
+        cfg = SummarizerConfig.from_json(data)
+        assert cfg.tokenizer.name is None
+
+    def test_prompt_lang_selects_the_language_scaffold(self) -> None:
+        # Мутант If->If_False в payload_usable прячет ветку prompt_lang:
+        # usable для prompt_lang="ru" должен считаться по RU-шаблонам.
+        ru_usable = make_config(prompt_lang="ru").payload_usable()
+        en_usable = make_config(prompt_lang="en").payload_usable()
+        auto_usable = make_config(language="auto").payload_usable()
+        assert ru_usable == auto_usable  # RU-шаблоны длиннее, авто берёт минимум
+        assert ru_usable <= en_usable
+
     def test_small_max_input_with_large_completion_raises_usable(self) -> None:
         with pytest.raises(InvalidConfigError, match="usable"):
             make_config(max_input_tokens=1024, max_completion_tokens=4096)

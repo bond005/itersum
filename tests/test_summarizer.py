@@ -120,18 +120,29 @@ class TestSinglePass:
 
     async def test_compression_equality_boundary_breaks_silently(self) -> None:
         # Мутант `<` вместо `<=` в `if merged_tokens <= usable` меняет поведение
-        # ровно на равенстве: появляется предупреждение о застое сжатия. Вход
-        # длиннее usable (два чанка), оба листа возвращают один и тот же текст A,
-        # и бинарным поиском подгоняем count("[1] A\n\n[2] A") == usable.
+        # ровно на равенстве: под мутантом появляется предупреждение о застое
+        # сжатия и лишние фолды. Число чанков k определяем сухим прогоном
+        # (планировщик зависит только от входа), затем бинарным поиском
+        # подгоняем ответ A так, чтобы count("[1] A\n\n…[k] A") == usable.
         from itersum.infra.tokens import TokenCounter
 
         counter = TokenCounter(model_name="gpt-4o-mini")
         config = make_engine_config()
         usable = config.payload_usable(counter)
+        input_text = "слово. " * 900  # > usable: несколько чанков
+
+        async def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(200, json=chat_body("x"))
+
+        client = CachedAsyncOpenAI(config.client, http_client=make_transport(handler))
+        engine = IterativeSummarizer(config, client=client)
+        dry = await engine.summarize(input_text)
+        k = dry.usage.requests - 1  # минус финальный запрос
 
         def merged_count(a_words: int) -> int:
             a = "слово " * a_words
-            return counter.count(f"[1] {a}\n\n[2] {a}")
+            merged = "\n\n".join(f"[{i + 1}] {a}" for i in range(k))
+            return counter.count(merged)
 
         low, high = 1, 2000
         while low < high:
@@ -141,17 +152,17 @@ class TestSinglePass:
             else:
                 low = mid + 1
         summary = "слово " * low
-        assert counter.count(f"[1] {summary}\n\n[2] {summary}") == usable
+        merged = "\n\n".join(f"[{i + 1}] {summary}" for i in range(k))
+        assert counter.count(merged) == usable
 
-        input_text = "слово. " * 700  # гарантированно больше usable -> два чанка
-
-        async def handler(request: httpx.Request) -> httpx.Response:
+        async def full_handler(request: httpx.Request) -> httpx.Response:
             return httpx.Response(200, json=chat_body(summary))
 
-        client = CachedAsyncOpenAI(config.client, http_client=make_transport(handler))
+        client = CachedAsyncOpenAI(config.client, http_client=make_transport(full_handler))
         engine = IterativeSummarizer(config, client=client)
         result = await engine.summarize(input_text)
         assert result.warnings == []
+        assert result.usage.requests == k + 1  # один уровень + финал, без лишних фолдов
 
     async def test_final_candidate_scores_are_reported(
         self, monkeypatch: pytest.MonkeyPatch
