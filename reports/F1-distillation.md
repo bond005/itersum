@@ -130,4 +130,17 @@ sample before full labeling (20–80% window).
   revision `5f4cda33…f58a` of `bond005/accept`. Cosmetic warning recorded:
   spaCy `[W036]` from the base pipeline's attribute ruler (no patterns) —
   does not affect the textcat.
-- Next: full training (ru, en), calibration, packaging, F2 comparison.
+- 2026-12-26 (F1-D10, input-type balance): the dataset configs were
+  rebalanced 1:1 by input type — the sentence share is deterministically
+  downsampled to the summary share's size (ru 31 966 / 31 966, en 5 081 /
+  5 081 rows). Balance seeds 20261226–20261230 failed verifier gates (the
+  source-band edge for `llm_summaries`, the Bernoulli consistency check on
+  the small EN sample, a short length bin); **20261231 passes every gate**
+  for both languages and is the recorded seed. The dataset is republished
+  (new pinned revision), the card gains a "sentences / summaries" column,
+  and both students are retrained on it — the earlier imbalanced RU student
+  is superseded. Ordering note: the first balanced push happened before
+  local verification and had to be redone; the verified order is now
+  build → verify → push (the project rule).
+- Next: pack the wheels from the retrained students, install them into the
+  training venv, run the F2 comparison, write the F2 report.
