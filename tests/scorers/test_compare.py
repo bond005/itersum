@@ -158,6 +158,18 @@ def test_verdict_boundaries() -> None:
 
 def test_channel_by_size() -> None:
     records = make_records(10)
+    # канал выбирает размер КОЛЕСА (лимит PyPI — на файл), а не каталога модели
+    report = evaluate(
+        "en",
+        records,
+        scores_of(records),
+        wheel_mb=41.0,
+        model_mb=105.0,
+        throughput_sent_per_min=30_000.0,
+        seed_a=1,
+        seed_b=2,
+    )
+    assert report.channel == "pypi"
     report = evaluate(
         "en",
         records,

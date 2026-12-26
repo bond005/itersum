@@ -181,7 +181,7 @@ def evaluate(
         failed.append("pair_accuracy")
     if rho < THRESHOLDS["rho"]:
         failed.append("rho")
-    fits_pypi = wheel_mb <= PYPI_FILE_LIMIT_MB and model_mb <= PYPI_FILE_LIMIT_MB
+    fits_pypi = wheel_mb <= PYPI_FILE_LIMIT_MB
     channel = "pypi" if fits_pypi else "github"
     return CompareReport(
         language=language,
