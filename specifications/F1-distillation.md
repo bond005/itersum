@@ -318,6 +318,73 @@ A3 (packaging), F2 (the comparison that decides publication).
 - **Superseded.** D6's flat per-bin band and the 60-word cap no longer apply
   to the whole dataset; they govern the sentence share.
 
+## Decision (F1-D9): spaCy training, calibration and wheel packaging (2026-12-26)
+
+- **Environment.** A dedicated CPU venv (`f1-spacy-venv`) with Python 3.12
+  and a pinned spaCy 3.x; the exact version lands in the model metadata. The
+  project venv stays spaCy-free; `scorers/train/train.py` imports spaCy and
+  sklearn lazily, so the offline suite runs without them.
+- **Pipeline.** `spacy.blank(lang)` + `textcat` with the TextCatBOW
+  architecture (`exclusive_classes = true`, `ngram_size = 1`): a tokenizer +
+  textcat pipeline in the F1-D4 format, no downloaded models. Label indices
+  mirror the published ClassLabel order: 0 = `unacceptable`,
+  1 = `acceptable`.
+- **Data and splits.** Input: the public dataset `bond005/accept`
+  (`datasets.load_dataset("bond005/accept", "ru"|"en")`), loaded
+  script-less with the dataset revision pinned; training consumes exactly
+  the published rows. Splits are the dataset's own: `train` (80%) for
+  training, `validation` (10%) for the calibration fit, `test` (10%)
+  reserved for F2. The local balanced label file
+  (`data/f1-corpora/{ru,en}/{ru,en}.balanced.labels.jsonl`) is **not** the
+  training input — it stays the F2 diagnostics source (`p_grammar`,
+  `p_readability` are not published); its sha256 is recorded in the model
+  metadata for traceability.
+- **Training loop.** Programmatic spaCy training over `Example`s,
+  deterministic: a fixed per-language seed, minibatch compounding 64 → 512,
+  10 iterations, dropout 0.0 (TextCatBOW needs no further regularization
+  beyond BOW hashing; the settings are recorded in metadata). The
+  positive-share gate (`check_positive_share`) runs on the train split
+  before training: outside the window the run aborts with a clear error,
+  nothing is trained.
+- **Calibration.** The trained student scores the calibration split;
+  isotonic regression (sklearn, `out_of_bounds="clip"`) maps the raw
+  `doc.cats["acceptable"]` score to the teacher probability `p` from the
+  label file. The mapping is stored as JSON arrays (`kind = "isotonic"`,
+  `x`/`y` = fitted thresholds/values) and applied at runtime by linear
+  interpolation (`np.interp`): monotone by construction, no sklearn
+  artifact ships in the wheel.
+- **Metadata.** `metadata.json` per model: language, label names, label
+  seed (42, from the dataset card), the pinned dataset revision, training
+  seed, spaCy and Python versions, the dataset config (`bond005/accept`,
+  `ru`/`en`) and the sha256 of the local label file (F2 diagnostics),
+  teacher revisions (the D2/D3 registry), positive share per split,
+  training hyperparameters, calibration kind and split sizes, and the
+  provenance block (Wikipedia dump revision, license notes) from the
+  dataset card. At package time the model directory is hashed and the
+  sha256 is recorded in the metadata copy inside the wheel (F1 acceptance:
+  dataset and weight hashes).
+- **Packaging.** `scorers/ru/` and `scorers/en/` become wheel sources for
+  `itersum-scorers-ru` / `itersum-scorers-en` (hatchling, the main project's
+  style): one package per language exposing `load()` (bundled spaCy pipeline
+  + calibration + metadata) and the model data. The wheel version defaults
+  to the itersum version; `pack.py --version` overrides. Packing copies the
+  trained artifacts into the package directory, writes `pyproject.toml` if
+  absent, builds the wheel and prints its path and sha256.
+- **Determinism gate.** The offline suite verifies the training loop is
+  seed-driven (a fake pipeline receives identical calls and yields identical
+  artifacts for identical inputs). The real gate: a 5 000-sentence smoke
+  training is run twice and must produce byte-identical model weights; the
+  smoke result and its hash go into the F1 report.
+- **F2 harness.** `scorers/compare.py` (details in the F2 spec): loads the
+  packaged student and the teacher probabilities from the local label files
+  (acceptance split only), computes size, single-thread throughput (spaCy
+  batch, batch size 64, warmup excluded), pair accuracy of the student's
+  thresholded calibrated probability (≥ 0.5 → acceptable) against a fresh
+  Bernoulli draw (new seed, recorded — never the training labels), teacher
+  self-agreement (two independent draws), and Spearman ρ between the teacher
+  `p` and the calibrated student probability; prints the numbers and a
+  PASS/FAIL verdict per the F2 thresholds.
+
 ## Module contracts (scorers/train/)
 
 ```python
@@ -354,6 +421,13 @@ def build_package(model, trained, metadata) -> Path      # wheel для PyPI
 - Empty or whitespace-only sentences are dropped before labeling and counted.
 - The positive-share check fails repeatedly → the model is reported as
   not-ready, never silently trained.
+- Training failures: missing label file, empty train split after the hash
+  assignment, or non-binary labels abort before any spaCy call; a
+  calibration split too small for isotonic fitting (fewer than two distinct
+  raw scores) is reported and aborts calibration, not silently skipped.
+- Packaging: a missing model directory or calibration/metadata file fails
+  the build with a clear message; the wheel is built only from the recorded
+  artifact hashes (no live directory sniffing after training).
 - The RU-grammar gate: any attempt to build `grammar_ru` without the recorded
   license-evidence section in the F1 report fails with a clear message (like
   `run_med_eval.py`'s `--allow-mimic`).
@@ -373,6 +447,18 @@ def build_package(model, trained, metadata) -> Path      # wheel для PyPI
 5. Readability mapping: `s=20 → P=0`, `s=1 → P=1`, monotone between.
 6. Packager: the wheel contains the model, the calibration mapping and the
    metadata; the metadata hash matches the corpus hash recorded at build time.
+7. Training: empty records, labels outside {0, 1} or an unknown language
+   raise `InvalidConfigError` before any spaCy call; a train split whose
+   positive share leaves the 20–80% window aborts without training.
+8. Calibration: the fitted mapping is monotone, stays within [0, 1] and
+   reproduces the teacher `p` exactly when the student raw score is already
+   affine in `p` (fake scores).
+9. Determinism: two trainings over the same records with the same seeds call
+   the fake pipeline identically and write byte-identical artifacts.
+10. F2 harness: identical vectors → pair accuracy 1.0; a constant student vs
+    a balanced teacher → ≈ 0.5 (seeded); ρ = 1.0 on perfect monotone pairs,
+    −1.0 on reversed; numbers at exactly the thresholds pass, one below
+    fails; an oversized dummy wheel fails the size gate.
 
 ## Acceptance (PLAN F1)
 

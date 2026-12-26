@@ -98,6 +98,18 @@ warn_unused_ignores = false
 module = ["bert_score", "bert_score.*", "rouge_score", "rouge_score.*", "lm_eval", "lm_eval.*", "pyarrow", "pyarrow.*", "snowballstemmer"]
 ignore_missing_imports = true
 
+# The F1 training workspace imports spaCy/sklearn/datasets lazily (optional
+# untyped third-party packages): with them installed the imports are fine,
+# without them the [import-not-found] guards are required. The warn_unused
+# ignores exception mirrors the scoring modules' one for the same reason.
+[[tool.mypy.overrides]]
+module = ["spacy", "spacy.*", "sklearn", "sklearn.*", "datasets", "datasets.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["train.label", "train.train"]
+warn_unused_ignores = false
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src", "scorers"]

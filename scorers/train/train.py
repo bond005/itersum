@@ -1,0 +1,357 @@
+"""F1: обучение spaCy TextCatBOW, изотоническая калибровка и метаданные (F1-D9).
+
+Вход обучения — публичный датасет ``bond005/accept`` (F1-D8), загружаемый
+штатными средствами Hugging Face Datasets с закреплённой ревизией; сплиты —
+собственные сплиты датасета: ``train`` для обучения, ``validation`` для
+подгонки калибровки, ``test`` — резерв F2. Пайплайн: ``spacy.blank(lang)`` +
+``textcat`` (TextCatBOW, exclusive classes) — токенизатор + textcat в формате
+F1-D4, без скачиваемых моделей. Метки: индекс 0 = ``unacceptable``,
+1 = ``acceptable`` (порядок ClassLabel датасета). Обучение программное,
+детерминированное (фиксированные seed, мини-батчи с ростом 64 → 512); для
+побайтовой воспроизводимости реальных весов вызывающая сторона должна засеять
+``random`` и ``numpy`` перед вызовом (это делает ``scripts/f1_train.py``).
+spaCy и sklearn импортируются лениво — офлайн-набор работает без них.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import platform
+import random
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, cast
+
+from itersum.exceptions import InvalidConfigError
+from train.hf_export import label_names
+from train.label import check_positive_share, positive_share
+
+_SPLIT_NAMES = ("train", "validation", "test")
+
+# Учителя, чьи вероятности вошли в разметку (F1-D3: комбинация двух учителей
+# на язык). Ревизии моделей записываются в метаданные обучаемой модели.
+_TEACHERS: dict[str, dict[str, dict[str, str]]] = {
+    "ru": {
+        "grammar": {
+            "model": "s-nlp/ruRoberta-large-RuCoLa-v1",
+            "positive": "acceptable",
+        },
+        "readability": {
+            "model": "proxy (D3 mean sentence length, long-word share, lexical diversity)"
+        },
+    },
+    "en": {
+        "grammar": {
+            "model": "agentlans/snowflake-arctic-xs-grammar-classifier",
+            "positive": "grammatical",
+        },
+        "readability": {"model": "agentlans/deberta-v3-base-readability-v2"},
+    },
+}
+
+_PIPE_BATCH = 64
+
+
+@dataclass(frozen=True)
+class TrainingConfig:
+    """Настройки обучения студента качества (F1-D9)."""
+
+    language: str = "ru"
+    dataset_revision: str | None = None  # закреплённая ревизия bond005/accept
+    label_seed: int = 42  # seed разметки Бернулли (из карточки датасета)
+    train_seed: int = 20261226  # seed перемешивания эпох
+    iterations: int = 10
+    min_batch: int = 64
+    max_batch: int = 512
+    dropout: float = 0.0
+    provenance: dict[str, object] = field(default_factory=dict)
+
+
+def _validate_config(config: TrainingConfig) -> None:
+    if config.language not in ("ru", "en"):
+        raise InvalidConfigError(
+            f"train_student: unknown language {config.language!r}; expected ru or en"
+        )
+    if config.iterations < 1:
+        raise InvalidConfigError(f"train_student: iterations must be >= 1, got {config.iterations}")
+    if not 1 <= config.min_batch <= config.max_batch:
+        raise InvalidConfigError(
+            "train_student: min_batch must satisfy 1 <= min_batch <= max_batch, "
+            f"got {config.min_batch} / {config.max_batch}"
+        )
+    if not 0.0 <= config.dropout <= 0.5:
+        raise InvalidConfigError(
+            f"train_student: dropout must be within [0, 0.5], got {config.dropout}"
+        )
+    for name in ("label_seed", "train_seed"):
+        if getattr(config, name) < 0:
+            raise InvalidConfigError(
+                f"train_student: seed {name} must be >= 0, got {getattr(config, name)}"
+            )
+
+
+def records_from_splits(
+    train: list[dict[str, object]],
+    validation: list[dict[str, object]],
+    test: list[dict[str, object]],
+) -> list[dict[str, object]]:
+    """Слить строки датасета, пометив каждую её сплитом (train/validation/test).
+
+    Порядок сохраняется: train, затем validation, затем test — как сплиты
+    DatasetDict ``bond005/accept``. Чистая функция, testable без ``datasets``.
+    """
+    records: list[dict[str, object]] = []
+    for name, group in zip(_SPLIT_NAMES, (train, validation, test), strict=True):
+        for row in group:
+            records.append(dict(row, split=name))
+    return records
+
+
+def load_dataset_records(
+    language: str,
+    revision: str | None = None,
+    dataset_name: str = "bond005/accept",
+) -> list[dict[str, object]]:
+    """Штатная загрузка датасета через Hugging Face Datasets (F1-D9).
+
+    Возвращает записи с полем ``split``; ``revision`` закрепляет версию данных.
+    ``datasets`` импортируется лениво — офлайн-набор его не требует.
+    """
+    from datasets import load_dataset  # type: ignore[import-not-found]
+
+    dataset = load_dataset(dataset_name, language, revision=revision)
+    return records_from_splits(
+        [dict(row) for row in dataset["train"]],
+        [dict(row) for row in dataset["validation"]],
+        [dict(row) for row in dataset["test"]],
+    )
+
+
+def validate_records(records: list[dict[str, object]]) -> None:
+    """Проверить записи разметки до любых вызовов spaCy (F1-D9, пример 7)."""
+    if not records:
+        raise InvalidConfigError("validate_records: the record list is empty")
+    for index, record in enumerate(records):
+        text = record.get("text")
+        if not isinstance(text, str) or not text.strip():
+            raise InvalidConfigError(f"validate_records: record {index} lacks a non-empty text")
+        for name in ("p", "label", "split"):
+            if name not in record:
+                raise InvalidConfigError(f"validate_records: record {index} lacks field {name}")
+        probability = record["p"]
+        if not isinstance(probability, (int, float)) or not 0.0 <= float(probability) <= 1.0:
+            raise InvalidConfigError(f"validate_records: record {index} has p outside [0, 1]")
+        label = record["label"]
+        if label not in (0, 1):
+            raise InvalidConfigError(f"validate_records: record {index} has label outside {{0, 1}}")
+        if record["split"] not in _SPLIT_NAMES:
+            raise InvalidConfigError(
+                f"validate_records: record {index} has split outside {_SPLIT_NAMES}"
+            )
+
+
+def _build_pipeline(language: str) -> Any:
+    """Пустой пайплайн языка + textcat TextCatBOW (exclusive classes, F1-D9)."""
+    import spacy  # type: ignore[import-not-found]  # ленивый импорт: обучение в отдельном venv
+
+    negative, positive = label_names(language)
+    nlp = spacy.blank(language)
+    textcat = nlp.add_pipe(
+        "textcat",
+        config={
+            "model": {
+                "@architectures": "spacy.TextCatBOW.v3",
+                "exclusive_classes": True,
+                "ngram_size": 1,
+                "no_output_layer": False,
+                "nO": None,
+            }
+        },
+    )
+    textcat.add_label(negative)  # индекс 0
+    textcat.add_label(positive)  # индекс 1
+    return nlp
+
+
+def _run_training(nlp: Any, train_records: list[dict[str, object]], config: TrainingConfig) -> None:
+    """Детерминированный цикл обучения на Example (F1-D9).
+
+    Перемешивание эпох — от ``random.Random(train_seed + epoch)``; мини-батчи —
+    ``spacy.util.minibatch`` с ростом. Реальные веса побайтно воспроизводимы,
+    если вызывающая сторона засеяла numpy/random (см. docstring модуля).
+    """
+    from spacy.training import Example  # type: ignore[import-not-found]
+    from spacy.util import compounding, minibatch  # type: ignore[import-not-found]
+
+    negative, positive = label_names(config.language)
+    examples = [
+        Example.from_dict(
+            nlp.make_doc(str(record["text"])),
+            {
+                "cats": {
+                    negative: 1.0 - float(cast(int, record["label"])),
+                    positive: float(cast(int, record["label"])),
+                }
+            },
+        )
+        for record in train_records
+    ]
+    optimizer = nlp.begin_training()
+    for epoch in range(config.iterations):
+        order = list(range(len(examples)))
+        random.Random(config.train_seed + epoch).shuffle(order)
+        batches = minibatch(
+            [examples[i] for i in order],
+            size=compounding(config.min_batch, config.max_batch, 1.001),
+        )
+        for batch in batches:
+            nlp.update(batch, sgd=optimizer, drop=config.dropout)
+
+
+def _sklearn_isotonic() -> Any:
+    """Ленивая загрузка IsotonicRegression (sklearn нужен только в venv обучения)."""
+    from sklearn.isotonic import IsotonicRegression  # type: ignore[import-not-found]
+
+    return IsotonicRegression
+
+
+def _fit_calibration(
+    nlp: Any, calibration_records: list[dict[str, object]], language: str
+) -> dict[str, object]:
+    """Изотоника: сырой скор студента → вероятность учителя ``p`` (F1-D9).
+
+    Возвращает JSON-представление отображения (``kind``/``x``/``y``); рантайм
+    применяет его линейной интерполяцией (np.interp-семантика), sklearn-объект
+    в колесо не попадает.
+    """
+    texts = [str(record["text"]) for record in calibration_records]
+    targets = [float(cast(float, record["p"])) for record in calibration_records]
+    _, positive = label_names(language)  # для ru и en позитив называется одинаково
+    docs = list(nlp.pipe(texts, batch_size=_PIPE_BATCH))
+    scores = [float(doc.cats[positive]) for doc in docs]
+    if len(set(scores)) < 2:
+        raise InvalidConfigError(
+            "train_student: calibration split too small — fewer than two "
+            "distinct student scores; calibration cannot be fitted"
+        )
+    iso = _sklearn_isotonic()(out_of_bounds="clip", y_min=0.0, y_max=1.0)
+    iso.fit(scores, targets)
+    return {
+        "kind": "isotonic",
+        "x": [float(value) for value in iso.X_thresholds_],
+        "y": [float(value) for value in iso.y_thresholds_],
+    }
+
+
+def _spacy_version() -> str:
+    try:
+        import spacy  # type: ignore[import-not-found]
+    except ImportError:
+        return "unavailable"  # офлайн-набор: spaCy не установлен
+    return str(spacy.__version__)
+
+
+def build_metadata(
+    config: TrainingConfig,
+    splits: dict[str, tuple[dict[str, object], ...]],
+    calibration: dict[str, object],
+    label_sha256: str,
+) -> dict[str, object]:
+    """Метаданные модели (F1-D9): версии, seed, хэши, учителя, провенанс.
+
+    Без временных меток — артефакты обучения побайтно воспроизводимы.
+    """
+    negative, positive = label_names(config.language)
+
+    def share(records: tuple[dict[str, object], ...]) -> float:
+        labels = [cast(int, record["label"]) for record in records]
+        return positive_share(labels)
+
+    return {
+        "language": config.language,
+        "label_names": [negative, positive],
+        "label_seed": config.label_seed,
+        "train_seed": config.train_seed,
+        "spacy_version": _spacy_version(),
+        "python_version": platform.python_version(),
+        "dataset": {
+            "config": "bond005/accept",
+            "language": config.language,
+            "revision": config.dataset_revision,
+            "label_seed": config.label_seed,
+            "local_label_sha256": label_sha256,
+        },
+        "teachers": _TEACHERS[config.language],
+        "positive_share": {
+            "train": share(splits["train"]),
+            "validation": share(splits["validation"]),
+            "test": share(splits["test"]),
+        },
+        "training": {
+            "iterations": config.iterations,
+            "min_batch": config.min_batch,
+            "max_batch": config.max_batch,
+            "dropout": config.dropout,
+        },
+        "calibration": {"kind": calibration["kind"], "rows": len(splits["validation"])},
+        "provenance": dict(config.provenance),
+    }
+
+
+def _write_artifacts(
+    nlp: Any, calibration: dict[str, object], metadata: dict[str, object], out_dir: Path
+) -> None:
+    out_dir.mkdir(parents=True, exist_ok=True)
+    nlp.to_disk(out_dir / "model")
+    (out_dir / "calibration.json").write_text(
+        json.dumps(calibration, ensure_ascii=False, sort_keys=True, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    (out_dir / "metadata.json").write_text(
+        json.dumps(metadata, ensure_ascii=False, sort_keys=True, indent=2) + "\n",
+        encoding="utf-8",
+    )
+
+
+def _split_records(
+    records: list[dict[str, object]],
+) -> dict[str, tuple[dict[str, object], ...]]:
+    """Сгруппировать записи по сплитам датасета (train/validation/test)."""
+    return {name: tuple(r for r in records if r["split"] == name) for name in _SPLIT_NAMES}
+
+
+def train_student(
+    records: list[dict[str, object]],
+    config: TrainingConfig,
+    out_dir: str | Path,
+    *,
+    label_file: str | Path,
+) -> Path:
+    """Обучить студента и записать ``model/``, ``calibration.json``,
+    ``metadata.json`` в ``out_dir`` (F1-D9).
+
+    ``records`` — строки ``bond005/accept`` с полем ``split`` (через
+    ``load_dataset_records`` или ``records_from_splits``). ``label_file`` —
+    локальный сбалансированный файл разметки (источник ``p_grammar``/
+    ``p_readability`` для F2; для обучения не используется, нужен только хэш
+    провенанса). Порядок проверок: конфиг → записи → файл разметки → гейт доли
+    позитивных на train-сплите → пайплайн → обучение → калибровка.
+    """
+    _validate_config(config)
+    validate_records(records)
+    label_path = Path(label_file)
+    if not label_path.is_file():
+        raise InvalidConfigError(f"train_student: label file {label_path} not found")
+    label_sha256 = hashlib.sha256(label_path.read_bytes()).hexdigest()
+    splits = _split_records(records)
+    if not splits["train"]:
+        raise InvalidConfigError("train_student: the train split is empty — nothing to train on")
+    train_labels = [cast(int, record["label"]) for record in splits["train"]]
+    check_positive_share(positive_share(train_labels))
+    nlp = _build_pipeline(config.language)
+    _run_training(nlp, list(splits["train"]), config)
+    calibration = _fit_calibration(nlp, list(splits["validation"]), config.language)
+    metadata = build_metadata(config, splits, calibration, label_sha256)
+    _write_artifacts(nlp, calibration, metadata, Path(out_dir))
+    return Path(out_dir)
