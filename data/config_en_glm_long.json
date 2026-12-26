@@ -23,10 +23,10 @@
   "client.rate_max_per_minute": 25,
   "client.retry_times_sec": [
     2,
-    2,
-    2,
-    2,
-    2
+    5,
+    10,
+    20,
+    40
   ],
   "tokenizer.backend": "hf",
   "tokenizer.name": "zai-org/GLM-5.3-Flash",
