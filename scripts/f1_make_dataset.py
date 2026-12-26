@@ -115,7 +115,8 @@ Each configuration mixes two kinds of rows:
 - **whole summaries**: multi-sentence summaries of Wikipedia articles written
   by meno-lite-0.2 — the October pipeline commit (`d2ae961`) for RU and the
   `meno-lite-0.2-grpo-006` GRPO checkpoint for EN (its lineage is not
-  recorded in the checkpoint metadata) — and by GigaChat 3.1, for both
+  recorded in the checkpoint metadata) — and by GLM-5.3-Flash (Z.AI cloud
+  API) at three completion caps, 256 / 512 / 1024 tokens, for both
   languages. These rows carry the length distribution of the target domain —
   the candidate summaries the classifier will score at inference.
 
