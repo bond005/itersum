@@ -525,7 +525,11 @@ A3 (packaging), F2 (the comparison that decides publication).
   the ρ ≥ 0.85 gate is **unreachable under hard-label training**.
 - **Objective.** The student trains with the standard distillation objective
   — binary cross-entropy against the teacher's soft `p` (the dataset column):
-  `loss = −mean(p·log q + (1−p)·log(1−q))`. The spaCy `TextCategorizer`
+  `loss = −mean(p·log q + (1−p)·log(1−q))`. This is exactly KL minimization
+  up to a constant: `CE(p, q) = H(p) + KL(p‖q)`, and the teacher entropy
+  `H(p)` does not depend on the model, so the optimum and the gradients
+  coincide (forward KL, the teacher as the reference — Hinton's
+  distillation). The spaCy `TextCategorizer`
   component stays untouched; the training loop drives the model directly via
   the thinc pattern `begin_update` → gradient of the soft CE → `backprop` →
   `finish_update(optimizer)`. The base components are never called. This is
