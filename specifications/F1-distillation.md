@@ -420,10 +420,13 @@ A3 (packaging), F2 (the comparison that decides publication).
 - **Training loop.** Programmatic spaCy training over `Example`s,
   deterministic: a fixed per-language seed, minibatch compounding 64 → 512,
   dropout 0.0 (the settings are recorded in metadata). The iteration cap is
-  **300 with early stopping**: after each epoch the textcat CE loss is
-  computed on the validation split (`model.begin_update` + `get_loss`, no
-  weight updates); after `patience = 10` epochs without improvement the
-  weights are rolled back to the best epoch. Rationale (measured): the
+  **300 with early stopping**: after each epoch the **MSE of the textcat
+  probability against the teacher's soft `p`** is computed on the validation
+  split (`model.begin_update`, no weight updates) — chosen over the hard-label
+  CE because CE cannot see ranking improvements beyond the Bernoulli noise
+  floor, while MSE vs `p` is aligned with the F2 Spearman ρ; after
+  `patience = 10` epochs without improvement the weights are rolled back to
+  the best epoch. Rationale (measured): the
   textcat CNN has ~981k trainable parameters — ~480k hash-embedding tables,
   ~333k conv encoder, ~138k embed FF, ~29k static-vector projection —
   against 8k–51k training rows (121/19 params per example for EN/RU), so the

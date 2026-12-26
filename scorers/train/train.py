@@ -217,14 +217,25 @@ def _early_stop(losses: list[float], patience: int) -> tuple[bool, int]:
     return (len(losses) - best) >= patience, best
 
 
-def _validation_loss(nlp: Any, validation_examples: list[Any]) -> float:
-    """Средний CE-лосс textcat на валидации: ``begin_update`` без применения
-    градиентов (веса не меняются)."""
+def _validation_metric(
+    nlp: Any, validation_examples: list[Any], probabilities: list[float]
+) -> float:
+    """Среднеквадратичная ошибка вероятности textcat против мягкой ``p`` учителя.
+
+    Выбрана вместо CE по жёстким меткам: CE не видит улучшений ранжирования
+    за шумовым полом Бернулли (F2: ρ 0.36 при проходе точности пар), а MSE
+    против ``p`` выравнена с ρ Спирмена, который измеряет F2. Веса не
+    меняются (``begin_update`` без применения градиентов).
+    """
+    import numpy as np  # type: ignore[import-not-found]  # только в venv обучения
+
     textcat = nlp.get_pipe("textcat")
     predicted = [example.predicted for example in validation_examples]
     scores, _ = textcat.model.begin_update(predicted)
-    loss, _ = textcat.get_loss(validation_examples, scores)
-    return float(loss) / len(validation_examples)
+    array = np.asarray(scores)
+    positive = array[:, 1]  # exclusive textcat: softmax уже внутри модели
+    target = np.asarray(probabilities, dtype="float64")
+    return float(np.mean((positive - target) ** 2))
 
 
 def _count_trainable_params(model: Any) -> int:
@@ -269,17 +280,21 @@ def _run_training(
     ``nlp.initialize(get_examples=...)`` (канонический v3 API; веса
     инициализированных компонентов не сбрасываются). Перемешивание эпох — от
     ``random.Random(train_seed + epoch)``; мини-батчи — ``spacy.util.minibatch``
-    с ростом. Ранняя остановка: после каждой эпохи считается CE-лосс textcat
-    на валидации; при ``patience`` эпохах без улучшения веса откатываются к
-    лучшей эпохе. Реальные веса побайтно воспроизводимы, если вызывающая
+    с ростом. Ранняя остановка: после каждой эпохи считается MSE вероятности
+    textcat против мягкой ``p`` учителя на валидации (выравнена с ρ F2;
+    CE по жёстким меткам слеп к ранжированию за шумовым полом Бернулли);
+    при ``patience`` эпохах без улучшения веса откатываются к лучшей эпохе.
+    Реальные веса побайтно воспроизводимы, если вызывающая
     сторона засеяла numpy/random (см. docstring модуля).
 
-    Возвращает ``{epochs_run, best_epoch, trainable_params}`` для метаданных.
+    Возвращает ``{epochs_run, best_epoch, trainable_params,
+    validation_metric}`` для метаданных.
     """
     from spacy.util import compounding, minibatch  # type: ignore[import-not-found]
 
     examples = _make_examples(nlp, train_records, config.language)
     validation_examples = _make_examples(nlp, validation_records, config.language)
+    validation_probabilities = [float(cast(float, record["p"])) for record in validation_records]
     optimizer = nlp.initialize(get_examples=lambda: examples)
     losses: list[float] = []
     best_bytes: bytes | None = None
@@ -297,7 +312,9 @@ def _run_training(
             for batch in batches:
                 nlp.update(batch, sgd=optimizer, drop=config.dropout)
             if validation_examples:
-                losses.append(_validation_loss(nlp, validation_examples))
+                losses.append(
+                    _validation_metric(nlp, validation_examples, validation_probabilities)
+                )
                 stop, best_epoch = _early_stop(losses, config.patience)
                 if len(losses) == best_epoch:
                     best_bytes = nlp.to_bytes()
@@ -310,6 +327,7 @@ def _run_training(
         "epochs_run": epochs_run,
         "best_epoch": best_epoch if best_bytes is not None else epochs_run,
         "trainable_params": _count_trainable_params(textcat.model),
+        "validation_metric": "mse_vs_teacher_p",
     }
 
 
