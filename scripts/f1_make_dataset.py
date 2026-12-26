@@ -42,7 +42,13 @@ task_categories:
 - text-classification
 task_ids:
 - acceptability-classification
-- readability-classification
+- text-scoring
+configs:
+- config_name: ru
+  default: true
+  data_files: ru/*.parquet
+- config_name: en
+  data_files: en/*.parquet
 ---
 
 # accept

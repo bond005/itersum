@@ -100,5 +100,11 @@ sample before full labeling (20–80% window).
   split recomputation, determinism, operations, parquet Hub emulation,
   length band, source band). Publication via `f1_make_dataset.py --push`
   awaits the developer's confirmation.
-- Next: push the dataset, spaCy TextCatBOW training in the dedicated venv,
+- 2026-12-26 (published): `bond005/accept` is live on the Hub with the
+  `ru` (190 516) and `en` (146 062) configs and the dataset card. The
+  round trip was verified end to end: `load_dataset("bond005/accept",
+  config)` returns the exact local composition (row-wise sha256 match),
+  and the configs are declared in the card metadata (script-less
+  datasets).
+- Next: spaCy TextCatBOW training in the dedicated venv,
   calibration, packaging, F2 comparison.
