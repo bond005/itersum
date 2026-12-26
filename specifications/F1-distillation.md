@@ -581,6 +581,18 @@ A3 (packaging), F2 (the comparison that decides publication).
   whether the small model suffices. `trainable_params` in metadata records
   the new count.
 
+## Decision (F1-D14): summaries-heavy input-type mix (2026-12-26)
+
+- **Revision of F1-D10.** The 1:1 balance was a scarcity compromise — the
+  summary share was small. After the augmented generation (target ~20k new
+  summaries per language from two models each, swapped for diversity), the
+  dataset rebuild uses **2:1 in favor of summaries**
+  (`--sentence-ratio 0.5`): the training mix approaches the inference
+  distribution (whole candidate texts) while the sentence share keeps
+  enough morphosyntactic signal. The deterministic sampling, the recorded
+  seed and the verifier gates are unchanged; the seed may need re-searching
+  for the new ratio.
+
 ## Module contracts (scorers/train/)
 
 ```python

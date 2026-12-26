@@ -71,6 +71,19 @@ def test_assemble_balances_shares_one_to_one(make_dataset: Any) -> None:
     assert full == {"sentences": 100, "summaries": 20}
 
 
+def test_assemble_summary_heavy_ratio(make_dataset: Any) -> None:
+    """F1-D14: sentence_ratio=0.5 → предложений вдвое меньше саммари (2:1)."""
+    _, _, shares = make_dataset.assemble_records(
+        make_sentence_labels(100),
+        make_sentences(100),
+        make_summary_labels(20),
+        seed=42,
+        balance_seed=20261226,
+        sentence_ratio=0.5,
+    )
+    assert shares == {"sentences": 10, "summaries": 20}
+
+
 def test_assemble_balance_preserves_sentence_composition(make_dataset: Any) -> None:
     """Сэмпл идёт внутри доли: пропорция источников сохраняется приближённо."""
     sentences = make_sentences(100)

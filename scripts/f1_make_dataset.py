@@ -239,12 +239,15 @@ def assemble_records(
     summary_labels: list[dict[str, object]],
     seed: int,
     balance_seed: int | None = None,
+    sentence_ratio: float = 1.0,
 ) -> tuple[list[dict[str, object]], dict[str, int], dict[str, int]]:
     """Слить строки предложений и саммари, назначить сплиты хэшем текста.
 
-    ``balance_seed`` (F1-D10): доля предложений детерминированно сэмплируется
-    до размера доли саммари (баланс 1:1 по типу входа — рантайм-кандидаты
-    многосоставны). Внутренние гейты доли (бины длины, полосы источников)
+    ``balance_seed`` (F1-D10/F1-D14): доля предложений детерминированно
+    сэмплируется до ``round(len(summaries) * sentence_ratio)`` — 1.0 даёт
+    баланс 1:1, 0.5 — соотношение 2:1 в пользу саммари (приближение к
+    инференсному распределению при избытке сгенерированных саммари).
+    Внутренние гейты доли (бины длины, полосы источников)
     сохраняются пропорционально.
     """
     if len(sentence_corpus) != len(sentence_labels):
@@ -284,7 +287,11 @@ def assemble_records(
             }
         )
     if balance_seed is not None and summary_records:
-        keep = _sample_indices(len(sentence_records), len(summary_records), balance_seed)
+        keep = _sample_indices(
+            len(sentence_records),
+            round(len(summary_records) * sentence_ratio),
+            balance_seed,
+        )
         sentence_records = [sentence_records[index] for index in keep]
     records = sentence_records + summary_records
     splits = split_records(records, seed, text_of=lambda record: str(record["text"]))
@@ -397,6 +404,12 @@ def main() -> int:
         default=20261231,
         help="F1-D10: seed сэмпла (20261231 проходит все гейты верификатора)",
     )
+    parser.add_argument(
+        "--sentence-ratio",
+        type=float,
+        default=1.0,
+        help="F1-D14: предложений на одно саммари (1.0 — 1:1, 0.5 — 2:1 в пользу саммари)",
+    )
     parser.add_argument("--write-card", action="store_true")
     parser.add_argument("--push", action="store_true")
     args = parser.parse_args()
@@ -418,6 +431,7 @@ def main() -> int:
         summary_labels,
         seed=args.seed,
         balance_seed=args.balance_seed if args.balance_shares else None,
+        sentence_ratio=args.sentence_ratio,
     )
     dataset = build_datasetdict(records)
     model_dir = Path(args.out_dir) / args.model
