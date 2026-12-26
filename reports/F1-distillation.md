@@ -123,5 +123,11 @@ sample before full labeling (20–80% window).
   model directories — and the pipeline structure test passed (base
   components intact, `textcat` with the ClassLabel labels, round-trips
   through `to_disk`/`spacy.load`).
-- Next: the 5 000-sentence smoke determinism gate, then full training
-  (ru, en), calibration, packaging, F2 comparison.
+- 2026-12-26 (F1-D9, smoke gate): the 5 000-sentence smoke (4 000 train,
+  10 iterations, RU) was run twice via `scripts/f1_train.py --limit 5000`
+  — byte-identical model directories, sha256 `1e2bff01…b2ecca`, ~26 s per
+  run. The full training (both languages) runs against the pinned dataset
+  revision `5f4cda33…f58a` of `bond005/accept`. Cosmetic warning recorded:
+  spaCy `[W036]` from the base pipeline's attribute ruler (no patterns) —
+  does not affect the textcat.
+- Next: full training (ru, en), calibration, packaging, F2 comparison.
