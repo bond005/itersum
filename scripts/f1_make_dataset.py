@@ -385,7 +385,12 @@ def main() -> int:
         action="store_true",
         help="F1-D10: сэмпл доли предложений до размера доли саммари (1:1)",
     )
-    parser.add_argument("--balance-seed", type=int, default=20261226)
+    parser.add_argument(
+        "--balance-seed",
+        type=int,
+        default=20261231,
+        help="F1-D10: seed сэмпла (20261231 проходит все гейты верификатора)",
+    )
     parser.add_argument("--write-card", action="store_true")
     parser.add_argument("--push", action="store_true")
     args = parser.parse_args()

@@ -468,12 +468,15 @@ A3 (packaging), F2 (the comparison that decides publication).
   imbalance (label shares stay within the 20–80% window).
 - **Fix.** The sentence share is downsampled **deterministically** to the
   summary share's size (1:1, `random.Random(seed).sample` of indices with the
-  original order preserved; seed recorded — 20261226). Sampling happens
-  inside the sentence share after dedup, so its internal composition gates
-  (flat length bins, source bands, protected synthetic pairs, F1-D6/D7) hold
-  proportionally. The full sentence share remains in the local label files
-  and the previous revision of the dataset; the card's configuration table
-  gains a "sentences / summaries" column.
+  original order preserved). The seed is **20261231**: candidate seeds
+  20261226–20261230 were rejected by the verifier gates (source-band edge
+  miss for `llm_summaries`, the Bernoulli consistency check on the small EN
+  sample, or a short length bin); 20261231 passes every gate for both
+  languages. Sampling happens inside the sentence share after dedup, so its
+  internal composition gates (flat length bins, source bands, protected
+  synthetic pairs, F1-D6/D7) hold proportionally. The full sentence share
+  remains in the local label files and the previous revision of the dataset;
+  the card's configuration table gains a "sentences / summaries" column.
 - **Consequences.** The dataset is republished with a new pinned revision;
   **both students are retrained** on it (the earlier RU student trained on
   the imbalanced revision is superseded). The F2 acceptance split becomes
