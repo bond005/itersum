@@ -34,5 +34,6 @@
   "tokenizer.name": "zai-org/GLM-5.3-Flash",
   "client.timeout_sec": 300,
   "max_completion_tokens": 4096,
-  "client.cache_dir": "/tmp/opencode/e8/llm-cache-glm-en-4096"
+  "client.cache_dir": "/tmp/opencode/e8/llm-cache-glm-en-4096",
+  "client.reasoning_effort": "low"
 }

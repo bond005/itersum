@@ -55,6 +55,16 @@ class TestFieldValidation:
         with pytest.raises(InvalidConfigError, match="max_completion_tokens"):
             make_config(max_completion_tokens=8193)
 
+    def test_reasoning_effort_values(self) -> None:
+        cfg = make_config(client=ClientConfig(model="m", base_url="http://x/v1",
+                                              reasoning_effort="low"))
+        assert cfg.client.reasoning_effort == "low"
+        make_config(client=ClientConfig(model="m", base_url="http://x/v1",
+                                        reasoning_effort="high"))
+        with pytest.raises(InvalidConfigError, match="reasoning_effort"):
+            make_config(client=ClientConfig(model="m", base_url="http://x/v1",
+                                            reasoning_effort="medium"))
+
     def test_overlap_ratio_boundaries(self) -> None:
         make_config(overlap_ratio=0.25)
         with pytest.raises(InvalidConfigError, match="overlap_ratio"):

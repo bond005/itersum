@@ -40,6 +40,7 @@ class CacheRequest:
     messages: tuple[tuple[str, str], ...]
     temperature: float
     max_tokens: int
+    reasoning_effort: str | None = None
 
 
 class ResponseCache(Protocol):
@@ -178,6 +179,7 @@ class CachedAsyncOpenAI:
             messages=tuple((message["role"], message["content"]) for message in messages),
             temperature=temperature,
             max_tokens=max_completion_tokens,
+            reasoning_effort=self._cfg.reasoning_effort,
         )
         if self._cache is not None:
             cached = await self._cache.get(request)
@@ -204,12 +206,15 @@ class CachedAsyncOpenAI:
     async def _attempt(
         self, messages: list[dict[str, str]], temperature: float, max_tokens: int
     ) -> Completion:
-        response = await self._client.chat.completions.create(
-            model=self._cfg.model,
-            messages=cast(Any, messages),
-            temperature=temperature,
-            max_tokens=max_tokens,
-        )
+        create_kwargs: dict[str, Any] = {
+            "model": self._cfg.model,
+            "messages": cast(Any, messages),
+            "temperature": temperature,
+            "max_tokens": max_tokens,
+        }
+        if self._cfg.reasoning_effort is not None:
+            create_kwargs["reasoning_effort"] = self._cfg.reasoning_effort
+        response = await self._client.chat.completions.create(**create_kwargs)
         content = response.choices[0].message.content or ""
         usage = response.usage
         return Completion(

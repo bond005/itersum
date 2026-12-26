@@ -50,6 +50,7 @@
 | `client.rate_max_per_minute` | int | 100 | ≥ 1 |
 | `client.retry_times_sec` | tuple[float, …] | (2, 2, 2, 2, 2) | паузы между повторными попытками |
 | `client.cache_dir` | str / None | None | каталог дискового кэша; None отключает кэш |
+| `client.reasoning_effort` | str / None | None | усилие рассуждений для моделей с принудительным thinking (low/high/max); None — не передаётся |
 | `tokenizer.backend` | `"auto"` / `"tiktoken"` / `"hf"` / `"local"` | `"auto"` | лестница по A2 D3 |
 | `tokenizer.name` | str / None | None | по умолчанию: `client.model` |
 | `trace` | bool | False | заполнять `SummaryResult.tree` |

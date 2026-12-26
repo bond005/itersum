@@ -73,6 +73,10 @@ class ClientConfig:
     # ставить 120–180 (урок «Каскада»: полуоткрытые соединения туннеля иначе
     # вешают запрос на весь таймаут).
     timeout_sec: float = 300.0
+    # Усилие рассуждений (reasoning_effort) для моделей с принудительным
+    # thinking (GLM-5.3-Flash): "low" сводит рассуждения к минимуму и весь
+    # бюджет завершения уходит в ответ; None — параметр не передаётся.
+    reasoning_effort: str | None = None
 
     def __post_init__(self) -> None:
         if self.base_url == "":
@@ -85,6 +89,13 @@ class ClientConfig:
         _check_int("client.rate_max_per_minute", self.rate_max_per_minute, 1, 1_000_000)
         _check_float_tuple("client.retry_times_sec", self.retry_times_sec, minimum=0.0)
         _check_float("client.timeout_sec", self.timeout_sec, minimum=1.0)
+        if self.reasoning_effort is not None and self.reasoning_effort not in (
+            "low", "high", "max",
+        ):
+            raise InvalidConfigError(
+                "client.reasoning_effort: expected one of low/high/max or None, "
+                f"got {self.reasoning_effort!r}"
+            )
 
     def __repr__(self) -> str:
         safe: dict[str, object] = {}
@@ -307,6 +318,7 @@ class SummarizerConfig:
             "client.retry_times_sec": list(self.client.retry_times_sec),
             "client.cache_dir": self.client.cache_dir,
             "client.timeout_sec": self.client.timeout_sec,
+            "client.reasoning_effort": self.client.reasoning_effort,
             "tokenizer.backend": self.tokenizer.backend,
             "tokenizer.name": self.tokenizer.name,
         }
@@ -360,6 +372,7 @@ class SummarizerConfig:
                 retry_times_sec=tuple(get("client.retry_times_sec", (2, 2, 2, 2, 2))),  # type: ignore[arg-type]
                 cache_dir=get("client.cache_dir", None),  # type: ignore[arg-type]
                 timeout_sec=get("client.timeout_sec", 300.0),  # type: ignore[arg-type]
+                reasoning_effort=get("client.reasoning_effort", None),  # type: ignore[arg-type]
             ),
             tokenizer=TokenizerConfig(
                 backend=get("tokenizer.backend", "auto"),  # type: ignore[arg-type]
@@ -396,6 +409,7 @@ _JSON_KEYS = frozenset(
         "client.retry_times_sec",
         "client.cache_dir",
         "client.timeout_sec",
+        "client.reasoning_effort",
         "tokenizer.backend",
         "tokenizer.name",
     }

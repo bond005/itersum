@@ -51,6 +51,28 @@ class TestConstruction:
 
 
 class TestRetries:
+    async def test_reasoning_effort_reaches_the_request_body(self) -> None:
+        bodies: list[dict[str, object]] = []
+
+        async def handler(request: httpx.Request) -> httpx.Response:
+            bodies.append(json.loads(request.content))
+            return httpx.Response(200, json=chat_body())
+
+        client = CachedAsyncOpenAI(
+            make_client_cfg(reasoning_effort="low"),
+            http_client=make_transport(handler),
+        )
+        await client.complete(messages(), temperature=0.3, max_completion_tokens=512)
+        assert bodies[0]["reasoning_effort"] == "low"
+        # без параметра поле не отправляется
+        bodies.clear()
+        client = CachedAsyncOpenAI(
+            make_client_cfg(),
+            http_client=make_transport(handler),
+        )
+        await client.complete(messages(), temperature=0.3, max_completion_tokens=512)
+        assert "reasoning_effort" not in bodies[0]
+
     async def test_429_then_200_succeeds(self) -> None:
         attempts: list[int] = []
 

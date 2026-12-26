@@ -50,6 +50,7 @@ Goal: define the public surface of release 0.1.0: the immutable `SummarizerConfi
 | `client.rate_max_per_minute` | int | 100 | ≥ 1 |
 | `client.retry_times_sec` | tuple[float, …] | (2, 2, 2, 2, 2) | pauses between retries |
 | `client.cache_dir` | str / None | None | disk cache directory; None disables the cache |
+| `client.reasoning_effort` | str / None | None | reasoning effort for forced-thinking models (low/high/max); None — not sent |
 | `tokenizer.backend` | `"auto"` / `"tiktoken"` / `"hf"` / `"local"` | `"auto"` | ladder per A2 D3 |
 | `tokenizer.name` | str / None | None | default: `client.model` |
 | `trace` | bool | False | populate `SummaryResult.tree` |
