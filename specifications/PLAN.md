@@ -16,6 +16,8 @@ Stage-F decisions (specified 2026-12-24; the F1 spec will carry the details): di
 
 Stage-F decision (decided 2026-12-26, F2-D2 + F1-D9): the F2 ≤50 MB size cap is retired — size (wheel and model directory) is measured and reported, not gated; the rationale: the scorers run on ordinary machines where a few hundred MB of RAM is unproblematic, and spaCy's pretrained static vectors (the "vectors" tier) are preferred over training own floret tables. Size selects the publication channel instead: ≤100 MB (PyPI's hard per-file limit) → PyPI under `itersum-scorers-{ru,en}`; larger → GitHub releases / Hugging Face artifacts. The chosen base is the **md** tier (`en_core_web_md` / `ru_core_news_md`) with the textcat CNN (`TextCatReduce.v1` + `HashEmbedCNN.v2`, `pretrained_vectors = true`): battle-tested vectors and PyPI-sized wheels; `lg` remains a recorded upgrade path with a non-PyPI channel.
 
+Stage-F decision (decided 2026-12-26, F1-D4-R1): the distilled student scores candidate texts **whole** — the sentence-splitting layer is removed from the student's contract (F1-D8's summary share made whole-text scoring the in-distribution regime; the layer would have introduced shift and segmentation errors). Sentence splitting remains only where justified: the map-reduce chunker (tiles respect sentence boundaries, C1/I3, base install without spaCy) and the HF teacher backend (the D2/D3 teachers have 512-token context limits).
+
 ## A. Specifications and test quality
 
 | ID | Deliverable | Method | Acceptance |
