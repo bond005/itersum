@@ -417,6 +417,13 @@ def _run_training(
             stop, best_epoch = _early_stop(losses, config.patience)
             if len(losses) == best_epoch:
                 best_bytes = nlp.to_bytes()
+            # Пер-эпохальный вывод: лог молчал бы до конца прогона, а оценка
+            # прогресса без него невозможна (выяснено на EN-прогоне F2).
+            print(
+                f"epoch {epoch}/{config.iterations}: "
+                f"val_soft_ce={losses[-1]:.4f} (best {best_epoch}: {min(losses):.4f})",
+                flush=True,
+            )
             if stop:
                 break
     if best_bytes is not None and best_epoch < epochs_run:
