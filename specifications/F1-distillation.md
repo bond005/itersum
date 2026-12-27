@@ -617,6 +617,30 @@ A3 (packaging), F2 (the comparison that decides publication).
   (seed 44) + ~5k at 2048 (seed 45). The dataset rebuild (F1-D14 ratio)
   samples the scenario mix; the mix proportions are a build-time parameter.
 
+## Decision (F1-D15a): tiny budgets, bin-gate scope and verifier tools (2026-12-27)
+
+- **`max_completion_tokens` floor is 64** (`SummarizerConfig` validation
+  `[64, 8192]`) — the proposed b24/b32/b48 scenarios are impossible as
+  configs. The tiny scenario is **b64 only** (≈48-word truncation cap for
+  EN, ≈29 for RU); pools `summary_responses_<lang>_ruadapt.b64.jsonl`
+  (~3k EN / ~1.5k RU) add the truncated-candidate tail for the 31–60-word
+  bins.
+- **Bin gate scope narrowed to sentence rows.** Short simple summaries are
+  rated 0.88–0.94 by the EN teachers regardless of the generator (meno
+  0.92–0.93, glm 0.79–0.80, October pools), and EN×ruadapt writes only
+  201–1000 words — so no honest corpus can bring the ≤60-word summary bins
+  under 0.75. The gate now follows its original intent (recorded in the
+  verifier comments): bins up to 60 words are gated **for sentence rows
+  only** (≥100 rows); summary length bins are reported informationally,
+  and the summary composition is governed by the source gate (±0.2 of the
+  global share). Measured EN mix with all pools: global 0.702, summary
+  group 0.69 — both gates pass.
+- **Verifier tooling**: `--model {ru,en,both}` (seed search verifies one
+  config), sentence/summary bin accounting split by the `source` field;
+  `scripts/f1_seed_search.py` iterates `--balance-seed` with build+verify;
+  `scripts/f1_pool_shares.py` projects per-bin shares for a pool mix
+  before building.
+
 ## Module contracts (scorers/train/)
 
 ```python

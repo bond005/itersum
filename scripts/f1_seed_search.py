@@ -89,6 +89,8 @@ def main() -> int:
                 str(SCRIPTS / "f1_verify_dataset.py"),
                 "--data-dir",
                 str(args.out_dir),
+                "--model",
+                args.model,
             ],
             capture_output=True,
             text=True,

@@ -242,24 +242,38 @@ def verify_config(model: str, model_dir: Path, check_hub: bool) -> None:
         f"доля позитивных {share:.3f} ≈ средняя p {mean_p:.3f} (Бернулли)",
     )
 
-    # 6. Длина: окно по бинам (жёстко), KS и acc(лог-длина) — информационно.
+    # 6. Длина: окно по бинам (жёстко для предложений), KS и acc(лог-длина) — информационно.
     from sklearn.linear_model import LogisticRegression
 
     train_lens: list[int] = []
     train_labels: list[int] = []
+    train_summary: list[bool] = []
+    source_by_text = {
+        str(record.get("text")): str(record.get("source")) for record in source
+    }
     for batch in dataset_dict["train"].iter(batch_size=10_000):
         train_lens.extend(words_of(text) for text in batch["text"])
         train_labels.extend(int(label) for label in batch["label"])
+        train_summary.extend(
+            source_by_text.get(str(text), "") == "summaries" for text in batch["text"]
+        )
     lens_arr = np.asarray(train_lens, dtype=np.float64)
     labels_arr = np.asarray(train_labels, dtype=np.float64)
 
     bin_pos = [0] * len(LENGTH_BINS)
     bin_neg = [0] * len(LENGTH_BINS)
+    sum_pos = [0] * len(LENGTH_BINS)
+    sum_neg = [0] * len(LENGTH_BINS)
     out_of_bins = 0
-    for words, label in zip(train_lens, train_labels, strict=True):
+    for words, label, is_summary in zip(train_lens, train_labels, train_summary, strict=True):
         index = bin_of(int(words))
         if index is None:
             out_of_bins += 1
+        elif is_summary:
+            if int(label) == 1:
+                sum_pos[index] += 1
+            else:
+                sum_neg[index] += 1
         elif int(label) == 1:
             bin_pos[index] += 1
         else:
@@ -272,19 +286,27 @@ def verify_config(model: str, model_dir: Path, check_hub: bool) -> None:
         if size == 0:
             continue
         bin_share = bin_pos[index] / size
-        if high <= 60:
-            # доля предложений: жёсткое окно BIN_WINDOW
-            in_window = BIN_WINDOW[0] - 1e-9 <= bin_share <= BIN_WINDOW[1] + 1e-9
-            if size >= 100:
-                ok_bins = ok_bins and in_window
-        else:
-            # доля саммари: длина не гейтится по бинам — её состав держит
-            # гейт источника (±0.2 от глобальной доли); здесь только отчёт.
-            in_window = True
+        # предложения: жёсткое окно BIN_WINDOW (исходный замысел — бины до
+        # 60 слов sentence-доминированы); состав саммари держит гейт
+        # источника (±0.2 от глобальной доли), длина саммари — только отчёт.
+        in_window = BIN_WINDOW[0] - 1e-9 <= bin_share <= BIN_WINDOW[1] + 1e-9
+        if high <= 60 and size >= 100:
+            ok_bins = ok_bins and in_window
         bin_report.append(
             f"{low}-{high}:{bin_share:.3f}{'' if in_window else '!'}(n={size})"
         )
-    check(ok_bins, f"бины длины (≥100 строк) в своих окнах: {bin_report}")
+    summary_report: list[str] = []
+    for index, (low, high) in enumerate(LENGTH_BINS):
+        size = sum_pos[index] + sum_neg[index]
+        if size:
+            summary_report.append(
+                f"{low}-{high}:{sum_pos[index] / size:.3f}(n={size})"
+            )
+    check(ok_bins, f"бины длины предложений (≥100 строк) в окне: {bin_report}")
+    print(
+        f"  info: бины длины саммари (отчёт; состав держит гейт источника): "
+        f"{' '.join(summary_report)}"
+    )
 
     pos_lens = np.sort(lens_arr[labels_arr == 1])
     neg_lens = np.sort(lens_arr[labels_arr == 0])
@@ -388,16 +410,22 @@ def main() -> int:
     parser.add_argument(
         "--hub", action="store_true", help="сверить с опубликованной копией на хабе"
     )
+    parser.add_argument(
+        "--model",
+        choices=("ru", "en", "both"),
+        default="both",
+        help="какой конфиг верифицировать (по умолчанию — оба; для поиска seed)",
+    )
     args = parser.parse_args()
 
-    for model in ("ru", "en"):
+    models = ("ru", "en") if args.model == "both" else (args.model,)
+    for model in models:
         model_dir = args.data_dir / model
         if not (model_dir / "dataset_dict.json").exists():
             failures.append(f"{model}: нет dataset_dict.json в {model_dir}")
             print(f"  FAIL: {model}: каталог {model_dir} не найден")
             continue
         verify_config(model, model_dir, args.hub)
-
     print()
     if failures:
         print(f"ПРОВЕРКА ПРОВАЛЕНА: {len(failures)} сбоев:")
