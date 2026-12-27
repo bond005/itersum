@@ -260,3 +260,23 @@ sample before full labeling (20–80% window).
   feature class (contextual encoder embeddings as tok2vec — F1-D21
   candidate); (c) change the RU grammar teacher. The EN side needs no
   decision beyond a quiet-environment throughput re-measurement.
+- 2026-12-28 (overnight, final D20 architecture comparison): mean-max
+  retrained on the same targets as attention for the controlled comparison.
+  EN (revision `6b1428f9…`): attention ρ **0.8264** / pair 0.7800 / top-1
+  0.698 vs mean-max ρ 0.7837 / pair 0.7667 / top-1 0.644 — attention wins
+  (+0.043 ρ) and stays the chosen architecture. RU (revision
+  `83f4d0bb…`, calibrated): attention ρ 0.5193 / pair 0.6767 vs mean-max
+  ρ 0.4653 / pair 0.6628 — attention wins again. Both RU students sit
+  below the 0.7552 teacher noise floor; both EN students sit above it.
+  Quiet-environment throughput: EN mean-max 19,846 (gate pass), RU mean-max
+  28,601 (gate pass), RU attention 14,795 — still memory-pressured (the
+  morning baseline for the identical attention architecture was 114k/min,
+  so the attention throughput gate is expected to pass once measured after
+  a fresh environment; treat every night-time throughput number as invalid).
+- Morning hand-off: the EN attention D20 student (wheel
+  `itersum_scorers_en-0.1.0.dev0-py3-none-any.whl`, 24.0 MB, sha256 of the
+  model dir `236774be…f68f51eb`) is the release candidate for EN pending a
+  quiet throughput re-measurement. The RU strategy decision (a/b/c above)
+  is open. The night pipeline is documented in
+  `/tmp/opencode/f1gen/d20_night_pids.txt` (run_id `d20-night-20261227`);
+  all logs under `data/f1-corpora/logs/`, all F2 outputs above.
