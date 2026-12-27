@@ -144,3 +144,62 @@ sample before full labeling (20–80% window).
   build → verify → push (the project rule).
 - Next: pack the wheels from the retrained students, install them into the
   training venv, run the F2 comparison, write the F2 report.
+- 2026-12-27 (F1-D14…F1-D18, the day's pipeline work): the dataset was
+  rebuilt to the summaries-heavy mix (F1-D14), verified and republished —
+  `bond005/accept` revision `b5e7e7fae102394c53feca99bcf27781fd3e4418`
+  (RU 116 579 / EN 101 019 rows, positive share 0.636/0.668, balance seed
+  20261231). Regularization defaults landed (F1-D16: dropout 0.2, L2 0.02
+  as weight decay), the fallback architectures became selectable
+  (F1-D17, `--architecture`), and the training loop received the F1-D18
+  memory/observability contract (lazy Docs, word-budget batching
+  2000→8000, slim base pipeline, chunked validation, per-epoch logging
+  with flushes).
+- 2026-12-27 (validation-mode defect, fixed twice): the validation metric
+  called `textcat.model.begin_update(chunk)` — thinc 10 runs `begin_update`
+  with `is_train=True`, so dropout 0.2 contaminated every validation pass
+  (noisy metric; early-stop decided on noise). The first fix (`c76de1f`,
+  `is_train=False` kwarg) was wrong for thinc 10 — `TypeError` at the
+  first validation, both runs died. The final fix (`a5ca988`): validation
+  through `Model.predict`, the documented inference path (no dropout, no
+  backprop). Both mean-max runs restarted on the fixed code; the
+  noisy-validation logs are kept as `*.dropout_val.log`.
+- 2026-12-27 (mean-max training results): RU early-stopped at epoch 28/300
+  (best epoch 18, `val_soft_ce=0.6358`, gap +0.0032); EN early-stopped at
+  epoch 36/300 (best epoch 26, `val_soft_ce=0.4518`, gap +0.0195). Grid
+  seeds everywhere (`label_seed=42`, `train_seed=20261226`).
+- 2026-12-27 (F2 on the fresh revision): RU mean-max wheel 42.2 MB,
+  throughput 188–212k texts/min (gate ≥15 000 — pass), pair accuracy
+  0.6444 (teacher self-agreement 0.6152), **ρ 0.5881 — FAIL (gate 0.85)**;
+  EN mean-max wheel 33.2 MB, throughput 180 808 texts/min, pair accuracy
+  0.7852 (self-agreement 0.7771), **ρ 0.7799 — FAIL (gate 0.85)**. Both
+  wheels fit the ≤100 MB PyPI gate.
+- 2026-12-27 (F1-D19 rank diagnostics in the stand): gap-conditioned
+  ordering accuracy and Monte-Carlo candidate-group selection became a
+  standard diagnostic-only part of `compare.py` (`scorers/rank_eval.py`,
+  13 offline tests, commit `8c8ecfd`). Findings: the RU student shows a
+  mid-gap plateau (ordering accuracy 0.73–0.79 for Δp 0.3–0.8, 0.88 only
+  at Δp ≥ 0.8) — a systematic capacity signature, not sampling noise; the
+  EN gap curve has the desirable shape (0.52 → 0.96 monotone). Candidate
+  groups (summaries): RU top-1 0.522 / worst-pick 10.3% (K=4, spread
+  ≥ 0.3); EN top-1 0.635 / worst-pick 1.6%. Word-count bins: mean-max
+  fixed the reduce student's mid-length over-scoring bias on both
+  languages; the weakest EN bin is 11–21 words (ρ 0.568), 61+ words reach
+  ρ 0.936. Per source, the RU student collapses on `llm_summaries`
+  (ρ 0.326, n=726); EN is strong on `summaries`/`synthetic` (0.829/0.852 —
+  the task-relevant source) and weaker on `wikipedia` sentences (0.606).
+- 2026-12-27 (0.85-gate achievability, parallel-forms estimate):
+  ρ(mean-max, reduce) = 0.776 (RU) / 0.683 (EN); the Spearman–Brown
+  projection puts the class ceiling at ≈0.67 (RU) and ≈0.94 (EN). The
+  measured 2-student ensemble (mean of scores) makes ρ *worse* than the
+  better member alone (RU 0.5845 < 0.5881; EN 0.7690 < 0.7799) — the
+  students are not parallel forms (reduce is much weaker and drags the
+  average), so ensembling with current members does not help. Honest
+  reading: RU has a systematic feature-class limitation (shared plateau,
+  `llm_summaries` collapse); EN at 0.78 may close the gate with equally
+  strong members (attention pending, or a second mean-max seed for a
+  true parallel-forms test). Gate thresholds stay frozen (F1-D19:
+  diagnostics, not gates) until the architecture grid accumulates.
+- Next: RU attention run in progress (epoch 3 already at
+  `val_soft_ce=0.6299`, below the mean-max best 0.6358); after it lands —
+  wheel, F2 with rank diagnostics, the architecture comparison, the F2
+  report and the gate decision.
