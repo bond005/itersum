@@ -97,9 +97,8 @@ print(data)  # DatasetDict with train / validation / test
 
 ## Configurations
 
-| config | language | rows | sentences / summaries | label seed | positive share | train / validation / test |
-|---|---|---|---|---|---|---|
-|---|---|---|---|---|---|---|
+| config | language | rows | sentences / summaries | split seed | balance seed | positive share | train / validation / test |
+|---|---|---|---|---|---|---|---|
 {config_table}
 
 ## Data Fields
@@ -133,15 +132,25 @@ Each configuration mixes two kinds of rows:
   sentences with their one-morpheme-broken variants (e.g. "The cat sleeps." /
   "The cat sleep.", "Кот спит." / "Кот спят."), three grammatical templates
   per broken one.
-- **whole summaries**: multi-sentence summaries of Wikipedia articles written
-  by meno-lite-0.2 — the October pipeline commit (`d2ae961`) for RU and the
-  `meno-lite-0.2-grpo-006` GRPO checkpoint for EN (its lineage is not
-  recorded in the checkpoint metadata) — and by GLM-5.3-Flash (Z.AI cloud
-  API) with three user-supplied length instructions (about 100 / 250 / 500
-  words, via the `question` prompt extension) under one generous
-  2048-token technical budget, for both
-  languages. These rows carry the length distribution of the target domain —
-  the candidate summaries the classifier will score at inference.
+- **whole summaries**: multi-sentence summaries of encyclopedia articles in
+  the candidate distribution of the target domain. The current-generation
+  pools come from the itersum pipeline itself: `Meno-Tiny-0.1` and
+  `RefalMachine/RuadaptQwen3-4B-Instruct` served locally (vLLM), each
+  summarizing RU and EN articles at completion budgets **64 / 512 / 1024 /
+  2048** tokens — the deployment scenario grid (64 is the library minimum) —
+  with a per-request temperature drawn from U[0.7; 1.2] and bucketed to a
+  0.05 grid. Budget-exhausted candidates cut mid-sentence are kept: they are
+  real cases the classifier meets at inference. Two legacy pools carry the
+  October composition: meno-lite-0.2 (pipeline commit `d2ae961` for RU and
+  the `meno-lite-0.2-grpo-006` GRPO checkpoint for EN) and GLM-5.3-Flash
+  (Z.AI cloud API) with three length instructions (~100 / 250 / 500 words,
+  via the `question` prompt extension) under a 2048-token technical budget.
+  The EN configuration additionally contains a **synthetic-corruption pool**:
+  real short summaries corrupted with augmentex character-level edits
+  (3–4 per text) and rare CJK-token injection (0.5% of rows, calibrated to
+  the leakage actually measured in the Chinese-pretrained generators) — it
+  covers the small-model error modes in the 15–60-word range. The summaries
+  outnumber the sentences 2:1, matching the inference mix.
 
 ### Teachers and the combined label
 
@@ -216,7 +225,9 @@ SPLIT_NAMES = {"train": "train", "calibration": "validation", "acceptance": "tes
 
 def load_jsonl(path: Path) -> list[dict[str, object]]:
     records: list[dict[str, object]] = []
-    for line in path.read_text(encoding="utf-8").splitlines():
+    # split("\n"), а не splitlines(): json.dumps(ensure_ascii=False) оставляет
+    # U+2028/U+2029 в строке сырыми, и splitlines() рвёт такую запись пополам.
+    for line in path.read_text(encoding="utf-8").split("\n"):
         if not line.strip():
             continue
         records.append(json.loads(line))
@@ -361,21 +372,18 @@ def build_datasetdict(
 def card_table(
     language: str,
     records: list[dict[str, object]],
-    seed: int,
-    sentence_count: int | None = None,
-    summary_count: int | None = None,
+    split_seed: int,
+    balance_seed: int,
 ) -> str:
     share = sum(int(record["label"]) for record in records) / len(records)
     counts = {
         name: sum(1 for r in records if r.get("split") == name)
         for name in ("train", "validation", "test")
     }
-    if sentence_count is None or summary_count is None:
-        mix = "—"
-    else:
-        mix = f"{sentence_count} / {summary_count}"
+    n_summary = sum(1 for r in records if str(r.get("source")) == "summaries")
     return (
-        f"| {language} | {language} | {len(records)} | {mix} | {seed} | {share:.3f} | "
+        f"| {language} | {language} | {len(records)} | {len(records) - n_summary} / {n_summary} | "
+        f"{split_seed} | {balance_seed} | {share:.3f} | "
         f"{counts['train']} / {counts['validation']} / {counts['test']} |"
     )
 
@@ -384,20 +392,19 @@ def write_card(
     out_dir: Path,
     current_language: str,
     records: list[dict[str, object]],
-    seed: int,
-    sentence_count: int | None = None,
-    summary_count: int | None = None,
+    split_seed: int,
+    balance_seed: int,
 ) -> None:
     """Карточка содержит строки таблицы обоих конфигов: для текущего языка —
     из только что собранных записей, для второго — из его файла-источника."""
-    rows = [card_table(current_language, records, seed, sentence_count, summary_count)]
+    rows = [card_table(current_language, records, split_seed, balance_seed)]
     for other in ("ru", "en"):
         if other == current_language:
             continue
         records_path = Path("data/f1-corpora") / other / f"{other}.dataset_records.jsonl"
         if records_path.exists():
             other_records = load_jsonl(records_path)
-            rows.append(card_table(other, other_records, seed))
+            rows.append(card_table(other, other_records, split_seed, balance_seed))
     card = _CARD.format(config_table="\n".join(sorted(rows)))
     (out_dir / "README.md").write_text(card, encoding="utf-8")
 
@@ -536,8 +543,7 @@ def main() -> int:
             args.model,
             records,
             args.seed,
-            share_counts["sentences"],
-            share_counts["summaries"],
+            args.balance_seed,
         )
         print(f"card: {Path(args.out_dir) / 'README.md'} (repo {REPO_NAME})")
         if args.push:
