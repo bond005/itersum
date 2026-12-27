@@ -64,9 +64,11 @@ def bin_stats(rows: list[tuple[int, int]]) -> dict[int, tuple[int, float]]:
 
 def fmt(stats: dict[int, tuple[int, float]]) -> str:
     cells = []
-    for index in range(len(LENGTH_BINS)):
+    for index, (_low, high) in enumerate(LENGTH_BINS):
         total, share = stats.get(index, (0, 0.0))
-        mark = "!" if total >= 100 and not 0.25 <= share <= 0.75 else " "
+        # гейт верификатора — только бины ≤60 слов (для предложений);
+        # для наглядности помечаем и их
+        mark = "!" if total >= 100 and high <= 60 and not 0.25 <= share <= 0.75 else " "
         cells.append(f"{total:>5}/{share:4.2f}{mark}" if total else "    -      ")
     return " ".join(cells)
 

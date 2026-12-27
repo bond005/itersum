@@ -641,6 +641,34 @@ A3 (packaging), F2 (the comparison that decides publication).
   `scripts/f1_pool_shares.py` projects per-bin shares for a pool mix
   before building.
 
+## Decision (F1-D15b): synthetic corruption for short-bin coverage (2026-12-27)
+
+- **Motivation.** Complete short simple EN summaries are rated 0.88–0.94 by
+  the teachers, so bins 15–60 words stay near the top of the window even in
+  the verified mix (46–60 words measured 0.76). Real small models also
+  *err* — keyboard/typo slips, rare CJK leakage (measured: RU×meno 0.71% of
+  rows, EN×ruadapt 0.16%) — but our two generators sit at style extremes
+  (meno: clean and short; ruadapt: verbose and long), leaving the short
+  EN bins without the error-mode coverage the runtime can produce.
+- **Mechanism.** `scripts/f1_augment_summaries.py` corrupts *real* pool
+  texts (never invents new ones): augmentex `CharAug` (lang=eng, min 3 /
+  max 4 char edits) plus rare CJK word injection at rate 0.005 calibrated
+  to the measured leaks. Deterministic: the augmentex seed and the global
+  RNG are both seeded from a per-row derived integer; identical base texts
+  are salted with the row position. Labels still come from the same
+  teachers (`f1_label_summaries.py`) — only the text synthesis differs.
+- **Volumes.** Wave 1: every available ENmeno row in bins 15–60
+  (13 764 rows; per-bin shares 0.40–0.58, pilot 31–45: 0.537±0.049 at
+  n=400). Wave 2: bin 46–60 again (2 397 rows) — final pool 16 156 rows.
+  Resulting EN gated bins (projection): 15–21: 0.70, 22–30: 0.69,
+  31–45: 0.67–0.68, 46–60: ~0.73; global 0.66–0.67; RU needs no
+  augmentation (all gated bins 0.59–0.66).
+- **JSONL readers hardened.** `json.dumps(ensure_ascii=False)` leaves
+  U+2028/U+2029 raw inside strings and `str.splitlines()` tears such a
+  record in two (one record per EN generation file; the label script had
+  silently dropped 3 records). All JSONL readers now split on `"\n"` only
+  (builder `load_jsonl`, verifier, augment, label, generate scripts).
+
 ## Module contracts (scorers/train/)
 
 ```python
