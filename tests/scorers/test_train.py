@@ -298,7 +298,9 @@ def test_config_validation() -> None:
     with pytest.raises(InvalidConfigError, match="iterations"):
         train_mod._validate_config(TrainingConfig(language=_RU, iterations=0))
     with pytest.raises(InvalidConfigError, match="batch"):
-        train_mod._validate_config(TrainingConfig(language=_RU, min_batch=512, max_batch=64))
+        train_mod._validate_config(
+            TrainingConfig(language=_RU, batch_words_start=8000, batch_words_stop=64)
+        )
     with pytest.raises(InvalidConfigError, match="dropout"):
         train_mod._validate_config(TrainingConfig(language=_RU, dropout=0.9))
     with pytest.raises(InvalidConfigError, match="seed"):

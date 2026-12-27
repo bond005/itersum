@@ -41,8 +41,6 @@ def main() -> int:
     parser.add_argument("--train-seed", type=int, default=20261226)
     parser.add_argument("--iterations", type=int, default=300)
     parser.add_argument("--patience", type=int, default=10)
-    parser.add_argument("--min-batch", type=int, default=64)
-    parser.add_argument("--max-batch", type=int, default=512)
     parser.add_argument(
         "--limit",
         type=int,
@@ -57,6 +55,18 @@ def main() -> int:
         default="reduce",
         help="F1-D17: student architecture (attention = TextCatParametricAttention)",
     )
+    parser.add_argument(
+        "--batch-words-start",
+        type=int,
+        default=2000,
+        help="F1-D18: начальный словный бюджет батча",
+    )
+    parser.add_argument(
+        "--batch-words-stop",
+        type=int,
+        default=8000,
+        help="F1-D18: предельный словный бюджет батча",
+    )
     args = parser.parse_args()
     config = TrainingConfig(
         language=args.language,
@@ -65,8 +75,8 @@ def main() -> int:
         train_seed=args.train_seed,
         iterations=args.iterations,
         patience=args.patience,
-        min_batch=args.min_batch,
-        max_batch=args.max_batch,
+        batch_words_start=args.batch_words_start,
+        batch_words_stop=args.batch_words_stop,
         dropout=args.dropout,
         l2=args.l2,
         architecture=args.architecture,
@@ -81,7 +91,8 @@ def main() -> int:
         records = limit_records(records, args.limit)
     print(
         f"{config.language}: {len(records)} records from bond005/accept "
-        f"(revision {config.dataset_revision or 'latest'})"
+        f"(revision {config.dataset_revision or 'latest'})",
+        flush=True,
     )
     out = train_student(
         records,
@@ -89,7 +100,7 @@ def main() -> int:
         Path(args.out_dir),
         label_file=Path(args.labels),
     )
-    print(f"artifacts written to {out}")
+    print(f"artifacts written to {out}", flush=True)
     return 0
 
 

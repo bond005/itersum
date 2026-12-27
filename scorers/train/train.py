@@ -130,12 +130,13 @@ class TrainingConfig:
     train_seed: int = 20261226  # seed перемешивания эпох
     iterations: int = 300  # потолок эпох; ранняя остановка режет раньше
     patience: int = 10  # эпох без улучшения валидационного лосса до остановки
-    min_batch: int = 64
-    max_batch: int = 512
     dropout: float = 0.2
     l2: float = 0.02
     l2_is_weight_decay: bool = True
     architecture: str = "reduce"
+    batch_words_start: int = 2000
+    batch_words_stop: int = 8000
+    batch_tolerance: float = 0.2
     provenance: dict[str, object] = field(default_factory=dict)
 
 
@@ -148,10 +149,14 @@ def _validate_config(config: TrainingConfig) -> None:
         raise InvalidConfigError(f"train_student: iterations must be >= 1, got {config.iterations}")
     if config.patience < 0:
         raise InvalidConfigError(f"train_student: patience must be >= 0, got {config.patience}")
-    if not 1 <= config.min_batch <= config.max_batch:
+    if not 1 <= config.batch_words_start <= config.batch_words_stop:
         raise InvalidConfigError(
-            "train_student: min_batch must satisfy 1 <= min_batch <= max_batch, "
-            f"got {config.min_batch} / {config.max_batch}"
+            "train_student: batch_words_start must satisfy 1 <= start <= stop, "
+            f"got {config.batch_words_start} / {config.batch_words_stop}"
+        )
+    if not 0.0 <= config.batch_tolerance <= 1.0:
+        raise InvalidConfigError(
+            f"train_student: batch_tolerance must be within [0, 1], got {config.batch_tolerance}"
         )
     if not 0.0 <= config.dropout <= 0.5:
         raise InvalidConfigError(
@@ -234,18 +239,19 @@ def validate_records(records: list[dict[str, object]]) -> None:
 def _build_pipeline(language: str, architecture: str = "reduce") -> Any:
     """Базовый CPU-пайплайн + textcat CNN (TextCatReduce, F1-D9).
 
-    База — обученная модель (``_BASE_MODELS``), а не ``spacy.blank``:
-    токенизатор и sentencizer нужны контракту применения F1-D4. Базовые
-    компоненты при обучении заморожены (см. ``_run_training``).
+    База — обученная модель (``_BASE_MODELS``): токенизатор, векторы и
+    textcat. Прочие компоненты (tagger/parser/morphologizer/ner/...) в
+    обучении не участвуют и выгружаются (F1-D18): минус ~13 МБ весов в RAM
+    и в сохраняемом артефакте; контракт применения (F1-D4-R1) требует
+    только токенизатор + textcat.
     """
     import spacy  # type: ignore[import-not-found]  # ленивый импорт: обучение в отдельном venv
 
     negative, positive = label_names(language)
     nlp = spacy.load(_BASE_MODELS[language])
-    if "textcat" in nlp.pipe_names:
-        textcat = nlp.get_pipe("textcat")
-    else:
-        textcat = nlp.add_pipe("textcat", config={"model": build_textcat_config(architecture)})
+    for name in list(nlp.pipe_names):
+        nlp.remove_pipe(name)
+    textcat = nlp.add_pipe("textcat", config={"model": build_textcat_config(architecture)})
     if negative not in textcat.labels:
         textcat.add_label(negative)  # индекс 0
     if positive not in textcat.labels:
@@ -300,17 +306,18 @@ def _apply_optimizer_settings(optimizer: Any, l2: float, l2_is_weight_decay: boo
 
 
 def _soft_update(
-    nlp: Any, batch: list[tuple[Any, float]], optimizer: Any, dropout: float = 0.0
+    nlp: Any, batch: list[tuple[str, float]], optimizer: Any, dropout: float = 0.0
 ) -> float:
     """Один шаг мягкоцелевого обучения (F1-D11): thinc-паттерн
-    ``begin_update`` → градиент мягкой CE → ``backprop`` → ``finish_update``."""
+    ``begin_update`` → градиент мягкой CE → ``backprop`` → ``finish_update``.
+    Документы создаются здесь же из текстов (F1-D18, ленивые Docs)."""
     import numpy as np  # type: ignore[import-not-found]
 
     textcat = nlp.get_pipe("textcat")
     _apply_dropout(nlp, dropout)
-    predicted = [example.predicted for example, _probability in batch]
-    probabilities = [probability for _example, probability in batch]
-    scores, backprop = textcat.model.begin_update(predicted)
+    docs = [nlp.make_doc(text) for text, _probability in batch]
+    probabilities = [probability for _text, probability in batch]
+    scores, backprop = textcat.model.begin_update(docs)
     positive = np.asarray(scores)[:, 1]
     loss = _soft_ce(positive, probabilities)
     d_scores = np.zeros_like(scores)
@@ -321,7 +328,7 @@ def _soft_update(
 
 
 def _validation_metric(
-    nlp: Any, validation_examples: list[Any], probabilities: list[float]
+    nlp: Any, validation_docs: list[Any], probabilities: list[float]
 ) -> float:
     """Мягкая CE вероятности textcat против ``p`` учителя (F1-D11).
 
@@ -331,8 +338,7 @@ def _validation_metric(
     import numpy as np  # type: ignore[import-not-found]  # только в venv обучения
 
     textcat = nlp.get_pipe("textcat")
-    predicted = [example.predicted for example in validation_examples]
-    scores, _ = textcat.model.begin_update(predicted)
+    scores, _ = textcat.model.begin_update(validation_docs)
     positive = np.asarray(scores)[:, 1]
     return _soft_ce(positive, probabilities)
 
@@ -347,21 +353,60 @@ def _count_trainable_params(model: Any) -> int:
     return total
 
 
-def _make_examples(nlp: Any, records: list[dict[str, object]], language: str) -> list[Any]:
+def _make_train_pairs(train_records: list[dict[str, object]]) -> list[tuple[str, float]]:
+    """Ленивый формат обучения (F1-D18): пары (текст, p) без предпостроенных
+    Docs. Хранение 100+ тыс. spaCy-документов съедало 8–15 ГиБ RAM, тогда
+    как строки весят ~100 МБ; Docs создаются по батчам внутри эпохи."""
+    return [
+        (str(record["text"]), float(cast(float, record["p"])))
+        for record in train_records
+    ]
+
+
+def _word_batches(
+    pairs: list[tuple[str, float]],
+    start_words: int,
+    stop_words: int,
+    tolerance: float,
+) -> list[list[tuple[str, float]]]:
+    """F1-D18: батчи по бюджету СЛОВ (совет коллеги, адаптирован под наш
+    кастомный цикл вместо ``minibatch`` по числу примеров). Накопление до
+    целевого числа слов с допуском ``tolerance``; документ длиннее бюджета
+    идёт в батче один — активации ограничены самым длинным документом, а не
+    неудачной смесью длин. Целевой размер растёт к ``stop_words``."""
+    target = float(start_words)
+    batches: list[list[tuple[str, float]]] = []
+    batch: list[tuple[str, float]] = []
+    words = 0
+    for pair in pairs:
+        width = len(pair[0].split())
+        if batch and words + width > target * (1.0 + tolerance):
+            batches.append(batch)
+            target = min(float(stop_words), target * 1.001)
+            batch, words = [], 0
+        batch.append(pair)
+        words += width
+        if words >= target:
+            batches.append(batch)
+            target = min(float(stop_words), target * 1.001)
+            batch, words = [], 0
+    if batch:
+        batches.append(batch)
+    return batches
+
+
+def examples_for_init(nlp: Any, pairs: list[tuple[str, float]], language: str) -> list[Any]:
+    """Небольшая выборка Examples для nlp.initialize (канонический API
+    инициализации размерностей; содержимое cats на размерности не влияет)."""
     from spacy.training import Example  # type: ignore[import-not-found]
 
     negative, positive = label_names(language)
     return [
         Example.from_dict(
-            nlp.make_doc(str(record["text"])),
-            {
-                "cats": {
-                    negative: 1.0 - float(cast(int, record["label"])),
-                    positive: float(cast(int, record["label"])),
-                }
-            },
+            nlp.make_doc(text),
+            {"cats": {negative: 0.5, positive: 0.5}},
         )
-        for record in records
+        for text, _p in pairs[:8]
     ]
 
 
@@ -388,15 +433,20 @@ def _run_training(
     Возвращает ``{epochs_run, best_epoch, trainable_params,
     validation_metric, objective}`` для метаданных.
     """
-    from spacy.util import compounding, minibatch  # type: ignore[import-not-found]
+    # F1-D18: minibatch/compounding больше не используются (словный батчер)
 
-    examples = _make_examples(nlp, train_records, config.language)
-    train_pairs: list[tuple[Any, float]] = list(
-        zip(examples, [float(cast(float, record["p"])) for record in train_records], strict=True)
-    )
-    validation_examples = _make_examples(nlp, validation_records, config.language)
+    train_pairs = _make_train_pairs(train_records)
     validation_probabilities = [float(cast(float, record["p"])) for record in validation_records]
-    optimizer = nlp.initialize(get_examples=lambda: examples)
+    # Валидационные Docs держим построенными (9–12 тыс. строк ≈ 0.5 ГиБ);
+    # обучающие Docs создаются по батчам внутри эпохи (F1-D18).
+    validation_docs = [nlp.make_doc(str(record["text"])) for record in validation_records]
+    print(
+        f"[data] train texts: {len(train_pairs)}, validation docs: {len(validation_docs)}",
+        flush=True,
+    )
+    optimizer = nlp.initialize(
+        get_examples=lambda: examples_for_init(nlp, train_pairs, config.language)
+    )
     _apply_optimizer_settings(optimizer, config.l2, config.l2_is_weight_decay)
     losses: list[float] = []
     best_bytes: bytes | None = None
@@ -406,14 +456,16 @@ def _run_training(
         epochs_run = epoch
         order = list(range(len(train_pairs)))
         random.Random(config.train_seed + epoch).shuffle(order)
-        batches = minibatch(
-            [train_pairs[i] for i in order],
-            size=compounding(config.min_batch, config.max_batch, 1.001),
-        )
-        for batch in batches:
+        shuffled = [train_pairs[i] for i in order]
+        for batch in _word_batches(
+            shuffled,
+            config.batch_words_start,
+            config.batch_words_stop,
+            config.batch_tolerance,
+        ):
             _soft_update(nlp, batch, optimizer, config.dropout)
-        if validation_examples:
-            losses.append(_validation_metric(nlp, validation_examples, validation_probabilities))
+        if validation_docs:
+            losses.append(_validation_metric(nlp, validation_docs, validation_probabilities))
             stop, best_epoch = _early_stop(losses, config.patience)
             if len(losses) == best_epoch:
                 best_bytes = nlp.to_bytes()
@@ -543,8 +595,9 @@ def build_metadata(
         "training": {
             "iterations": config.iterations,
             "patience": config.patience,
-            "min_batch": config.min_batch,
-            "max_batch": config.max_batch,
+            "batch_words_start": config.batch_words_start,
+            "batch_words_stop": config.batch_words_stop,
+            "batch_tolerance": config.batch_tolerance,
             "dropout": config.dropout,
             "l2": config.l2,
             "l2_is_weight_decay": config.l2_is_weight_decay,

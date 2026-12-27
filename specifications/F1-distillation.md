@@ -693,6 +693,42 @@ A3 (packaging), F2 (the comparison that decides publication).
   `build_textcat_config()` is a pure, offline-tested function; the metadata
   records the full textcat config. Defaults unchanged (`reduce`).
 
+## Decision (F1-D18): training memory optimizations and observability contract (2026-12-27)
+
+- **Trigger.** The full-corpus runs exposed two defects: (a) the training
+  loop was completely silent for hours (no per-epoch output, and even the
+  existing prints sat in the stdout buffer until process exit), and
+  (b) the pre-built `Example` list held 8–15 GiB of RAM. The maintainer's
+  ruling: a silent training loop is a principle-level defect; observability
+  is now a project requirement (see AGENTS.md).
+- **Observability contract.** `_run_training` prints phase markers
+  (`[data] train texts / validation docs`) and a per-epoch line
+  `epoch N/ceil: val_soft_ce=… (best …)` with `flush=True`; the entry
+  script prints dataset load and artifact completion with `flush=True`.
+  Launchers set `PYTHONUNBUFFERED=1`. A long-running run that writes
+  nothing to its log is a bug.
+- **Lazy docs (F1-D18).** Training no longer pre-builds `Example` objects:
+  the loop carries (text, p) pairs (~100 MB of strings) and creates Docs
+  per batch inside the epoch; validation docs are built once (~0.5 GiB for
+  9–12k rows). The pre-built list cost 8–15 GiB per process and caused the
+  OOM kills of the parallel runs.
+- **Word-budget batching.** `minibatch(size=examples)` is replaced by a
+  word-budget batcher (advice from a colleague, adapted): accumulate to a
+  word target growing 2000 → 8000 (compound 1.001/batch) with tolerance
+  0.2; an over-budget document goes into a batch alone. Per-batch
+  activations are bounded by the longest document, not by an unlucky mix of
+  lengths (the EN RSS swings to 15.7 GiB came from 512-example batches of
+  long summaries).
+- **Base-pipeline slimming.** `_build_pipeline` removes all base components
+  (tagger/morphologizer/parser/attribute_ruler/lemmatizer/ner/tok2vec —
+  ~13 MB of weights per language) from the loaded pipeline; training uses
+  only tokenizer + vectors + textcat, and the saved artifact/wheel drops
+  the dead weights (contract F1-D4-R1 requires tokenizer + textcat only;
+  vectors live in `vocab` and are kept). Packaging verifies per usual.
+- **`nlp.initialize`** now receives a small canonical `Example` sample
+  (8 rows) via `examples_for_init`; `spacy.util.minibatch`/`compounding`
+  are no longer used.
+
 ## Module contracts (scorers/train/)
 
 ```python
