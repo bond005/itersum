@@ -51,6 +51,12 @@ def main() -> int:
     )
     parser.add_argument("--dropout", type=float, default=0.2, help="F1-D16: dropout rate")
     parser.add_argument("--l2", type=float, default=0.02, help="F1-D16: L2 / weight decay")
+    parser.add_argument(
+        "--architecture",
+        choices=["reduce", "attention"],
+        default="reduce",
+        help="F1-D17: student architecture (attention = TextCatParametricAttention)",
+    )
     args = parser.parse_args()
     config = TrainingConfig(
         language=args.language,
@@ -63,6 +69,7 @@ def main() -> int:
         max_batch=args.max_batch,
         dropout=args.dropout,
         l2=args.l2,
+        architecture=args.architecture,
     )
     # Гейт детерминизма F1-D9: глобальные ГСЧ засеиваются до обучения, чтобы
     # инициализация thinc (numpy) и перемешивание эпох воспроизводились

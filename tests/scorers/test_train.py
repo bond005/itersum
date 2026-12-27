@@ -114,7 +114,7 @@ class FakeIso:
 @pytest.fixture()
 def fake_pipeline(monkeypatch: pytest.MonkeyPatch) -> FakeNlp:
     fake = FakeNlp()
-    monkeypatch.setattr(train_mod, "_build_pipeline", lambda language: fake)
+    monkeypatch.setattr(train_mod, "_build_pipeline", lambda language, architecture="reduce": fake)
 
     def fake_training(
         nlp: FakeNlp,
@@ -174,6 +174,48 @@ def test_apply_optimizer_settings() -> None:
     train_mod._apply_optimizer_settings(opt, l2=0.02, l2_is_weight_decay=True)
     assert opt.L2 == 0.02
     assert opt.L2_is_weight_decay is True
+
+
+def test_build_textcat_config_reduce() -> None:
+    """F1-D17: архитектура 'reduce' повторяет прежний TEXTCAT_MODEL."""
+    config = train_mod.build_textcat_config("reduce")
+    assert config["@architectures"] == "spacy.TextCatReduce.v1"
+    assert config["exclusive_classes"] is True
+    assert config["use_reduce_mean"] is True
+    assert config["use_reduce_first"] is False
+    tok2vec = config["tok2vec"]
+    assert tok2vec["@architectures"] == "spacy.HashEmbedCNN.v2"
+    assert tok2vec["pretrained_vectors"] is True
+    assert tok2vec["width"] == 64
+    assert tok2vec["depth"] == 2
+    assert tok2vec["embed_size"] == 64
+    assert tok2vec["window_size"] == 2
+    assert tok2vec["maxout_pieces"] == 1
+    assert tok2vec["subword_features"] is False
+
+
+def test_build_textcat_config_attention() -> None:
+    """F1-D17: архитектура 'attention' — TextCatParametricAttention с
+    консервативным tok2vec (width 96, embed_size 2000, subword_features)."""
+    config = train_mod.build_textcat_config("attention")
+    assert config["@architectures"] == "spacy.TextCatParametricAttention.v1"
+    assert config["exclusive_classes"] is True
+    assert config["nO"] is None
+    assert "use_reduce_mean" not in config  # пулинг делает внимание, не reduce
+    tok2vec = config["tok2vec"]
+    assert tok2vec["@architectures"] == "spacy.HashEmbedCNN.v2"
+    assert tok2vec["pretrained_vectors"] is True
+    assert tok2vec["width"] == 96
+    assert tok2vec["depth"] == 2
+    assert tok2vec["embed_size"] == 2000
+    assert tok2vec["window_size"] == 1
+    assert tok2vec["maxout_pieces"] == 3
+    assert tok2vec["subword_features"] is True
+
+
+def test_validate_config_unknown_architecture() -> None:
+    with pytest.raises(InvalidConfigError, match="architecture"):
+        train_mod._validate_config(train_mod.TrainingConfig(language=_RU, architecture="bow"))
 
 
 def test_records_from_splits() -> None:
@@ -379,7 +421,7 @@ def test_validate_config_patience() -> None:
 def test_calibration_too_few_scores(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Меньше двух различных сырых скоров → калибровка прерывается, а не пропускается."""
     fake = FakeNlp(scores={"sentence 8": 0.5, "sentence 9": 0.5})
-    monkeypatch.setattr(train_mod, "_build_pipeline", lambda language: fake)
+    monkeypatch.setattr(train_mod, "_build_pipeline", lambda language, architecture="reduce": fake)
 
     def fake_training(
         nlp: object, train_records: object, validation_records: object, config: object

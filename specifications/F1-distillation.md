@@ -669,6 +669,30 @@ A3 (packaging), F2 (the comparison that decides publication).
   silently dropped 3 records). All JSONL readers now split on `"\n"` only
   (builder `load_jsonl`, verifier, augment, label, generate scripts).
 
+## Decision (F1-D17): fallback student architecture — TextCatParametricAttention (2026-12-27)
+
+- **Trigger.** The regularized `reduce` student (F1-D16) still misses the
+  ρ ≥ 0.85 gate with held-out ρ ≈ 0.53, and the gap concentrates on short
+  texts (bins 3–21 words: ρ 0.26–0.38) — the profile of an under-capacity
+  model, not of noisy labels. Maintainer's proposal: try
+  **`spacy.TextCatParametricAttention.v1`** — the `TextCatEnsemble` minus
+  its BoW member (the spaCy team's own guidance: at 100k+ rows BoW adds
+  little but complexity).
+- **Structure.** `tok2vec` = `HashEmbedCNN.v2` with a conservative setting
+  per the maintainer's table: width 96, depth 2, embed_size 2000,
+  window_size 1, maxout_pieces 3, **subword_features true** (restores the
+  morphology hashes dropped by F1-D12 — they target exactly the weak short
+  bins), pretrained_vectors true. Measured: the architecture builds and
+  trains with **~852k trainable parameters** (~9.5× the F1-D13 reduce
+  variant); `HashEmbedCNN.v2` in this assembly outputs per-token vectors,
+  so the attention pooling is meaningful (the doc-level pooling
+  `use_reduce_mean` belongs to `TextCatReduce` and is absent here).
+  Regularization from F1-D16 is unchanged (dropout 0.2, L2 0.02 as weight
+  decay); maintainer suggested patience 3–5 for this variant (CLI knob).
+- **Wiring.** `--architecture {reduce,attention}` in `f1_train.py`;
+  `build_textcat_config()` is a pure, offline-tested function; the metadata
+  records the full textcat config. Defaults unchanged (`reduce`).
+
 ## Module contracts (scorers/train/)
 
 ```python

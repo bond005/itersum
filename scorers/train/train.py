@@ -66,6 +66,36 @@ TEXTCAT_MODEL: dict[str, object] = {
     },
 }
 
+def build_textcat_config(architecture: str) -> dict[str, object]:
+    """F1-D17: конфиг textcat по архитектуре ('reduce' | 'attention').
+
+    'reduce' — прежний TextCatReduce.v1 + HashEmbedCNN.v2 (F1-D13, ~90 тыс.
+    обучаемых параметров). 'attention' — TextCatParametricAttention.v1 с тем
+    же ток-энкером в консервативной настройке (width 96, embed_size 2000,
+    subword_features true, ~850 тыс. параметров): внимание пулит по-токенно
+    вместо reduce_mean. HashEmbedCNN.v2 здесь отдаёт пер-токенные векторы.
+    """
+    if architecture == "reduce":
+        return dict(TEXTCAT_MODEL)
+    if architecture == "attention":
+        return {
+            "@architectures": "spacy.TextCatParametricAttention.v1",
+            "exclusive_classes": True,
+            "nO": None,
+            "tok2vec": {
+                "@architectures": "spacy.HashEmbedCNN.v2",
+                "pretrained_vectors": True,
+                "width": 96,
+                "depth": 2,
+                "embed_size": 2000,
+                "window_size": 1,
+                "maxout_pieces": 3,
+                "subword_features": True,
+            },
+        }
+    raise InvalidConfigError(f"build_textcat_config: unknown architecture {architecture!r}")
+
+
 # Учителя, чьи вероятности вошли в разметку (F1-D3: комбинация двух учителей
 # на язык). Ревизии моделей записываются в метаданные обучаемой модели.
 _TEACHERS: dict[str, dict[str, dict[str, str]]] = {
@@ -105,6 +135,7 @@ class TrainingConfig:
     dropout: float = 0.2
     l2: float = 0.02
     l2_is_weight_decay: bool = True
+    architecture: str = "reduce"
     provenance: dict[str, object] = field(default_factory=dict)
 
 
@@ -128,6 +159,11 @@ def _validate_config(config: TrainingConfig) -> None:
         )
     if config.l2 < 0:
         raise InvalidConfigError(f"train_student: l2 must be >= 0, got {config.l2}")
+    if config.architecture not in ("reduce", "attention"):
+        raise InvalidConfigError(
+            "train_student: architecture must be 'reduce' or 'attention', "
+            f"got {config.architecture!r}"
+        )
     for name in ("label_seed", "train_seed"):
         if getattr(config, name) < 0:
             raise InvalidConfigError(
@@ -195,7 +231,7 @@ def validate_records(records: list[dict[str, object]]) -> None:
             )
 
 
-def _build_pipeline(language: str) -> Any:
+def _build_pipeline(language: str, architecture: str = "reduce") -> Any:
     """Базовый CPU-пайплайн + textcat CNN (TextCatReduce, F1-D9).
 
     База — обученная модель (``_BASE_MODELS``), а не ``spacy.blank``:
@@ -209,7 +245,7 @@ def _build_pipeline(language: str) -> Any:
     if "textcat" in nlp.pipe_names:
         textcat = nlp.get_pipe("textcat")
     else:
-        textcat = nlp.add_pipe("textcat", config={"model": dict(TEXTCAT_MODEL)})
+        textcat = nlp.add_pipe("textcat", config={"model": build_textcat_config(architecture)})
     if negative not in textcat.labels:
         textcat.add_label(negative)  # индекс 0
     if positive not in textcat.labels:
@@ -505,7 +541,7 @@ def build_metadata(
             "dropout": config.dropout,
             "l2": config.l2,
             "l2_is_weight_decay": config.l2_is_weight_decay,
-            "textcat_model": dict(TEXTCAT_MODEL),
+            "textcat_model": build_textcat_config(config.architecture),
             **training_info,
         },
         "calibration": {"kind": calibration["kind"], "rows": len(splits["validation"])},
@@ -583,7 +619,7 @@ def train_student(
         raise InvalidConfigError("train_student: the train split is empty — nothing to train on")
     train_labels = [cast(int, record["label"]) for record in splits["train"]]
     check_positive_share(positive_share(train_labels))
-    nlp = _build_pipeline(config.language)
+    nlp = _build_pipeline(config.language, config.architecture)
     training_info = (
         _run_training(nlp, list(splits["train"]), list(splits["validation"]), config) or {}
     )
