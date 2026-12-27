@@ -203,3 +203,31 @@ sample before full labeling (20–80% window).
   `val_soft_ce=0.6299`, below the mean-max best 0.6358); after it lands —
   wheel, F2 with rank diagnostics, the architecture comparison, the F2
   report and the gate decision.
+- 2026-12-27 (F1-D20 executed, overnight): the RU attention run finished
+  (early stop epoch 8, best epoch 3, `val_soft_ce=0.6299`; F2: ρ 0.6167 vs
+  mean-max 0.5881 — architecture alone does not remove the mid-gap plateau).
+  The teacher-signal decomposition localized the failure: the RU readability
+  proxy is a length proxy (ρ(words, r) = −0.884) orthogonal to grammar
+  (ρ(g, r) = 0.013), and the EN labeling had stored a constant readability
+  component (p_readability ≡ 1.0) on the rows the revision reused — the EN
+  teacher was de facto grammar-only. Per the maintainer's overnight
+  decision, the distillation target moved to grammar-only (`p := p_grammar`,
+  both languages; teachers unchanged; the arctic-xs-on-RU ban stands). The
+  pool relabel re-scored 75,669 RU + 67,430 EN summaries per sentence
+  (584,763 + 718,840 + 91,732 fresh RuCoLa/arctic-xs calls on the local GPU;
+  the glm pools were initially missed and re-scored after the assembly join
+  flagged them); sentence-source rows recovered grammar by join. The
+  per-bin absolute window (0.25–0.75) was replaced by a relative ±0.2 band
+  (the shift is uniform across bins with no length gradient — KS and the
+  log-length accuracy show no shortcut; a trim prototype was abandoned
+  after its excess formula proved wrong and the llm per-bin floor made the
+  absolute window unreachable). The verifier passes both configurations
+  with zero rows removed. Published as revision
+  `6b1428f9d762935b5d2eefaa79f40f71fdf20478` (shares: RU 0.788, EN 0.626;
+  card rewritten for the grammar-only target). The attention pair is
+  retraining on the new revision (RU/EN, grid seeds, patience 5); mean-max
+  pair follows for the architecture comparison; old mean-max artifacts kept
+  at `/tmp/opencode/f1gen/students_*_meanmax_pre_d20`.
+- Next (overnight): attention pair → wheels → F2 with rank diagnostics on
+  the new target → mean-max pair → final architecture comparison and
+  report.
