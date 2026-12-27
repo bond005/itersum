@@ -29,7 +29,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scorers"))
 from train.corpora import filter_sentences, split_into_sentences  # noqa: E402
 from train.label import (  # noqa: E402
     bernoulli_labels,
-    harmonic_mean,
+    combine_signal,
     score_teacher,
 )
 
@@ -43,6 +43,13 @@ def main() -> int:
     parser.add_argument("--device", type=int, default=-1)
     parser.add_argument("--batch", type=int, default=64)
     parser.add_argument("--label-seed", type=int, default=42)
+    parser.add_argument(
+        "--signal",
+        choices=["grammar", "combined"],
+        default="grammar",
+        help="distillation target (F1-D20): grammar = p_grammar only; "
+        "combined = legacy F1-D3 harmonic mean",
+    )
     parser.add_argument("--out", required=True, type=Path)
     args = parser.parse_args()
     if args.language not in ("ru", "en"):
@@ -50,7 +57,7 @@ def main() -> int:
 
     summaries: list[str] = []
     seen: set[str] = set()
-    for line in args.records.read_text(encoding="utf-8").splitlines():
+    for line in args.records.read_text(encoding="utf-8").split("\n"):
         if not line.strip():
             continue
         try:
@@ -93,45 +100,76 @@ def main() -> int:
     p_grammar = score_teacher(
         f"grammar_{args.language}", sentence_texts, batch=args.batch, device=args.device
     )
-    print("readability teacher...", flush=True)
-    p_readability = score_teacher(
-        f"readability_{args.language}", sentence_texts, device=args.device
-    )
-
-    combined = [
-        harmonic_mean(g, r) for g, r in zip(p_grammar, p_readability, strict=True)
-    ]
+    if args.signal == "grammar":
+        # F1-D20: читабельность покинула цель дистилляции — вызова нет.
+        p_readability: list[float] | None = None
+        combined = [combine_signal(g, signal="grammar") for g in p_grammar]
+    else:
+        print("readability teacher...", flush=True)
+        p_readability = score_teacher(
+            f"readability_{args.language}", sentence_texts, device=args.device
+        )
+        combined = [
+            combine_signal(g, r, signal="combined")
+            for g, r in zip(p_grammar, p_readability, strict=True)
+        ]
     combined_by_summary: dict[int, list[float]] = {}
+    grammar_by_summary: dict[int, list[float]] = {}
+    readability_by_summary: dict[int, list[float]] = {}
     for sentence_index, summary_index in enumerate(sentence_summary):
         combined_by_summary.setdefault(summary_index, []).append(combined[sentence_index])
+        grammar_by_summary.setdefault(summary_index, []).append(p_grammar[sentence_index])
+        if p_readability is not None:
+            readability_by_summary.setdefault(summary_index, []).append(
+                p_readability[sentence_index]
+            )
 
     probabilities: list[float] = []
     labeled: list[str] = []
+    grammar_per_summary: list[float] = []
+    readability_per_summary: list[float | None] = []
     for index, summary in enumerate(summaries):
         values = combined_by_summary.get(index)
         if not values:
             continue
         probabilities.append(sum(values) / len(values))
+        grammar_per_summary.append(
+            sum(grammar_by_summary[index]) / len(grammar_by_summary[index])
+        )
+        readability_per_summary.append(
+            sum(readability_by_summary[index]) / len(readability_by_summary[index])
+            if p_readability is not None
+            else None
+        )
         labeled.append(summary)
     labels = bernoulli_labels(probabilities, args.label_seed)
 
     out_path = args.out
     out_path.parent.mkdir(parents=True, exist_ok=True)
     with out_path.open("w", encoding="utf-8") as handle:
-        for text, p, label in zip(labeled, probabilities, labels, strict=True):
-            handle.write(
-                json.dumps(
-                    {
-                        "text": text,
-                        "p": p,
-                        "label": label,
-                        "source": "summaries",
-                        "provenance": {"model": args.model},
-                    },
-                    ensure_ascii=False,
-                )
-                + "\n"
-            )
+        for text, p, label, g, r in zip(
+            labeled,
+            probabilities,
+            labels,
+            grammar_per_summary,
+            readability_per_summary,
+            strict=True,
+        ):
+            row: dict[str, object] = {
+                "text": text,
+                "p": p,
+                "label": label,
+                "source": "summaries",
+                "provenance": {"model": args.model, "signal": args.signal},
+            }
+            if args.signal == "grammar":
+                # F1-D20: компонент — грамматика; p и p_grammar совпадают.
+                row["p_grammar"] = g
+            else:
+                # контракт провенанса F1-D20: компоненты persist всегда.
+                row["p_grammar"] = g
+                row["p_readability"] = r
+            handle.write(json.dumps(row, ensure_ascii=False) + "\n")
     share = sum(labels) / len(labels)
     print(f"{args.model}: {len(labeled)} summaries, positive share {share:.3f} -> {out_path}")
     return 0

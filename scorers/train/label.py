@@ -73,6 +73,93 @@ def harmonic_mean(p_grammar: float, p_readability: float) -> float:
     return 2.0 * p_grammar * p_readability / denominator
 
 
+def combine_signal(
+    p_grammar: float,
+    p_readability: float | None = None,
+    signal: str = "grammar",
+) -> float:
+    """Целевая вероятность студента по компонентным скорам (F1-D20).
+
+    ``signal="grammar"`` — цель дистилляции по F1-D20: читабельность покинула
+    цель, p равно грамматическому скору учителя (аргумент readability
+    допускается, но игнорируется — для совместимости вызовов).
+    ``signal="combined"`` — прежний рецепт F1-D3 (гармоническое среднее),
+    сохранён для воспроизведения исторических разметок.
+    """
+    if signal not in ("grammar", "combined"):
+        raise InvalidConfigError(f"combine_signal: unknown signal {signal!r}")
+    if not 0.0 <= p_grammar <= 1.0:
+        raise InvalidConfigError(f"combine_signal: p_grammar {p_grammar} outside [0, 1]")
+    if signal == "grammar":
+        return p_grammar
+    if p_readability is None:
+        raise InvalidConfigError(
+            "combine_signal: signal 'combined' requires p_readability"
+        )
+    return harmonic_mean(p_grammar, p_readability)
+
+
+def group_mean(
+    values: list[float], group_index: list[int], n_groups: int
+) -> list[float]:
+    """Среднее значений по группам (per-summary среднее скоров предложений).
+
+    Пустая группа — ошибка разметки (саммарий без валидных предложений не
+    должен попадать в поток), а не молчаливый пропуск.
+    """
+    sums = [0.0] * n_groups
+    counts = [0] * n_groups
+    for value, group in zip(values, group_index, strict=True):
+        if not 0 <= group < n_groups:
+            raise InvalidConfigError(
+                f"group_mean: group index {group} outside [0, {n_groups})"
+            )
+        sums[group] += value
+        counts[group] += 1
+    means: list[float] = []
+    for group in range(n_groups):
+        if counts[group] == 0:
+            raise InvalidConfigError(f"group_mean: group {group} is empty")
+        means.append(sums[group] / counts[group])
+    return means
+
+
+def build_grammar_only_records(
+    records: list[dict[str, object]],
+    components: dict[str, float],
+    seed: int = 42,
+) -> list[dict[str, object]]:
+    """Перевод записей на grammar-only сигнал (F1-D20).
+
+    p := p_grammar из ``components`` (join по тексту), метка — бернуллиевский
+    сэмпл новой p с фиксированным seed; прочие поля (source, provenance,
+    split) переносятся как есть; компонент ``p_grammar`` сохраняется в записи
+    (контракт провенанса F1-D20: компоненты разметки persist всегда).
+    Запись без грамматического скора — ошибка разметки, не мягкий пропуск.
+    """
+    missing = [str(record["text"]) for record in records if str(record["text"]) not in components]
+    if missing:
+        raise InvalidConfigError(
+            f"build_grammar_only_records: {len(missing)} records without a grammar "
+            f"score, e.g. {missing[0][:80]!r}"
+        )
+    probabilities = [components[str(record["text"])] for record in records]
+    for probability in probabilities:
+        if not 0.0 <= probability <= 1.0:
+            raise InvalidConfigError(
+                f"build_grammar_only_records: grammar score {probability} outside [0, 1]"
+            )
+    labels = bernoulli_labels(probabilities, seed=seed)
+    out: list[dict[str, object]] = []
+    for record, probability, label in zip(records, probabilities, labels, strict=True):
+        row = dict(record)
+        row["p"] = probability
+        row["p_grammar"] = probability
+        row["label"] = label
+        out.append(row)
+    return out
+
+
 # -- скоринг учителей для разметки (F1-D1) --
 
 
