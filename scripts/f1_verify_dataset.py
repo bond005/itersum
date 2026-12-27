@@ -166,7 +166,8 @@ def verify_config(model: str, model_dir: Path, check_hub: bool) -> None:
         return
     source = [
         json.loads(line)
-        for line in records_path.read_text(encoding="utf-8").splitlines()
+        # split("\n"): U+2028 внутри текстов не должен рвать записи (см. load_jsonl)
+        for line in records_path.read_text(encoding="utf-8").split("\n")
         if line.strip()
     ]
     recomputed = split_records(
@@ -286,14 +287,19 @@ def verify_config(model: str, model_dir: Path, check_hub: bool) -> None:
         if size == 0:
             continue
         bin_share = bin_pos[index] / size
-        # предложения: жёсткое окно BIN_WINDOW (исходный замысел — бины до
-        # 60 слов sentence-доминированы); состав саммари держит гейт
-        # источника (±0.2 от глобальной доли), длина саммари — только отчёт.
+        # F1-D20: абсолютное окно BIN_WINDOW калибровалось под старую шкалу
+        # цели (гармоническое среднее с прокси) и не переносится на
+        # grammar-only режим. Анти-шорткат-замысел окна несёт относительный
+        # критерий: бин в пределах ±0.2 от глобальной доли (зеркало
+        # source-полосы), плюс информационные KS/acc(лог-длина). Старое
+        # абсолютное окно печатается как info, чтобы дрейф был виден.
+        in_relative = abs(bin_share - share) <= SOURCE_BAND + 1e-9
         in_window = BIN_WINDOW[0] - 1e-9 <= bin_share <= BIN_WINDOW[1] + 1e-9
         if high <= 60 and size >= 100:
-            ok_bins = ok_bins and in_window
+            ok_bins = ok_bins and in_relative
         bin_report.append(
-            f"{low}-{high}:{bin_share:.3f}{'' if in_window else '!'}(n={size})"
+            f"{low}-{high}:{bin_share:.3f}"
+            f"{'' if in_relative else '!'}{'' if in_window else 'w'}(n={size})"
         )
     summary_report: list[str] = []
     for index, (low, high) in enumerate(LENGTH_BINS):
