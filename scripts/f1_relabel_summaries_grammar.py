@@ -22,6 +22,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scorers"))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
 from train.corpora import filter_sentences, split_into_sentences  # noqa: E402
 from train.label import bernoulli_labels, group_mean, score_teacher  # noqa: E402
