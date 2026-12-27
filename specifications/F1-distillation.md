@@ -792,6 +792,57 @@ A3 (packaging), F2 (the comparison that decides publication).
   module is offline-only (numpy; no model loading) and deterministic given
   the fixed seeds.
 
+## Decision (F1-D20): grammar-only teacher signal — readability leaves the distillation target (2026-12-27)
+
+- **Trigger.** The teacher-signal decomposition (component scores joined
+  back to the test split) showed: (a) the RU readability proxy is
+  length-dominated (ρ(words, r) = −0.884) and nearly orthogonal to the
+  grammar signal (ρ(g, r) = 0.013), so the target is a two-axis mixture the
+  student cannot decompose — it tracks the proxy at 0.607 and grammar at
+  only 0.300, collapsing (ρ 0.326) exactly on the rows where p is ranked by
+  grammar alone (llm_summaries, ρ(r, p) = 0.0009); (b) the EN labeling
+  stored a constant readability component (p_readability ≡ 1.0) on the rows
+  the revision reused (llm/synthetic/wikipedia) — the EN teacher has been
+  de facto grammar-only, and the EN student (ρ 0.78, monotone gap curve,
+  worst-pick 1.6%) proves the feature class can track such a signal; (c)
+  the published revision mixes labeling recipes across sources (old rows
+  with the proxy/constant, fresh pool rows labeled by the full recipe).
+  The maintainer's decision: the distillation target becomes the grammar
+  score alone for both languages; the readability axis leaves the target —
+  it never worked as intended (RU: length confound; EN: constant).
+- **Definition.** p := p_grammar. Sentence sources (wikipedia, llm_summaries,
+  synthetic) take the stored teacher grammar probability; summary rows take
+  the mean of their sentences' grammar probabilities (the F1-D8 deployment
+  contract: score per sentence, average per text). Bernoulli hard labels are
+  drawn from p with seed 42 as before. No harmonic mean and no readability
+  call anywhere in the distillation labeling path.
+- **Teachers unchanged.** grammar_en = arctic-xs, grammar_ru = RuCoLa
+  (F1-D2). The arctic-xs-on-RU ban (Appendix A; AGENTS.md invariant) stands:
+  on RU morphosyntax minimal pairs arctic-xs measured anti-discriminative
+  («Мама мыть рама.» scored above the correct sentence; 7/12 pairs, p≈0.77
+  vs RuCoLa 12/12, p<0.001) and catches surface token typicality, not
+  grammar. Any future readability axis must come from a real model added
+  deliberately, with its own evaluation.
+- **Provenance contract (new).** Every labeling output must persist the
+  component scores it computed (p_grammar at minimum). The 27.12 pool
+  labeling discarded per-sentence components, and per-summary components
+  are mathematically unrecoverable from the stored p (one equation, k
+  unknowns per k-sentence summary) — so the grammar-only relabel of the
+  summary pools is a re-scoring run (~24k summaries → ~80–100k sentences;
+  RuCoLa on CPU ≈ 1 h; arctic-xs is faster). Sentence-source rows recover
+  grammar by join from `ru.labels.jsonl` / `en.labels.jsonl`.
+- **Scope.** The runtime scoring subsystem is untouched — this changes only
+  the distillation target. The F2 gates are re-examined on the new p scale
+  after the relabel (the p distribution and the Bernoulli self-agreement
+  floor change); grid results on the old target (reduce/mean-max/attention)
+  stay recorded as history.
+- **Procedure.** spec → labeling-code change (TDD) → grammar-only relabel
+  (join + re-score pools) → dataset rebuild + full verification → republish
+  `bond005/accept` as a new revision (old revisions remain available by
+  sha; publication needs the maintainer's confirmation) → retrain the
+  students (mean-max first, then attention) → F2 with rank diagnostics on
+  the new target.
+
 ## Module contracts (scorers/train/)
 
 ```python
