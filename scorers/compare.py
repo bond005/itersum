@@ -24,6 +24,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
 
+from rank_eval import SUMMARY_SOURCES, evaluate_ranking, format_report
 from train.label import bernoulli_labels
 from train.split import split_records
 
@@ -220,6 +221,18 @@ def load_acceptance(labels_file: Path, seed: int) -> list[dict[str, object]]:
     return list(splits.acceptance)
 
 
+def _print_rank_diagnostics(
+    records: list[dict[str, object]], scores: list[float]
+) -> None:
+    """Ранговые диагностики F1-D19: печать после основного отчёта.
+
+    Диагностические метрики — не гейты; вердикт PASS/FAIL не меняют.
+    """
+    teacher_p = [float(cast(float, record["p"])) for record in records]
+    is_summary = [str(record.get("source", "")) in SUMMARY_SOURCES for record in records]
+    print(format_report(evaluate_ranking(teacher_p, scores, is_summary)))
+
+
 def _print_report(report: CompareReport) -> None:
     print(f"language:            {report.language}")
     print(f"wheel size:          {report.wheel_size_mb:.1f} MB")
@@ -272,6 +285,7 @@ def main(argv: list[str] | None = None) -> int:
         seed_b=args.seed_b,
     )
     _print_report(report)
+    _print_rank_diagnostics(records, scores)
     return 0 if report.verdict == "PASS" else 1
 
 

@@ -736,6 +736,62 @@ A3 (packaging), F2 (the comparison that decides publication).
   (8 rows) via `examples_for_init`; `spacy.util.minibatch`/`compounding`
   are no longer used.
 
+## Decision (F1-D19): rank-quality diagnostics as a standard part of the F2 stand (2026-12-27)
+
+- **Trigger.** The RU mean-max student failed the F2 ρ gate (0.5881 < 0.85).
+  Before treating that as a final verdict, the failure was decomposed on the
+  test split: a gap-conditioned ordering analysis over all ~75M record pairs
+  showed the student's ordering accuracy plateaus at 0.73–0.79 for teacher
+  gaps Δp ∈ 0.3–0.8 (a systematic, capacity-shaped error, not sampling
+  noise) and reaches 0.88 only at Δp ≥ 0.8, while near-ties (Δp < 0.1)
+  behave like coin flips (0.53–0.65). A Monte-Carlo candidate-group
+  simulation (summaries only, K = 4/8, 100k trials, fixed seed) measured
+  top-1 agreement 0.522/0.409, teacher-top-2 coverage 0.766/0.609 and a
+  10.3%/6.2% worst-pick rate on groups with teacher spread ≥ 0.3. The
+  maintainer's ruling: this analysis yields more task-relevant information
+  than the scalar ρ and becomes a standard part of student testing on the
+  test split.
+- **Protocol (fixed).** New module `scorers/rank_eval.py`, invoked from
+  `compare.py` after the main report, on the same test records and scores:
+  1. **Gap-conditioned ordering accuracy** — fraction of record pairs where
+     the student's score difference agrees in sign with the teacher `p`
+     difference, bucketed by |Δp| ∈ [0, 0.05), [0.05, 0.1), [0.1, 0.2),
+     [0.2, 0.3), [0.3, 0.4), [0.4, 0.6), [0.6, 0.8), [0.8, 1.0]. Pairs with
+     exactly equal teacher `p` are undefined orderings and are excluded from
+     both numerator and denominator (the ad-hoc prototype counted them as
+     errors; the production module excludes them). Student-score ties are
+     counted as errors and reported separately: isotonic calibration cannot
+     invert an order, only flatten it into ties (~3% observed).
+  2. **Candidate-group simulation** — groups of K ∈ {4, 8} summaries
+     (source ∈ {summaries, llm_summaries}) sampled uniformly without
+     replacement; 100 000 trials; seed 20261227. Metrics per K: top-1
+     agreement with the teacher argmax, share of student picks inside the
+     teacher's top-2, and the worst-pick rate restricted to groups whose
+     teacher-`p` spread is ≥ 0.3.
+- **Interpretation contract.** The mid-gap plateau (Δp 0.3–0.8) is the
+  capacity signature of the feature class; near-tie errors (Δp < 0.1) are
+  benign for ranking tasks. A curve rising toward 1.0 with the gap is the
+  signature of a student whose errors concentrate in genuinely ambiguous
+  near-ties — the desirable shape.
+- **Status of the metrics: diagnostic, not gates.** The F2 gates
+  (throughput ≥ 15 000 texts/min, wheel ≤ 100 MB, pair_margin 0.05,
+  ρ ≥ 0.85) stay unchanged until the architecture grid (reduce / mean-max /
+  attention) accumulates a baseline; thresholds for the new metrics will be
+  derived from that grid, not guessed now. The diagnostics never change the
+  PASS/FAIL verdict.
+- **Test hygiene.** The analysis always runs on the test split. That split
+  stays read-only for architecture *comparison*; the final release verdict
+  for the winning architecture is to be confirmed on a fresh grouped
+  benchmark of real fold candidate pools (random groups mix texts across
+  articles; real folds are content-clustered), kept as a separate planned
+  artifact. The hash-based split does not deduplicate near-duplicates across
+  splits — absolute levels carry that caveat; the gap-curve *shape* (the
+  diagnostic signal) does not.
+- **Implementation notes.** Pairwise statistics are computed in chunked
+  numpy (12 304 records → ~75M pairs; a pure-Python loop is too slow). The
+  module is offline-only (numpy; no model loading) and deterministic given
+  the fixed seeds.
+
 ## Module contracts (scorers/train/)
 
 ```python
@@ -761,6 +817,22 @@ def train_model(model, splits, config) -> TrainedModel   # spaCy train + calibra
 
 # pack.py — сборка пакета
 def build_package(model, trained, metadata) -> Path      # wheel для PyPI
+
+# rank_eval.py — rank-quality diagnostics on the test split (F1-D19)
+GAP_BUCKETS: tuple[tuple[float, float], ...]  # fixed protocol buckets
+SIM_SEED: int = 20261227; SIM_TRIALS: int = 100_000; GROUP_SIZES = (4, 8)
+
+def gap_ordering(teacher_p: list[float], student_scores: list[float],
+                 chunk_size: int = 1500) -> dict[str, OrderingStats]
+    # per bucket: n_pairs, accuracy (sign agreement), student_ties; pairs with
+    # exactly equal teacher p are excluded; lengths/emptiness validated
+
+def group_simulation(teacher_p: list[float], student_scores: list[float],
+                     is_summary: list[bool]) -> dict[int, GroupStats]
+    # per K: top1, in_top2, worst_pick_spread, spread_groups; seeded RNG
+
+def evaluate_ranking(teacher_p, student_scores, is_summary) -> RankReport
+def format_report(report: RankReport) -> str   # printable stand form
 ```
 
 ## Edge cases
@@ -794,6 +866,13 @@ def build_package(model, trained, metadata) -> Path      # wheel для PyPI
 - The RU-grammar gate: any attempt to build `grammar_ru` without the recorded
   license-evidence section in the F1 report fails with a clear message (like
   `run_med_eval.py`'s `--allow-mimic`).
+- Rank diagnostics (F1-D19): constant student scores (isotonic saturation)
+  make every pair a student tie — counted as errors and reported in the ties
+  column, never silently averaged away; exact teacher-`p` ties are excluded
+  as undefined orderings. A records file without a `source` field gets the
+  gap table only (the group simulation is skipped); a file with some but
+  fewer than the largest group size K summaries, empty inputs, or
+  mismatched vector lengths raise `InvalidConfigError` before any sampling.
 
 ## Testable examples
 
@@ -822,9 +901,18 @@ def build_package(model, trained, metadata) -> Path      # wheel для PyPI
     a balanced teacher → ≈ 0.5 (seeded); ρ = 1.0 on perfect monotone pairs,
     −1.0 on reversed; numbers at exactly the thresholds pass, one below
     fails; an oversized dummy wheel fails the size gate.
+11. Rank diagnostics (F1-D19): a student whose scores equal teacher `p`
+    gives ordering accuracy 1.0 in every bucket and top-1 = 1.0 for any
+    seed; an anti-correlated student gives accuracy 0.0 and worst-pick 1.0
+    on spread groups; a constant student reports all pairs as ties; a pair
+    with Δp exactly 0.05 lands in the 0.05–0.1 bucket; chunked computation
+    with a tiny chunk size matches the single-chunk result; mismatched
+    lengths or empty inputs raise `InvalidConfigError`.
 
 ## Acceptance (PLAN F1)
 
 Save versions, seeds, dataset and weight hashes. Verify training, calibration
 and acceptance sets are disjoint. The RU-grammar model ships with the recorded
-license evidence (Apache-2.0 repository, third-party text caveat).
+license evidence (Apache-2.0 repository, third-party text caveat). The F2
+stand prints the F1-D19 rank diagnostics on every run; they are diagnostic
+and never change the PASS/FAIL verdict.
