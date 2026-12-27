@@ -358,7 +358,9 @@ def _validation_metric(
         _chunked(probabilities, 2048),
         strict=True,
     ):
-        scores, _ = textcat.model.begin_update(chunk, is_train=False)
+        # Инференс-режим: thinc 10 убрал is_train из begin_update; predict
+        # не включает dropout и не требует обратного прохода (F1-D18).
+        scores = textcat.model.predict(chunk)
         positive = np.asarray(scores)[:, 1]
         loss_sum += _soft_ce(positive, probs) * len(chunk)
         total += len(chunk)
