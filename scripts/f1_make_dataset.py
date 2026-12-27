@@ -134,35 +134,47 @@ Each configuration mixes two kinds of rows:
   per broken one.
 - **whole summaries**: multi-sentence summaries of encyclopedia articles in
   the candidate distribution of the target domain. The current-generation
-  pools come from the itersum pipeline itself: `Meno-Tiny-0.1` and
-  `RefalMachine/RuadaptQwen3-4B-Instruct` served locally (vLLM), each
+  pools come from the itersum pipeline itself:
+  [`Meno-Tiny-0.1`](https://huggingface.co/bond005/meno-tiny-0.1) and
+  [`RefalMachine/RuadaptQwen3-4B-Instruct`](https://huggingface.co/RefalMachine/RuadaptQwen3-4B-Instruct)
+  served locally with [`vLLM`](https://github.com/vllm-project/vllm), each
   summarizing RU and EN articles at completion budgets **64 / 512 / 1024 /
   2048** tokens — the deployment scenario grid (64 is the library minimum) —
   with a per-request temperature drawn from U[0.7; 1.2] and bucketed to a
   0.05 grid. Budget-exhausted candidates cut mid-sentence are kept: they are
   real cases the classifier meets at inference. Two legacy pools carry the
-  October composition: meno-lite-0.2 (pipeline commit `d2ae961` for RU and
-  the `meno-lite-0.2-grpo-006` GRPO checkpoint for EN) and GLM-5.3-Flash
-  (Z.AI cloud API) with three length instructions (~100 / 250 / 500 words,
-  via the `question` prompt extension) under a 2048-token technical budget.
-  The EN configuration additionally contains a **synthetic-corruption pool**:
-  real short summaries corrupted with augmentex character-level edits
-  (3–4 per text) and rare CJK-token injection (0.5% of rows, calibrated to
-  the leakage actually measured in the Chinese-pretrained generators) — it
-  covers the small-model error modes in the 15–60-word range. The summaries
-  outnumber the sentences 2:1, matching the inference mix.
+  October composition: summaries by two intermediate, non-release
+  checkpoints of Meno-Lite-0.2 (one per language) and by
+  [`GLM-5.3-Flash`](https://docs.z.ai/guides/llm/glm-5.3-flash) (Z.AI cloud
+  API) with three length instructions (~100 / 250 / 500 words, via the
+  `question` prompt extension) under a 2048-token technical budget. The EN
+  configuration additionally contains a **synthetic-corruption pool**:
+  real short summaries corrupted with
+  [`augmentex`](https://github.com/ai-forever/augmentex) character-level
+  edits (3–4 per text) and rare CJK-token injection (0.5% of rows,
+  calibrated to the leakage actually measured in the Chinese-pretrained
+  generators) — it covers the small-model error modes in the 15–60-word
+  range. The summaries outnumber the sentences 2:1, matching the inference
+  mix.
 
 ### Teachers and the combined label
 
 Two teachers score every sentence of every row:
 
-- grammar: `s-nlp/ruRoberta-large-RuCoLa-v1` (positive class `acceptable`)
-  for RU and `agentlans/snowflake-arctic-xs-grammar-classifier` (positive
-  class `grammatical`) for EN, both matched against the model's `id2label` by
-  exact equality.
-- readability: `agentlans/deberta-v3-base-readability-v2` (scale 1–20,
-  inverted) for EN, and a feature-based proxy (mean sentence length,
-  long-word share, lexical diversity) for RU.
+- grammar: [`s-nlp/ruRoberta-large-RuCoLa-v1`](https://huggingface.co/s-nlp/ruRoberta-large-RuCoLa-v1)
+  (positive class `acceptable`) for RU and
+  [`agentlans/snowflake-arctic-xs-grammar-classifier`](https://huggingface.co/agentlans/snowflake-arctic-xs-grammar-classifier)
+  (positive class `grammatical`) for EN, both matched against the model's
+  `id2label` by exact equality.
+- readability: [`agentlans/deberta-v3-base-readability-v2`](https://huggingface.co/agentlans/deberta-v3-base-readability-v2)
+  (scale 1–20, inverted) for EN, and a feature-based proxy (mean sentence
+  length, long-word share, lexical diversity) for RU.
+
+All three teachers run locally with
+[`transformers`](https://github.com/huggingface/transformers); the
+generation pipeline chunks long inputs with
+[`razdel`](https://github.com/natasha/razdel) (RU) and
+[`nltk`](https://github.com/nltk/nltk) `punkt_tab` (EN).
 
 The combined probability of a sentence is the harmonic mean of the two
 teachers, `P = 2·P_g·P_r / (P_g + P_r)`; a summary row's probability is the
@@ -211,11 +223,16 @@ of their source, and redistributed derivatives keep the same license.
 
 ## Citation
 
+If you use `accept` in your research, please cite this dataset:
+
 ```bibtex
-@misc{{accept2026,
-    title = {{accept: text-quality labels for compact classifiers}},
-    howpublished = {{\\url{{https://huggingface.co/datasets/bond005/accept}}}},
-    year = {{2026}},
+@dataset{{bondarenko2026accept,
+  title={{accept: Text-Quality Labels for Compact Classifiers}},
+  author={{Bondarenko, Ivan}},
+  year={{2026}},
+  publisher = {{Hugging Face}},
+  journal = {{Hugging Face Datasets}},
+  howpublished = {{\\url{{https://huggingface.co/datasets/bond005/accept}}}}
 }}
 ```
 """
