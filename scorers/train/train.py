@@ -460,27 +460,36 @@ def _run_training(
         order = list(range(len(train_pairs)))
         random.Random(config.train_seed + epoch).shuffle(order)
         shuffled = [train_pairs[i] for i in order]
+        # Наблюдаемость (контракт F1-D18): средняя train-CE эпохи — взвешенное
+        # по размерам батчей среднее мягкой CE; разрыв train − val виден
+        # в логе по эпохам и растёт при запоминании.
+        train_loss_sum = 0.0
+        train_examples = 0
         for batch in _word_batches(
             shuffled,
             config.batch_words_start,
             config.batch_words_stop,
             config.batch_tolerance,
         ):
-            _soft_update(nlp, batch, optimizer, config.dropout)
+            batch_loss = _soft_update(nlp, batch, optimizer, config.dropout)
+            train_loss_sum += batch_loss * len(batch)
+            train_examples += len(batch)
+        train_ce = train_loss_sum / max(1, train_examples)
         if validation_docs:
             losses.append(_validation_metric(nlp, validation_docs, validation_probabilities))
             stop, best_epoch = _early_stop(losses, config.patience)
             if len(losses) == best_epoch:
                 best_bytes = nlp.to_bytes()
-            # Пер-эпохальный вывод: лог молчал бы до конца прогона, а оценка
-            # прогресса без него невозможна (выяснено на EN-прогоне F2).
             print(
-                f"epoch {epoch}/{config.iterations}: "
-                f"val_soft_ce={losses[-1]:.4f} (best {best_epoch}: {min(losses):.4f})",
+                f"epoch {epoch}/{config.iterations}: train_ce={train_ce:.4f} "
+                f"val_soft_ce={losses[-1]:.4f} gap={losses[-1] - train_ce:+.4f} "
+                f"(best {best_epoch}: {min(losses):.4f})",
                 flush=True,
             )
             if stop:
                 break
+        else:
+            print(f"epoch {epoch}/{config.iterations}: train_ce={train_ce:.4f}", flush=True)
     if best_bytes is not None and best_epoch < epochs_run:
         nlp.from_bytes(best_bytes)
     textcat = nlp.get_pipe("textcat")
