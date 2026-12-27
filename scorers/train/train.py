@@ -327,20 +327,49 @@ def _soft_update(
     return loss
 
 
+def _chunked(seq: list[Any], size: int) -> list[list[Any]]:
+    """Разбить последовательность на чанки фиксированного размера (F1-D18)."""
+    return [seq[i : i + size] for i in range(0, len(seq), size)]
+
+
 def _validation_metric(
     nlp: Any, validation_docs: list[Any], probabilities: list[float]
 ) -> float:
     """Мягкая CE вероятности textcat против ``p`` учителя (F1-D11).
 
     Совпадает с обучающим критерием; веса не меняются (``begin_update`` без
-    применения градиентов).
+    применения градиентов). Валидация идёт чанками (F1-D18): один вызов
+    begin_update над всем корпусом давал многогигабайтный пик RSS.
     """
     import numpy as np  # type: ignore[import-not-found]  # только в venv обучения
 
     textcat = nlp.get_pipe("textcat")
-    scores, _ = textcat.model.begin_update(validation_docs)
-    positive = np.asarray(scores)[:, 1]
-    return _soft_ce(positive, probabilities)
+    loss_sum = 0.0
+    total = 0
+    for chunk, probs in zip(
+        _chunked(validation_docs, 2048),
+        _chunked(probabilities, 2048),
+        strict=True,
+    ):
+        scores, _ = textcat.model.begin_update(chunk)
+        positive = np.asarray(scores)[:, 1]
+        loss_sum += _soft_ce(positive, probs) * len(chunk)
+        total += len(chunk)
+    return loss_sum / max(1, total)
+
+
+def _trim_malloc() -> None:
+    """F1-D18: вернуть freed-арены glibc операционной системе.
+
+    Python освобождает объекты счётчиком ссылок, но glibc не всегда возвращает
+    страницы ОС — RSS остаётся у high-water mark. На не-glibc платформах
+    и при недоступном символе — no-op."""
+    import contextlib
+    import ctypes
+
+    # malloc_trim есть только в glibc; на прочих платформах — no-op
+    with contextlib.suppress(OSError):
+        ctypes.CDLL("libc.so.6").malloc_trim(0)
 
 
 def _count_trainable_params(model: Any) -> int:
@@ -475,6 +504,7 @@ def _run_training(
             train_loss_sum += batch_loss * len(batch)
             train_examples += len(batch)
         train_ce = train_loss_sum / max(1, train_examples)
+        _trim_malloc()
         if validation_docs:
             losses.append(_validation_metric(nlp, validation_docs, validation_probabilities))
             stop, best_epoch = _early_stop(losses, config.patience)

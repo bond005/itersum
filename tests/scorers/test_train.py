@@ -218,6 +218,16 @@ def test_validate_config_unknown_architecture() -> None:
         train_mod._validate_config(train_mod.TrainingConfig(language=_RU, architecture="bow"))
 
 
+def test_chunked_splits_evenly_and_unevenly() -> None:
+    """F1-D18: чанкер валидации — равные чанки + хвост, без потерь."""
+    seq = list(range(7))
+    chunks = train_mod._chunked(seq, 3)
+    assert chunks == [[0, 1, 2], [3, 4, 5], [6]]
+    assert [x for chunk in chunks for x in chunk] == seq
+    assert train_mod._chunked([], 4) == []
+    assert train_mod._chunked([1], 4) == [[1]]
+
+
 def test_records_from_splits() -> None:
     records = records_from_splits(
         [{"text": "a", "p": 0.5, "label": 0}],

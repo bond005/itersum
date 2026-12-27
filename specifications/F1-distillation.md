@@ -725,6 +725,13 @@ A3 (packaging), F2 (the comparison that decides publication).
   only tokenizer + vectors + textcat, and the saved artifact/wheel drops
   the dead weights (contract F1-D4-R1 requires tokenizer + textcat only;
   vectors live in `vocab` and are kept). Packaging verifies per usual.
+- **Validation chunking + allocator trim.** The HWM measurement showed the
+  memory peak is the validation pass: one `begin_update` over all
+  validation docs (RU peak 13.7 GiB). The metric now runs in 2048-doc
+  chunks (weighted mean — identical math), and `_trim_malloc()` returns
+  freed glibc arenas per epoch. `gc.collect()`/`del` per epoch were
+  rejected: the peak is live memory inside one call, freed by refcounting;
+  collect() only handles cycles.
 - **`nlp.initialize`** now receives a small canonical `Example` sample
   (8 rows) via `examples_for_init`; `spacy.util.minibatch`/`compounding`
   are no longer used.
