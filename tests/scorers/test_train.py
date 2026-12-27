@@ -213,6 +213,22 @@ def test_build_textcat_config_attention() -> None:
     assert tok2vec["subword_features"] is True
 
 
+def test_build_textcat_config_mean_max() -> None:
+    """F1-D17: архитектура 'mean-max' — конкатенация global mean и max.
+
+    Идея сопровождающего: совместный учёт локального (наличие сбоя где
+    угодно — max) и глобального (средний уровень текста — mean) признаков
+    приемлемости. Цена: +128 параметров к softmax-входу.
+    """
+    config = train_mod.build_textcat_config("mean-max")
+    assert config["@architectures"] == "spacy.TextCatReduce.v1"
+    assert config["use_reduce_mean"] is True
+    assert config["use_reduce_max"] is True
+    assert config["use_reduce_first"] is False
+    assert config["use_reduce_last"] is False
+    assert config["tok2vec"] == train_mod.build_textcat_config("reduce")["tok2vec"]
+
+
 def test_validate_config_unknown_architecture() -> None:
     with pytest.raises(InvalidConfigError, match="architecture"):
         train_mod._validate_config(train_mod.TrainingConfig(language=_RU, architecture="bow"))

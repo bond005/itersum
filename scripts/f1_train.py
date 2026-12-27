@@ -51,9 +51,9 @@ def main() -> int:
     parser.add_argument("--l2", type=float, default=0.02, help="F1-D16: L2 / weight decay")
     parser.add_argument(
         "--architecture",
-        choices=["reduce", "attention"],
+        choices=["reduce", "attention", "mean-max"],
         default="reduce",
-        help="F1-D17: student architecture (attention = TextCatParametricAttention)",
+        help="F1-D17: reduce | mean-max | attention",
     )
     parser.add_argument(
         "--batch-words-start",

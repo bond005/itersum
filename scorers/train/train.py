@@ -77,6 +77,13 @@ def build_textcat_config(architecture: str) -> dict[str, object]:
     """
     if architecture == "reduce":
         return dict(TEXTCAT_MODEL)
+    if architecture == "mean-max":
+        # F1-D17: конкатенация global mean и global max пулингов одного
+        # ток-энкера — совместный учёт глобального уровня текста и наличия
+        # локального сбоя в любом месте. Цена: +128 параметров softmax-входа.
+        config = dict(TEXTCAT_MODEL)
+        config["use_reduce_max"] = True
+        return config
     if architecture == "attention":
         return {
             "@architectures": "spacy.TextCatParametricAttention.v1",
@@ -164,9 +171,9 @@ def _validate_config(config: TrainingConfig) -> None:
         )
     if config.l2 < 0:
         raise InvalidConfigError(f"train_student: l2 must be >= 0, got {config.l2}")
-    if config.architecture not in ("reduce", "attention"):
+    if config.architecture not in ("reduce", "attention", "mean-max"):
         raise InvalidConfigError(
-            "train_student: architecture must be 'reduce' or 'attention', "
+            "train_student: architecture must be 'reduce', 'attention' or 'mean-max', "
             f"got {config.architecture!r}"
         )
     for name in ("label_seed", "train_seed"):
