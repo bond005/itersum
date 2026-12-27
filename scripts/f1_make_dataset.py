@@ -69,9 +69,9 @@ configs:
 # accept
 
 `accept` is a corpus for training compact text-quality classifiers. Each row
-is a text — a single sentence, or a whole multi-sentence summary — with a
-hard binary label answering one question: would a native speaker find the
-text grammatical and readable? The labels are machine-generated samples of
+is a text (a single sentence or a whole multi-sentence summary) with a hard
+binary label answering one question: would a native speaker find the text
+grammatical and readable? The labels are machine-generated draws of
 teacher-model probabilities. No human judgments enter the data.
 
 The name comes from linguistic **accept**ability, the property the
@@ -80,12 +80,14 @@ Linguistic Acceptability).
 
 ## Intended use
 
-Load a configuration and train a text classifier on the `text`/`label`
-columns. The labels originate from per-sentence teacher scoring (a summary
-row's probability is the mean of its sentences'), but at inference the
-classifier scores the **text as a whole** — no sentence splitting layer
-(F1-D4-R1): a compact textcat is trained on whole summaries too and needs
-no segmentation.
+This corpus was built to distill the quality estimates of two teacher models
+into a compact classifier for the itersum text-summarization library: at
+inference the classifier scores every candidate summary the pipeline
+generates, so the training rows mirror those candidates. The labels come
+from per-sentence teacher scoring (a summary row's probability is the mean
+of its sentences' scores), but the classifier scores a text as a whole and
+needs no sentence splitting. Load a configuration and train a text
+classifier on the `text`/`label` columns.
 
 ```python
 from datasets import load_dataset
@@ -107,14 +109,15 @@ print(data)  # DatasetDict with train / validation / test
 - `p` (float32): the combined teacher probability (harmonic mean of the
   grammar and the readability teacher, averaged over sentences for
   summaries). Diagnostic only. Training uses the hard label.
-- `label` (ClassLabel): the hard label, `round(Bernoulli(p))` with the seed
-  listed above. It is an **unbiased stochastic-rounding draw** (SR): a text
-  with `p = 0.86` carries label 0 with probability 0.14 — such "flips" are
-  expected label noise, not contradictions (stochastic rounding is the
-  standard unbiased binarization in low-precision machine learning, Croci
-  et al. 2022; deterministic thresholding would bias the positive share and
-  destroy the calibration the teacher conveys). The soft `p` is published
-  alongside and drives the student's isotonic calibration.
+- `label` (ClassLabel): the hard label, `round(Bernoulli(p))` (seed 42). It
+  is an **unbiased stochastic-rounding draw**: a text with `p = 0.86`
+  carries label 0 with probability 0.14. Such "flips" are expected label
+  noise, not contradictions (stochastic rounding is the standard unbiased
+  binarization in low-precision machine learning, Croci et al. 2022;
+  deterministic thresholding would bias the positive share and lose the
+  probability information the teacher provides). The soft `p` is published
+  alongside for training methods that use soft targets and for calibrating
+  a distilled model against the teachers (isotonic regression).
 
 The dataset has three splits, `train`, `validation` and `test` (80/10/10).
 There is no `split` column: the split is encoded in the Hub file names.
@@ -128,34 +131,34 @@ Each configuration mixes two kinds of rows:
 - **sentences** from three sources: Wikipedia article sentences (the RU ones
   come from a local article corpus, the EN ones from the pinned `20231101.en`
   revision of `wikimedia/wikipedia`), sentences from LLM-written summaries of
-  encyclopedia articles, and synthetic agreement pairs — templated short
-  sentences with their one-morpheme-broken variants (e.g. "The cat sleeps." /
-  "The cat sleep.", "Кот спит." / "Кот спят."), three grammatical templates
-  per broken one.
-- **whole summaries**: multi-sentence summaries of encyclopedia articles in
-  the candidate distribution of the target domain. The current-generation
-  pools come from the itersum pipeline itself:
+  encyclopedia articles, and synthetic agreement pairs: templated minimal
+  pairs of a grammatical sentence and its one-morpheme-broken variant
+  (e.g., "The cat sleeps." / "The cat sleep.", "Кот спит." / "Кот спят."),
+  with three grammatical templates for every broken variant.
+- **whole summaries**: multi-sentence summaries of encyclopedia articles,
+  mirroring the texts the classifier scores at inference. The
+  current-generation pools come from the itersum pipeline:
   [`Meno-Tiny-0.1`](https://huggingface.co/bond005/meno-tiny-0.1) and
   [`RefalMachine/RuadaptQwen3-4B-Instruct`](https://huggingface.co/RefalMachine/RuadaptQwen3-4B-Instruct)
   served locally with [`vLLM`](https://github.com/vllm-project/vllm), each
-  summarizing RU and EN articles at completion budgets **64 / 512 / 1024 /
-  2048** tokens — the deployment scenario grid (64 is the library minimum) —
-  with a per-request temperature drawn from U[0.7; 1.2] and bucketed to a
-  0.05 grid. Budget-exhausted candidates cut mid-sentence are kept: they are
-  real cases the classifier meets at inference. Two legacy pools carry the
-  October composition: summaries by two intermediate, non-release
-  checkpoints of Meno-Lite-0.2 (one per language) and by
+  summarizing RU and EN articles at completion budgets of 64, 512, 1024 and
+  2048 tokens (the settings the pipeline supports). The per-request
+  temperature is drawn from U[0.7, 1.2] and rounded to a 0.05 grid for
+  reproducibility. Candidates cut mid-sentence by budget exhaustion are
+  kept: the classifier meets such texts at inference. Two earlier pools,
+  produced during the first labeling round in October 2026, are also
+  included: summaries by two intermediate, non-release checkpoints of
+  Meno-Lite-0.2 (one per language) and by
   [`GLM-5.3-Flash`](https://docs.z.ai/guides/llm/glm-5.3-flash) (Z.AI cloud
   API) with three length instructions (~100 / 250 / 500 words, via the
   `question` prompt extension) under a 2048-token technical budget. The EN
-  configuration additionally contains a **synthetic-corruption pool**:
-  real short summaries corrupted with
+  configuration additionally contains a **synthetic-corruption pool**: real
+  short summaries corrupted with
   [`augmentex`](https://github.com/ai-forever/augmentex) character-level
   edits (3–4 per text) and rare CJK-token injection (0.5% of rows,
-  calibrated to the leakage actually measured in the Chinese-pretrained
-  generators) — it covers the small-model error modes in the 15–60-word
-  range. The summaries outnumber the sentences 2:1, matching the inference
-  mix.
+  calibrated to the rate of such tokens observed in the generated pools).
+  It covers the small-model error modes in the 15–60-word range. Summaries
+  outnumber sentences 2:1, the mix the classifier sees at inference.
 
 ### Teachers and the combined label
 
@@ -170,17 +173,17 @@ Two teachers score every sentence of every row:
   (scale 1–20, inverted) for EN, and a feature-based proxy (mean sentence
   length, long-word share, lexical diversity) for RU.
 
-All three teachers run locally with
-[`transformers`](https://github.com/huggingface/transformers); the
+The three scoring models run locally with
+[`transformers`](https://github.com/huggingface/transformers). The
 generation pipeline chunks long inputs with
 [`razdel`](https://github.com/natasha/razdel) (RU) and
 [`nltk`](https://github.com/nltk/nltk) `punkt_tab` (EN).
 
 The combined probability of a sentence is the harmonic mean of the two
-teachers, `P = 2·P_g·P_r / (P_g + P_r)`; a summary row's probability is the
-average of its sentences' combined probabilities. The hard label is a
-Bernoulli sample of `P` with a fixed per-configuration seed. RuCoLA is
-Apache-2.0. Its sentence texts are not redistributed.
+teachers, `P = 2·P_g·P_r / (P_g + P_r)`. A summary row's probability is the
+average of its sentences' combined probabilities, and the hard label is a
+Bernoulli sample of `P` (seed 42). The RU grammar model was trained on
+RuCoLA (Apache-2.0); no RuCoLA sentence texts are redistributed here.
 
 ### Split construction and leakage
 
@@ -189,21 +192,21 @@ configuration (80/10/10). Identical texts therefore always fall into the
 same split, and `train`, `validation` and `test` are disjoint by
 construction. Texts are deduplicated within each source during the build.
 Near-duplicates that differ in punctuation or casing can still land in
-different splits; the sentence-level granularity keeps this effect small.
+different splits. The sentence-level granularity keeps this effect small.
 
 ### Length and source control
 
-The sentence share is length-controlled: the majority class within each
-word-count bin is trimmed so no bin's positive share deviates from the
-sentence share by more than a narrow band, and rows over 60 words are
-dropped from the sentence share. The summary share is kept natural — its
-length distribution mirrors the generated summaries of the target domain
-(tens to thousands of words). The verifier gates publication: every
+The sentence share is length-controlled: within each word-count bin the
+majority class is trimmed so that the bin's positive share stays close to
+the overall positive share of the sentence rows, and rows over 60 words are
+dropped from the sentence share. The summary share is kept natural: its
+length distribution mirrors the summaries the pipeline generates (tens to
+thousands of words). An automatic verifier gates publication. Every
 word-count bin up to 60 words with at least 100 rows must keep its positive
-share inside [0.25, 0.75]; longer bins (the summary share) are reported and
-their composition is guarded by the source gate — every source (wikipedia,
-llm_summaries, synthetic, summaries) with at least 100 rows must stay within
-±0.2 of the global share.
+share inside [0.25, 0.75]. Longer bins (the summary share) are reported
+only, and their composition is guarded by a source gate: every generation
+source with at least 100 rows must stay within ±0.2 of the global positive
+share.
 
 ## Limitations
 
@@ -215,6 +218,9 @@ llm_summaries, synthetic, summaries) with at least 100 rows must stay within
   will differ.
 - The harmonic mean is conservative. Sentences with a single weak aspect
   receive a low combined probability even when the other aspect is perfect.
+- The EN synthetic-corruption rows are produced by text edit operations, not
+  by observed model errors. Their volume in the short EN bins is a design
+  choice, documented in the build metadata.
 
 ## Licensing
 
