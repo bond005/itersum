@@ -404,7 +404,10 @@ def examples_for_init(nlp: Any, pairs: list[tuple[str, float]], language: str) -
     return [
         Example.from_dict(
             nlp.make_doc(text),
-            {"cats": {negative: 0.5, positive: 0.5}},
+            # E851: textcat принимает cats только 0/1 (нейтральные значения
+            # валидатором запрещены); на инициализацию размерностей содержимое
+            # не влияет.
+            {"cats": {negative: 0.0, positive: 1.0}},
         )
         for text, _p in pairs[:8]
     ]
