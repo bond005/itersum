@@ -8,6 +8,7 @@
 import hashlib
 import json
 import sys
+import types
 from pathlib import Path
 
 import pytest
@@ -127,6 +128,52 @@ def fake_pipeline(monkeypatch: pytest.MonkeyPatch) -> FakeNlp:
     monkeypatch.setattr(train_mod, "_run_training", fake_training)
     monkeypatch.setattr(train_mod, "_sklearn_isotonic", lambda: FakeIso)
     return fake
+
+
+def test_training_config_regularization_defaults() -> None:
+    """F1-D16: дропаут 0.2 и weight decay по умолчанию (рекомендация ревью)."""
+    config = train_mod.TrainingConfig(language=_RU)
+    assert config.dropout == 0.2
+    assert config.l2 == 0.02
+    assert config.l2_is_weight_decay is True
+
+
+def test_validate_config_l2() -> None:
+    with pytest.raises(InvalidConfigError, match="l2"):
+        train_mod._validate_config(train_mod.TrainingConfig(language=_RU, l2=-0.1))
+
+
+def test_apply_dropout_sets_rate_on_tree() -> None:
+    """_apply_dropout расставляет rate по слоям Dropout дерева textcat.
+
+    Кастомный цикл идёт мимо nlp.update, поэтому spaCy-механизм
+    (textcat.update -> set_dropout_rate) не срабатывает сам.
+    """
+    thinc_layers = pytest.importorskip("thinc.layers")
+    thinc_api = pytest.importorskip("thinc.api")
+    dropout_layer = thinc_layers.Dropout(0.0)
+    model = thinc_api.Model(
+        "textcat", lambda m, X, is_train: (X, lambda dY: dY), layers=[dropout_layer]
+    )
+    fake_nlp = types.SimpleNamespace(
+        get_pipe=lambda name: types.SimpleNamespace(model=model)
+    )
+    train_mod._apply_dropout(fake_nlp, 0.2)
+    assert dropout_layer.attrs["dropout_rate"] == 0.2
+    train_mod._apply_dropout(fake_nlp, 0.0)
+    assert dropout_layer.attrs["dropout_rate"] == 0.0
+
+
+def test_apply_optimizer_settings() -> None:
+    """_apply_optimizer_settings трогает ровно атрибуты контракта thinc."""
+    class FakeOpt:
+        L2: float = 0.01
+        L2_is_weight_decay: bool = True
+
+    opt = FakeOpt()
+    train_mod._apply_optimizer_settings(opt, l2=0.02, l2_is_weight_decay=True)
+    assert opt.L2 == 0.02
+    assert opt.L2_is_weight_decay is True
 
 
 def test_records_from_splits() -> None:

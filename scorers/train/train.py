@@ -102,7 +102,9 @@ class TrainingConfig:
     patience: int = 10  # эпох без улучшения валидационного лосса до остановки
     min_batch: int = 64
     max_batch: int = 512
-    dropout: float = 0.0
+    dropout: float = 0.2
+    l2: float = 0.02
+    l2_is_weight_decay: bool = True
     provenance: dict[str, object] = field(default_factory=dict)
 
 
@@ -124,6 +126,8 @@ def _validate_config(config: TrainingConfig) -> None:
         raise InvalidConfigError(
             f"train_student: dropout must be within [0, 0.5], got {config.dropout}"
         )
+    if config.l2 < 0:
+        raise InvalidConfigError(f"train_student: l2 must be >= 0, got {config.l2}")
     for name in ("label_seed", "train_seed"):
         if getattr(config, name) < 0:
             raise InvalidConfigError(
@@ -242,12 +246,32 @@ def _soft_ce_grad(q: Any, p: Any) -> Any:
     return (q - p) / np.clip(q * (1.0 - q), eps, None)
 
 
-def _soft_update(nlp: Any, batch: list[tuple[Any, float]], optimizer: Any) -> float:
+def _apply_dropout(nlp: Any, dropout: float) -> None:
+    """F1-D16: расставить dropout по слоям Dropout дерева textcat.
+
+    Кастомный цикл идёт мимо ``nlp.update``, поэтому spaCy-механизм
+    (``textcat.update`` → ``set_dropout_rate``) не срабатывает сам.
+    """
+    from thinc.api import set_dropout_rate  # ленивый импорт: thinc в обучающем venv
+
+    set_dropout_rate(nlp.get_pipe("textcat").model, dropout)
+
+
+def _apply_optimizer_settings(optimizer: Any, l2: float, l2_is_weight_decay: bool) -> None:
+    """F1-D16: явная регуляризация поверх дефолтного Adam spaCy."""
+    optimizer.L2 = l2
+    optimizer.L2_is_weight_decay = l2_is_weight_decay
+
+
+def _soft_update(
+    nlp: Any, batch: list[tuple[Any, float]], optimizer: Any, dropout: float = 0.0
+) -> float:
     """Один шаг мягкоцелевого обучения (F1-D11): thinc-паттерн
     ``begin_update`` → градиент мягкой CE → ``backprop`` → ``finish_update``."""
     import numpy as np  # type: ignore[import-not-found]
 
     textcat = nlp.get_pipe("textcat")
+    _apply_dropout(nlp, dropout)
     predicted = [example.predicted for example, _probability in batch]
     probabilities = [probability for _example, probability in batch]
     scores, backprop = textcat.model.begin_update(predicted)
@@ -337,6 +361,7 @@ def _run_training(
     validation_examples = _make_examples(nlp, validation_records, config.language)
     validation_probabilities = [float(cast(float, record["p"])) for record in validation_records]
     optimizer = nlp.initialize(get_examples=lambda: examples)
+    _apply_optimizer_settings(optimizer, config.l2, config.l2_is_weight_decay)
     losses: list[float] = []
     best_bytes: bytes | None = None
     best_epoch = 0
@@ -350,7 +375,7 @@ def _run_training(
             size=compounding(config.min_batch, config.max_batch, 1.001),
         )
         for batch in batches:
-            _soft_update(nlp, batch, optimizer)
+            _soft_update(nlp, batch, optimizer, config.dropout)
         if validation_examples:
             losses.append(_validation_metric(nlp, validation_examples, validation_probabilities))
             stop, best_epoch = _early_stop(losses, config.patience)
@@ -478,6 +503,8 @@ def build_metadata(
             "min_batch": config.min_batch,
             "max_batch": config.max_batch,
             "dropout": config.dropout,
+            "l2": config.l2,
+            "l2_is_weight_decay": config.l2_is_weight_decay,
             "textcat_model": dict(TEXTCAT_MODEL),
             **training_info,
         },

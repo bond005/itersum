@@ -49,6 +49,8 @@ def main() -> int:
         default=0,
         help="take only the first N records (smoke runs; 0 = full dataset)",
     )
+    parser.add_argument("--dropout", type=float, default=0.2, help="F1-D16: dropout rate")
+    parser.add_argument("--l2", type=float, default=0.02, help="F1-D16: L2 / weight decay")
     args = parser.parse_args()
     config = TrainingConfig(
         language=args.language,
@@ -59,6 +61,8 @@ def main() -> int:
         patience=args.patience,
         min_batch=args.min_batch,
         max_batch=args.max_batch,
+        dropout=args.dropout,
+        l2=args.l2,
     )
     # Гейт детерминизма F1-D9: глобальные ГСЧ засеиваются до обучения, чтобы
     # инициализация thinc (numpy) и перемешивание эпох воспроизводились
