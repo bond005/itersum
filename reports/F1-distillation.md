@@ -231,3 +231,32 @@ sample before full labeling (20–80% window).
 - Next (overnight): attention pair → wheels → F2 with rank diagnostics on
   the new target → mean-max pair → final architecture comparison and
   report.
+- 2026-12-28 (overnight, D20 results): the EN attention student on the
+  grammar-only target is the best student so far — **ρ 0.8264** (0.024 from
+  the gate), pair accuracy 0.7800 above the 0.7552 noise floor, monotone
+  gap curve (0.55 → 0.97), candidate-group top-1 0.698 / worst-pick 1.3%
+  (K=4). The RU raw-target run collapsed (best epoch 1, validation loss
+  degrading to 0.512 by epoch 11, ρ 0.4096 with 86 unique calibrated score
+  values — tie-heavy): the raw RuCoLA distribution (mean 0.788) destabilizes
+  distillation. A quantile mapping of the RU target onto the EN operating
+  range (monotone, ranking-preserving; revision
+  `83f4d0bb75a6ea8a9b60e3da20ae0f86a9fc5019`, share 0.625 ≈ EN 0.626)
+  stabilized training (best epoch 5 of 15, stop on patience 10) but the RU
+  student still reaches only **ρ 0.5193**, pair accuracy 0.6767 — below the
+  0.7552 noise floor — with an overfit gap of +0.11.
+- The structural conclusion: under one recipe, EN tracks its teacher at
+  0.83 while RU tracks its teacher at 0.52 with heavy overfitting. The RU
+  grammar signal (RuCoLA deep-morphosyntactic judgments on
+  LLM/Wikipedia-generated text) is intrinsically harder for the
+  hashembed-CNN feature class than the EN signal (arctic-xs surface
+  typicality). The pre-D20 RU ρ 0.6167 was partly tracking of the
+  learnable length-proxy axis, not of grammar. Throughput measurements
+  during the night are invalid: sustained memory pressure degraded all
+  scoring 4–10× (an identical pre-D20 student measured 114k/min in the
+  morning and 12–28k/min at night; PSI showed memory stalls); F2 throughput
+  gates must be re-measured in a quiet environment.
+- RU decision needed from the maintainer: (a) accept the grammar-only RU
+  ceiling (~0.52–0.62) and recalibrate the RU gates; (b) upgrade the RU
+  feature class (contextual encoder embeddings as tok2vec — F1-D21
+  candidate); (c) change the RU grammar teacher. The EN side needs no
+  decision beyond a quiet-environment throughput re-measurement.
