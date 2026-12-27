@@ -358,7 +358,7 @@ def _validation_metric(
         _chunked(probabilities, 2048),
         strict=True,
     ):
-        scores, _ = textcat.model.begin_update(chunk)
+        scores, _ = textcat.model.begin_update(chunk, is_train=False)
         positive = np.asarray(scores)[:, 1]
         loss_sum += _soft_ce(positive, probs) * len(chunk)
         total += len(chunk)
