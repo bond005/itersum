@@ -47,25 +47,83 @@ def build_language(
     seed: int,
     out_records: Path,
     out_hf: Path,
+    labels_from_records: bool = False,
+    extra_records: list[Path] | None = None,
 ) -> dict[str, int]:
     import datasets
+    from train.split import split_records
 
     records = load_jsonl(records_path)
-    pool_dir = pools_dir / language / "grammar_only"
-    pool_map: dict[str, float] = {}
-    for pool_path in sorted(pool_dir.glob("*.grammar.jsonl")):
-        for text, score in load_map(pool_path, "p_grammar").items():
-            pool_map.setdefault(text, score)
-    sentence_components = load_map(components_path, "p_grammar")
+    if labels_from_records:
+        # Записи уже несут финальные p/label (прошли сборку и подрезку бинов);
+        # перерисовывать бернулли-метки нельзя — RNG-поток сместился бы.
+        for row in records:
+            if not 0.0 <= float(row["p"]) <= 1.0 or int(row["label"]) not in (0, 1):
+                raise ValueError(f"bad record: {row['text'][:60]!r}")
+        out_rows = records
+        if extra_records:
+            base_texts = {str(row["text"]) for row in out_rows}
+            seen_extra: set[str] = set()
+            dropped_duplicate = 0
+            appended: list[dict[str, object]] = []
+            for extra_path in extra_records:
+                for row in load_jsonl(extra_path):
+                    text = str(row["text"])
+                    if not 0.0 <= float(row["p"]) <= 1.0 or int(row["label"]) not in (0, 1):
+                        raise ValueError(
+                            f"bad extra record in {extra_path.name}: {row['text'][:60]!r}"
+                        )
+                    if text in base_texts or text in seen_extra:
+                        # корпус уже содержит этот текст — добавление создало бы
+                        # дубликат (инвариант верификатора); первый встреченный
+                        # остаётся в составе
+                        dropped_duplicate += 1
+                        continue
+                    seen_extra.add(text)
+                    appended.append(row)
+            print(
+                f"extra records: appended {len(appended)}, "
+                f"dropped {dropped_duplicate} corpus duplicates",
+                flush=True,
+            )
+            out_rows = out_rows + appended
+            # новым строкам без сплита — тот же хэш-механизм, что и датасету
+            unassigned = [row for row in out_rows if not row.get("split")]
+            splits = split_records(
+                [{"text": row["text"]} for row in unassigned],
+                seed,
+                text_of=lambda row: str(row["text"]),
+            )
+            by_text = {
+                str(row["text"]): name
+                for name, group in (
+                    ("train", splits.train),
+                    ("validation", splits.calibration),
+                    ("test", splits.acceptance),
+                )
+                for row in group
+            }
+            for row in out_rows:
+                if not row.get("split"):
+                    row["split"] = by_text.get(str(row["text"]), "train")
+    else:
+        pool_dir = pools_dir / language / "grammar_only"
+        pool_map: dict[str, float] = {}
+        for pool_path in sorted(pool_dir.glob("*.grammar.jsonl")):
+            for text, score in load_map(pool_path, "p_grammar").items():
+                pool_map.setdefault(text, score)
+        sentence_components = load_map(components_path, "p_grammar")
 
-    summary_rows = [row for row in records if row.get("source") == "summaries"]
-    sentence_rows = [row for row in records if row.get("source") != "summaries"]
+        summary_rows = [row for row in records if row.get("source") == "summaries"]
+        sentence_rows = [row for row in records if row.get("source") != "summaries"]
 
-    # F1-D20: p — детерминированная функция текста, поэтому любое вхождение
-    # текста в пулах даёт тот же скор; конфликтов значений быть не может.
-    summaries_out = build_grammar_only_records(summary_rows, pool_map, seed=seed)
-    sentences_out = build_grammar_only_records(sentence_rows, sentence_components, seed=seed)
-    out_rows = summaries_out + sentences_out
+        # F1-D20: p — детерминированная функция текста, поэтому любое вхождение
+        # текста в пулах даёт тот же скор; конфликтов значений быть не может.
+        summaries_out = build_grammar_only_records(summary_rows, pool_map, seed=seed)
+        sentences_out = build_grammar_only_records(
+            sentence_rows, sentence_components, seed=seed
+        )
+        out_rows = summaries_out + sentences_out
 
     out_records.parent.mkdir(parents=True, exist_ok=True)
     with out_records.open("w", encoding="utf-8") as handle:
@@ -101,6 +159,18 @@ def main() -> int:
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--out-records", required=True, type=Path)
     parser.add_argument("--out-hf", required=True, type=Path)
+    parser.add_argument(
+        "--labels-from-records",
+        action="store_true",
+        help="records already carry final p/label (post-trim rebuild) — do not redraw",
+    )
+    parser.add_argument(
+        "--extra-records",
+        nargs="*",
+        default=[],
+        type=Path,
+        help="JSONL files with final rows appended as-is (e.g. the RuCoLA pool)",
+    )
     args = parser.parse_args()
 
     counts = build_language(
@@ -111,6 +181,8 @@ def main() -> int:
         args.seed,
         args.out_records,
         args.out_hf,
+        labels_from_records=args.labels_from_records,
+        extra_records=args.extra_records,
     )
     print(f"{args.language}: grammar-only dataset assembled: {counts}", flush=True)
     return 0
