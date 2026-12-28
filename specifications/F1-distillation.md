@@ -921,9 +921,10 @@ A3 (packaging), F2 (the comparison that decides publication).
   sampled pair still yields both orders, and the validation set stays a
   fixed pre-sampled draw (val metrics comparable across virtual epochs).
   Reproducibility moves from the pair-file artifact to the seeded RNG
-  sequence (single-process sampling). Intra-epoch logging every 500 steps
-  closes the observability gap observed in the pilot run (49 minutes of
-  silence per epoch violated the spirit of F1-D18). The pilot run on the
+  sequence (single-process sampling). Logging is per virtual epoch only
+  (the maintainer's ruling): at the default 1000 steps per epoch a line
+  appears every ~12–14 minutes, which is sufficient observability — the
+  pilot's 500-step prints were redundant noise. The pilot run on the
   fixed 60k pairs per language (227,996 train + 12,000 val examples with
   the symmetric augmentation) was left to finish: it is statistically
   valid, and its purpose is to validate the pivot, not to compare

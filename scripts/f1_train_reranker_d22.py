@@ -200,13 +200,6 @@ def main() -> int:
             losses.append(float(loss.detach()))
             correct += int(((logits > 0).float() == (targets > 0.5).float()).sum())
             seen += len(chunk)
-            if (step + 1) % 500 == 0:
-                print(
-                    f"  step {step + 1}/{args.steps_per_epoch}: "
-                    f"running_ce={np.mean(losses[-500:]):.4f} "
-                    f"running_acc={correct / seen:.4f}",
-                    flush=True,
-                )
         return float(np.mean(losses)), correct / seen
 
     def run_val() -> tuple[float, float]:
