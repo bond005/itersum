@@ -924,7 +924,14 @@ A3 (packaging), F2 (the comparison that decides publication).
   sequence (single-process sampling). Logging is per virtual epoch only
   (the maintainer's ruling): at the default 1000 steps per epoch a line
   appears every ~12–14 minutes, which is sufficient observability — the
-  pilot's 500-step prints were redundant noise. The pilot run on the
+  pilot's 500-step prints were redundant noise. The maintainer was shown
+  that the real step time (~2.5 s) makes an epoch ~42 minutes, accepted
+  the longer silent window, and additionally ruled (same day): **the
+  training runs the full fixed budget with no early stopping** — the
+  best checkpoint is saved on every val_rucola improvement, so a late
+  run past the peak costs only wall-clock; a patience mechanism under a
+  cosine schedule tied to the total budget was rejected as likely to
+  fire late or falsely. The pilot run on the
   fixed 60k pairs per language (227,996 train + 12,000 val examples with
   the symmetric augmentation) was left to finish: it is statistically
   valid, and its purpose is to validate the pivot, not to compare
