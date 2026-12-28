@@ -911,6 +911,23 @@ A3 (packaging), F2 (the comparison that decides publication).
   toward topical rather than grammatical judgments (the pilot measures
   it); CPU throughput needs TEI/int8/batched measurement before the new
   F2-D3 numbers are set.
+- **Amendment (same day, maintainer's design): streaming pairs.** The
+  production mode samples pairs ON THE FLY per mini-batch from the text
+  pools instead of iterating a fixed pre-sampled pair file: pairs
+  practically never repeat (pair-memorization is eliminated; the
+  empirical gradient converges to the population gradient over pairs),
+  an "epoch" is a fixed number of optimizer steps (`--steps-per-epoch`,
+  default 1000 — frequent validation checkpoints, ~12 min each), every
+  sampled pair still yields both orders, and the validation set stays a
+  fixed pre-sampled draw (val metrics comparable across virtual epochs).
+  Reproducibility moves from the pair-file artifact to the seeded RNG
+  sequence (single-process sampling). Intra-epoch logging every 500 steps
+  closes the observability gap observed in the pilot run (49 minutes of
+  silence per epoch violated the spirit of F1-D18). The pilot run on the
+  fixed 60k pairs per language (227,996 train + 12,000 val examples with
+  the symmetric augmentation) was left to finish: it is statistically
+  valid, and its purpose is to validate the pivot, not to compare
+  sampling schemes.
 
 ## Module contracts (scorers/train/)
 
