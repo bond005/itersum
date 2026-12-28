@@ -129,10 +129,11 @@ def bt_scores(
     for value, i, j in zip(logits, left, right, strict=True):
         games[int(i)] += 1
         games[int(j)] += 1
-        if value > 0:  # B хуже A -> победитель A
-            wins[int(i)] += 1
-        else:
+        # logit > 0 ⇔ B лучше A (конвенция обучения) — победитель B
+        if value > 0:
             wins[int(j)] += 1
+        else:
+            wins[int(i)] += 1
     s = np.log((wins + 0.5) / (games - wins + 0.5))
     rho = float(np.corrcoef(np.argsort(np.argsort(s)), np.argsort(np.argsort(teacher_p)))[0, 1])
     return s, teacher_p, rho
