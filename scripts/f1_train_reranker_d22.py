@@ -209,6 +209,13 @@ def main() -> int:
     parser.add_argument("--epochs", type=int, default=20)
     parser.add_argument("--batch-size", type=int, default=16)
     parser.add_argument("--grad-accum", type=int, default=2)
+    parser.add_argument(
+        "--forward-chunk",
+        type=int,
+        default=0,
+        help="split each sampled batch into forward chunks of this size "
+        "(0 = no split; halves activation memory while keeping the quotas)",
+    )
     parser.add_argument("--lr", type=float, default=2e-5)
     parser.add_argument("--max-length", type=int, default=768)
     parser.add_argument("--val-size", type=int, default=2000)
@@ -323,16 +330,21 @@ def main() -> int:
                 gold1_by_len, (args.quota_s1, args.quota_s2, args.quota_s3), rng,
             )
             chunk = emit_examples(pairs, args.temperature)
-            loss, logits, targets = forward_batch(chunk)
-            (loss / args.grad_accum).backward()
+            total = len(chunk)
+            chunk_size = args.forward_chunk if args.forward_chunk else total
+            for start in range(0, total, chunk_size):
+                sub = chunk[start : start + chunk_size]
+                loss, logits, targets = forward_batch(sub)
+                scale = len(sub) / total / args.grad_accum
+                (loss * scale).backward()
+                losses.append(float(loss.detach()))
+                correct += int(((logits > 0).float() == (targets > 0.5).float()).sum())
+                seen += len(sub)
             if (step + 1) % args.grad_accum == 0:
                 torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
                 optimizer.step()
                 scheduler.step()
                 optimizer.zero_grad(set_to_none=True)
-            losses.append(float(loss.detach()))
-            correct += int(((logits > 0).float() == (targets > 0.5).float()).sum())
-            seen += len(chunk)
         val_loss, val_corpus_acc, val_rucola_acc = run_val()
         marker = ""
         if val_rucola_acc > best_rucola:
