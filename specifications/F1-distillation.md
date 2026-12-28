@@ -843,6 +843,75 @@ A3 (packaging), F2 (the comparison that decides publication).
   students (mean-max first, then attention) → F2 with rank diagnostics on
   the new target.
 
+## Decision (F1-D22): pairwise reranker student — the spaCy pipeline is retired (2026-12-28)
+
+- **Trigger.** The D21 diagnostic proved the hashembed feature class
+  cannot express cross-token grammatical relations: on unseen RuCoLA rows
+  the student detects no-error sentences at 98.2% but errors at 0–12%
+  across every type (Syntax/Semantics/Morphology/Hallucination), with ρ
+  0.50 on the main split even after the RuCoLA pool was added — data does
+  not fix a representational gap. The maintainer's pivot: the student
+  becomes a pretrained contextual encoder,
+  `Alibaba-NLP/gte-multilingual-reranker-base` (306M params, 8192-token
+  context, 75 languages, Apache-2.0, pretrained scalar judgment head via
+  `AutoModelForSequenceClassification`, native `transformers>=5.18` — no
+  `trust_remote_code`), trained jointly on RU and EN.
+- **Formulation: pairwise preference.** Input packing `(instruction ∥
+  text_A, text_B)` in the reranker's (query, passage) shape; the logit is
+  trained with BCE against a soft preference target
+  `P(B≻A) = σ((p_B − p_A)/T)`, T = 0.15; both orders are trained
+  (symmetry). Pairs are sampled within a language from the grammar-only
+  pool scores (mean-based directions; near-ties soften automatically).
+  Same-article pairs are the refinement path; the pilot uses random pairs.
+  The instruction is language-matched and fixed.
+- **Why the pairwise formulation was chosen over pointwise on the same
+  backbone.** (1) It dissolves the calibration stack: pair directions are
+  scale-invariant, so the D20a quantile mapping, the isotonic deployment
+  layer and the Bernoulli label draws all retire; the RU/EN teacher scale
+  difference washes out within-language. (2) The task is comparative: the
+  pipeline selects the best of N candidates, and the F1-D19 metrics are
+  pairwise. (3) Soft preference targets damp teacher noise (near-ties
+  soften) instead of amplifying it through a threshold.
+- **The aggregation decision carries over as pair-direction semantics.**
+  The maintainer chose the quality-gate semantics ("one broken sentence
+  disqualifies; clean texts keep the mean") over naive min, whose noise
+  amplification grows as 1−(1−ε)^k with summary length and would inject a
+  length–label confound. In the pairwise formulation the aggregation only
+  defines pair directions and near-ties soften across many pairs, so its
+  weight drops. The per-sentence teacher scoring stays (the teacher's
+  512-token limit); pair directions use the mean-based grammar scores of
+  the existing relabels (the gate refinement is a later step).
+- **What is retired with the spaCy pipeline.** F1-D4-R1/D9 (the compact
+  tokenizer+textcat wheel: the 306M artifact is ~610 MB and moves to an HF
+  model repo + a thin pip package; the 100 MB pypi gate is retired for
+  this student), F2-D2 (channel: pypi → model repo), F2-D3 (throughput
+  redefined as rankings of N=4 candidates per minute, measured batched —
+  the 15k/min single-thread gate was calibrated for the spaCy era), and
+  the F1-D16/D18 spaCy-specific training mechanics (the observability
+  contract carries over). The AGENTS.md `hf` scoring backend becomes the
+  active path; the spacy backend remains available for the archived
+  students.
+- **Training.** Full fine-tune, bf16 + gradient checkpointing, on the
+  local RTX 3060 (12 GB). The Cascade check found every CUDA-12.6 node
+  allocated (the only idle node, ngpu06, is legacy CUDA 11.7 — env setup
+  cost outweighs the benefit for a 306M model) and ngpu09 is occupied by
+  our own `meno9981` job (not repurposed without operator coordination).
+  lr 2e-5 cosine, batch 16–32, 1–2 epochs, max_length 1024. The
+  observability contract is retained (phase and per-epoch logging with
+  flushes).
+- **Evaluation plan.** (a) pairwise accuracy on held-out pairs; (b)
+  Bradley-Terry/anchor quasi-scores → F2 ρ per language; (c) the RuCoLA
+  holdout pair accuracy per error type — the money shot (hashembed scored
+  0–12% error detection there); (d) candidate tournaments (F1-D19 top-1 /
+  worst-pick adaptation). Success criterion for the pivot: the holdout
+  error-type detection rises from 0–12% to ≥ 0.5 and the RU ρ (BT-anchored)
+  beats the 0.52 hashembed ceiling.
+- **Risks recorded.** Packing `(instruction ∥ A, B)` is slightly off the
+  pretraining shape; the retrieval-shaped pretraining of the head may bias
+  toward topical rather than grammatical judgments (the pilot measures
+  it); CPU throughput needs TEI/int8/batched measurement before the new
+  F2-D3 numbers are set.
+
 ## Module contracts (scorers/train/)
 
 ```python

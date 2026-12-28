@@ -280,3 +280,14 @@ sample before full labeling (20–80% window).
   is open. The night pipeline is documented in
   `/tmp/opencode/f1gen/d20_night_pids.txt` (run_id `d20-night-20261227`);
   all logs under `data/f1-corpora/logs/`, all F2 outputs above.
+
+- 2026-12-28 (F1-D22 launched): the pairwise reranker pivot executed per
+  `specifications/F1-distillation.md` (F1-D22) — see the spec for the full
+  decision record. Progress: the bge-embedder holding 2.7 GiB of the local
+  GPU was retired (verified identity, SIGTERM); the Cascade check found
+  every CUDA-12.6 node allocated (only the legacy CUDA 11.7 node idle), so
+  training runs on the local RTX 3060 (12 GB, freed to 949/12288 MiB).
+  Implemented: the pair builder (soft preference targets, both orders),
+  the reranker fine-tune script (full FT bf16 + gradient checkpointing on
+  system `transformers>=5.18` with native GTE support), the holdout
+  diagnostic script. Training launched on the local GPU.
