@@ -1016,6 +1016,28 @@ A3 (packaging), F2 (the comparison that decides publication).
   outside the project: task, pairwise-vs-pointwise rationale, usage
   examples with measured outputs, metric tables and limitations.
 
+## Decision (F1-D22b): general-text instruction — the judge compares arbitrary texts, not only summaries (2026-12-29)
+
+- **Trigger.** The released card framed the task as summary comparison:
+  the fixed instruction said "резюме"/"summaries", and the examples used
+  summary texts. The training data is broader: the `bond005/accept`
+  pools contain Wikipedia sentences and synthetic texts besides
+  summaries, and the RuCoLA signal is sentence-level. The instruction
+  narrowed the task without basis. The maintainer's ruling: the judge
+  compares the grammatical acceptability of any two natural-language
+  texts, so the instruction must say "тексты"/"texts".
+- **Change.** `INSTRUCTIONS` in `scripts/f1_train_reranker_d22.py`,
+  `scripts/f1_reranker_eval_d22.py` and `scripts/f1_build_pairs_d22.py`
+  become "Какой из двух текстов грамматически лучше?" / "Which of the
+  two texts is grammatically better?". Training and evaluation
+  instructions stay identical to each other.
+- **Re-run.** The streaming training is rerun on ngpu06 with the new
+  instruction and unchanged hyperparameters, data, seeds and environment
+  (`vllm_env`, revision 8215cf04), so the only difference from the D22a
+  run is the instruction. The D22a checkpoint (summary instruction)
+  stays in the model repo history; the release gets the new one.
+  Results will be recorded here when the run completes.
+
 ## Module contracts (scorers/train/)
 
 ```python

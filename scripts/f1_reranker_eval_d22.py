@@ -26,8 +26,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scorers"))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
 INSTRUCTIONS = {
-    "ru": "Какое из двух резюме грамматически лучше?",
-    "en": "Which of the two summaries is grammatically better?",
+    "ru": "Какой из двух текстов грамматически лучше?",
+    "en": "Which of the two texts is grammatically better?",
 }
 
 
