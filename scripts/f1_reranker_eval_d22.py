@@ -96,7 +96,7 @@ def rucola_holdout(scorer: Scorer, holdout_path: Path, seed: int) -> None:
     for row_bad in bad:
         row_good = good[int(rng.integers(0, len(good)))]
         # (A=good, B=bad): логит должен быть < 0 (B хуже)
-        pairs.append(("ru", str(row_good["text"]), str(row_bad["text"])))
+        pairs.append((INSTRUCTIONS["ru"], str(row_good["text"]), str(row_bad["text"])))
         meta.append(str(row_bad["provenance"]["error_type"]))
     logits = scorer.score_pairs(pairs)
     correct = (logits < 0).astype(int)

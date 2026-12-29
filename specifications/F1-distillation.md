@@ -989,14 +989,21 @@ A3 (packaging), F2 (the comparison that decides publication).
   0.9360, 0.9345, 0.9445, 0.9435, **0.9490** (best, saved), 0.9455,
   0.9480. Evaluation in the training environment (caveat below): RU BT-ρ
   **+0.5632** (pilot +0.5604, hashembed ceiling 0.52), EN **+0.7364**
-  (pilot +0.7607); the RuCoLA holdout pair accuracy **0.5735** versus the
-  pilot's 0.3235 — above the 0.5 target (Syntax 0.634, Hallucination
-  0.611, Morphology 0.500, Semantics 0.490); candidate tournaments: RU
-  top-1 0.5300 / worst-pick 0.0882 (pilot 0.5667 / 0.0551), EN top-1
-  0.7667 / worst-pick 0.0108 (pilot 0.8133 / 0.0036). The streaming
-  student trades a few tournament and EN BT points against a large
-  holdout gain — the direction matches the design intent (the holdout was
-  the pivot's money shot).
+  (pilot +0.7607); candidate tournaments: RU top-1 0.5300 / worst-pick
+  0.0882 (pilot 0.5667 / 0.0551), EN top-1 0.7667 / worst-pick 0.0108
+  (pilot 0.8133 / 0.0036). The RuCoLA holdout as originally reported
+  (0.5735) was measured under an evaluation bug; see the amendment
+  below — the corrected value with the training instruction is 0.7647.
+- **Eval-script amendment (2026-12-30): the holdout was scored without
+  the instruction.** `rucola_holdout` passed the language code `"ru"` as
+  the instruction prefix, so the reported holdout numbers (pilot 0.3235,
+  D22a 0.5735) were measured against the wrong input format. The fix
+  uses `INSTRUCTIONS["ru"]`. Re-scoring the D22a checkpoint with the
+  correct instruction gives **0.7647** (training instruction) and 0.7426
+  (the new general-text instruction). The wrong prefix degrades both
+  models by roughly 0.19–0.27, confirming that the instruction matters
+  at inference; the pilot's 0.3235 cannot be re-scored because its
+  checkpoint was lost, and it stays non-comparable.
 - **Environment caveat.** The checkpoint keeps the pre-native `"new"`
   config + remote code. It evaluates correctly in its training
   environment (`vllm_env`, transformers 4.53.2). Under transformers
@@ -1010,11 +1017,13 @@ A3 (packaging), F2 (the comparison that decides publication).
   the weights are copied unchanged, and the two base-model revisions
   share the same weight blob. Equivalence was verified by rerunning the
   full evaluation on the native build under transformers 5.27.1: the
-  RuCoLA holdout (0.5735) and the tournaments match the training
-  environment exactly, BT-ρ differs in the fourth digit (RU 0.5630 vs
-  0.5632, EN 0.7362 vs 0.7364). The card is self-contained for readers
-  outside the project: task, pairwise-vs-pointwise rationale, usage
-  examples with measured outputs, metric tables and limitations.
+  tournaments match the training environment exactly, BT-ρ differs in
+  the fourth digit (RU 0.5630 vs 0.5632, EN 0.7362 vs 0.7364). The
+  holdout numbers from that verification carried the eval-script bug
+  and are superseded by the corrected values above. The card is
+  self-contained for readers outside the project: task,
+  pairwise-vs-pointwise rationale, usage examples with measured
+  outputs, metric tables and limitations.
 
 ## Decision (F1-D22b): general-text instruction — the judge compares arbitrary texts, not only summaries (2026-12-29)
 
@@ -1063,6 +1072,29 @@ A3 (packaging), F2 (the comparison that decides publication).
   `data/f1-corpora/reranker_d22_text/` (gitignored), log
   `data/f1-corpora/logs/train_reranker_d22_text.log`. Results will be
   recorded here when the run completes.
+- **Measured results (local run, 2026-12-29/30).** ~19.7 min per epoch on
+  the 3060 (~6.5 h for 20 epochs, the 28.12 run's 15.5 min/epoch was
+  measured with the bge server gone and fewer checkpoint writes).
+  val_rucola by epoch: 0.5880, 0.6970, 0.7970, 0.8320, 0.8730, 0.9040,
+  0.9015, 0.9230, 0.9365, 0.9310, 0.9350, 0.9345, 0.9445, 0.9410,
+  0.9405, 0.9425, 0.9455, 0.9440, **0.9525** (best, saved), 0.9490. The
+  same-environment control point, epoch 6: 0.9040 versus 0.8980 for the
+  interrupted 28.12 run with the old instruction (+0.006). Evaluation
+  with the corrected holdout script (see the D22a amendment): RuCoLA
+  holdout **0.7426** (Syntax 0.739, Hallucination 0.778, Morphology
+  1.000, Semantics 0.698); RU BT-ρ **0.5693**, EN **0.7363**; candidate
+  tournaments RU top-1 0.5333 / worst-pick 0.0699, EN 0.7500 / 0.0144.
+  Against the D22a baseline (RU ρ 0.5630, EN 0.7362, corrected holdout
+  0.7647 with its training instruction): the two models are within
+  noise of each other on the corrected metrics, while the instruction
+  now covers arbitrary texts. Note the environments differ (local native
+  vs cluster pre-native), so the comparison is indicative, not a strict
+  A/B.
+- **Release update.** The HF repo [bond005/gte-accepter](https://huggingface.co/bond005/gte-accepter)
+  is updated to the D22b checkpoint (native `"gte"` config, no
+  `trust_remote_code`): the previous summary-instruction revision stays
+  in the repo history. The card describes arbitrary-text comparison,
+  the corrected holdout numbers and the input-format contract.
 
 ## Module contracts (scorers/train/)
 
