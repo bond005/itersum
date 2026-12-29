@@ -1037,6 +1037,15 @@ A3 (packaging), F2 (the comparison that decides publication).
   automatically (the XLM-R pair convention of the backbone). A single
   concatenated string carries no separator between the texts and breaks
   the format; the model card documents this contract for users.
+- **Open question: is the instruction needed at all?** The instruction
+  is not separated from text A by a special token: it occupies the query
+  slot together with A, and the pairwise objective defines the task by
+  itself. A no-instruction ablation (a bare pair of texts) would measure
+  the prefix's effect; it needs one more training run and is recorded
+  here for a future round. Until measured, the instruction stays: it
+  keeps the query slot of the pretrained head in its natural shape,
+  costs about ten tokens of the 2048 budget, and makes the input
+  self-descriptive for users.
 - **Re-run.** The streaming training was first queued on ngpu06
   (SLURM 140796) with the new instruction and unchanged hyperparameters,
   data, seeds and environment (`vllm_env`, revision 8215cf04), so the
