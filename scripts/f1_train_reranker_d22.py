@@ -220,6 +220,21 @@ def main() -> int:
     parser.add_argument("--max-length", type=int, default=768)
     parser.add_argument("--val-size", type=int, default=2000)
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument(
+        "--trust-remote-code",
+        action="store_true",
+        help="pass trust_remote_code=True to from_pretrained; required for "
+        "transformers < 5.18 (e.g. the legacy cluster vllm_env, see the "
+        "model card of gte-multilingual-reranker-base). With transformers "
+        ">= 5.18 the 'new' architecture is native and the flag stays off.",
+    )
+    parser.add_argument(
+        "--revision",
+        default=None,
+        help="optional model revision passed to from_pretrained (used on the "
+        "legacy cluster to pin the pre-native revision, whose weights are "
+        "identical to main but whose config still carries the auto_map)",
+    )
     args = parser.parse_args()
     if args.quota_s1 + args.quota_s2 + args.quota_s3 != args.batch_size // 2:
         raise SystemExit(
@@ -229,10 +244,17 @@ def main() -> int:
 
     torch.manual_seed(args.seed)
     device = torch.device("cuda")
-    tokenizer = AutoTokenizer.from_pretrained(args.base_model)
+    tokenizer = AutoTokenizer.from_pretrained(
+        args.base_model,
+        revision=args.revision,
+        trust_remote_code=args.trust_remote_code,
+    )
     model = AutoModelForSequenceClassification.from_pretrained(
-        args.base_model, num_labels=1, dtype=torch.float32
-    ).to(device)
+        args.base_model,
+        num_labels=1,
+        revision=args.revision,
+        trust_remote_code=args.trust_remote_code,
+    ).to(device=device, dtype=torch.float32)
     model.gradient_checkpointing_enable()
 
     records = [row for path in args.records for row in load_records(path)]

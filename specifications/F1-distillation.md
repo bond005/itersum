@@ -937,6 +937,54 @@ A3 (packaging), F2 (the comparison that decides publication).
   valid, and its purpose is to validate the pivot, not to compare
   sampling schemes.
 
+## Decision (F1-D22a): first D22 runs — results, losses and the persistent-artifact launch policy (2026-12-29)
+
+- **Pilot results (fixed 60k pairs per language, 2 epochs, local RTX 3060).**
+  Completed 2026-12-28 19:34 with val_acc 0.8500. The first evaluation ran
+  under a BT convention bug (wins assigned to the wrong side; fixed by
+  commit 5c59328). The corrected numbers: RU BT-ρ **+0.5604**, EN **+0.7607**
+  (the RU value clears the hashembed ceiling of 0.52 — the pivot success
+  criterion, on the pilot); candidate tournaments: RU top-1 0.5667 /
+  worst-pick 0.0551, EN top-1 0.8133 / worst-pick 0.0036. The RuCoLA
+  holdout pair accuracy stayed at 0.3235 (Syntax 0.44, Hallucination 0.33,
+  Semantics 0.19, Morphology 0.06) — below the 0.5 target, as expected for
+  a pilot.
+- **Streaming run.** After the maintainer ordered max_length 2048 (the 768
+  limit truncated production-length summary pairs), two 2048 restarts died
+  within minutes: the neighboring WebPageBench project's bge server shared
+  the 12 GB 3060, and the 2048 batches no longer fit (fixed by
+  forward-chunking, commit 3ef4962). The final run reached epoch 6/20
+  (val_rucola 0.8980, val_corpus 0.7730) and was killed at 23:55 when the
+  session went idle — the harness tears down the background process group
+  on idle; the training itself was healthy.
+- **Checkpoint loss.** Both checkpoints lived in `/tmp/opencode/f1gen`
+  (pilot `reranker_d22`, streaming `reranker_d22_stream`). The 2026-12-29
+  power events (three reboots, 11:45–12:12) wiped /tmp: all fine-tuned
+  weights are lost, only the logs survive. The recorded launch policy now
+  says: (1) a long-running job must not depend on a session's lifetime —
+  SLURM on the cluster, or setsid+nohup with a recorded PID locally;
+  (2) checkpoints must live in a persistent project directory, never /tmp.
+- **Re-launch on Cascade ngpu06.** The node is idle (A100 80 GB, 252 GB
+  RAM, driver 545.23.08; empirically torch 2.5.1 with the CUDA 12.4 build
+  initializes on it). Nothing is installed on the cluster: the training
+  runs in the existing legacy `vllm_env` (torch 2.5.1, transformers
+  4.53.2). **This is a deliberate exception**: the cascade workflow and
+  skill conventions target `actual_env` (CUDA 12.6); `vllm_env` is kept
+  for legacy nodes only and is used here because ngpu06 is the only idle
+  GPU node. transformers 4.53.2 predates the native "new"/"gte"
+  architecture, so the cluster run pins the pre-native revision
+  `Alibaba-NLP/gte-multilingual-reranker-base@8215cf04918ba6f7b6a62bb44238ce2953d8831c`
+  (weights identical to the current main revision — same safetensors
+  blob) and passes `--trust-remote-code` — the maintainer's ruling,
+  matching the model card of `gte-multilingual-reranker-base`; the local
+  path (transformers >= 5.18) keeps the flag off and stays native. Same
+  hyperparameters as the interrupted run (max_length 2048, bs 16,
+  grad-accum 2, 20 epochs, lr 2e-5, T 0.15, seed 42). Checkpoints go to
+  `/storage2/bi/itersum_d22/checkpoints/reranker_d22_stream` and are
+  copied back to `data/f1-corpora/reranker_d22_stream/` (gitignored).
+  Measured wall-clock and val curves will be recorded here when the run
+  completes.
+
 ## Module contracts (scorers/train/)
 
 ```python
