@@ -1031,6 +1031,12 @@ A3 (packaging), F2 (the comparison that decides publication).
   become "Какой из двух текстов грамматически лучше?" / "Which of the
   two texts is grammatically better?". Training and evaluation
   instructions stay identical to each other.
+- **Input contract.** The pair layout is produced by the tokenizer, not
+  by the user: `tokenizer(instruction + " " + A, B)` inserts `<s>`, the
+  separating `</s></s>` between A and B and the closing `</s>`
+  automatically (the XLM-R pair convention of the backbone). A single
+  concatenated string carries no separator between the texts and breaks
+  the format; the model card documents this contract for users.
 - **Re-run.** The streaming training was first queued on ngpu06
   (SLURM 140796) with the new instruction and unchanged hyperparameters,
   data, seeds and environment (`vllm_env`, revision 8215cf04), so the
