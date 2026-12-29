@@ -982,8 +982,27 @@ A3 (packaging), F2 (the comparison that decides publication).
   grad-accum 2, 20 epochs, lr 2e-5, T 0.15, seed 42). Checkpoints go to
   `/storage2/bi/itersum_d22/checkpoints/reranker_d22_stream` and are
   copied back to `data/f1-corpora/reranker_d22_stream/` (gitignored).
-  Measured wall-clock and val curves will be recorded here when the run
-  completes.
+- **Measured results (SLURM 140748, 2026-12-29).** ~4 min per virtual
+  epoch on the A100 (~79 min for 20 epochs; the local 3060 needed
+  ~15.5 min/epoch). val_rucola by epoch: 0.6245, 0.6905, 0.8035, 0.8440,
+  0.8795, 0.9125, 0.9205, 0.9260, 0.9355, 0.9350, 0.9360, 0.9370, 0.9380,
+  0.9360, 0.9345, 0.9445, 0.9435, **0.9490** (best, saved), 0.9455,
+  0.9480. Evaluation in the training environment (caveat below): RU BT-ρ
+  **+0.5632** (pilot +0.5604, hashembed ceiling 0.52), EN **+0.7364**
+  (pilot +0.7607); the RuCoLA holdout pair accuracy **0.5735** versus the
+  pilot's 0.3235 — above the 0.5 target (Syntax 0.634, Hallucination
+  0.611, Morphology 0.500, Semantics 0.490); candidate tournaments: RU
+  top-1 0.5300 / worst-pick 0.0882 (pilot 0.5667 / 0.0551), EN top-1
+  0.7667 / worst-pick 0.0108 (pilot 0.8133 / 0.0036). The streaming
+  student trades a few tournament and EN BT points against a large
+  holdout gain — the direction matches the design intent (the holdout was
+  the pivot's money shot).
+- **Environment caveat.** The checkpoint keeps the pre-native `"new"`
+  config + remote code. It evaluates correctly in its training
+  environment (`vllm_env`, transformers 4.53.2). Under transformers
+  5.27.1 the remote code fails with an asynchronous CUDA device-side
+  assert in the rotary-embedding indexing, so evaluation stays in the
+  training environment until the student moves to a native config.
 
 ## Module contracts (scorers/train/)
 
