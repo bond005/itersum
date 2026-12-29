@@ -40,11 +40,19 @@ def load_jsonl(path: Path) -> list[dict[str, object]]:
 
 
 class Scorer:
-    def __init__(self, model_dir: Path, batch_size: int = 64, max_length: int = 1024):
-        self.tokenizer = AutoTokenizer.from_pretrained(model_dir)
+    def __init__(
+        self,
+        model_dir: Path,
+        batch_size: int = 64,
+        max_length: int = 1024,
+        trust_remote_code: bool = False,
+    ):
+        self.tokenizer = AutoTokenizer.from_pretrained(
+            model_dir, trust_remote_code=trust_remote_code
+        )
         self.model = AutoModelForSequenceClassification.from_pretrained(
-            model_dir, dtype=torch.float32
-        ).cuda()
+            model_dir, trust_remote_code=trust_remote_code
+        ).to(dtype=torch.float32).cuda()
         self.model.eval()
         self.batch_size = batch_size
         self.max_length = max_length
@@ -194,9 +202,15 @@ def main() -> int:
     parser.add_argument("--bt-pairs", type=int, default=30000)
     parser.add_argument("--tournaments", type=int, default=300)
     parser.add_argument("--seed", type=int, default=20261228)
+    parser.add_argument(
+        "--trust-remote-code",
+        action="store_true",
+        help="needed for checkpoints trained from the pre-native revision "
+        "(model_type 'new' with auto_map) and for transformers < 5.18",
+    )
     args = parser.parse_args()
 
-    scorer = Scorer(args.model_dir)
+    scorer = Scorer(args.model_dir, trust_remote_code=args.trust_remote_code)
     records = load_jsonl(args.records)
     test = [row for row in records if row.get("split") == "test"]
     print(f"{args.language}: test {len(test)} строк")
