@@ -1003,6 +1003,18 @@ A3 (packaging), F2 (the comparison that decides publication).
   5.27.1 the remote code fails with an asynchronous CUDA device-side
   assert in the rotary-embedding indexing, so evaluation stays in the
   training environment until the student moves to a native config.
+- **HF release.** The fine-tuned model is published as
+  [bond005/gte-accepter](https://huggingface.co/bond005/gte-accepter).
+  The release re-packs the checkpoint with the native config
+  (model_type `"gte"`, no `trust_remote_code`, transformers >= 5.23);
+  the weights are copied unchanged, and the two base-model revisions
+  share the same weight blob. Equivalence was verified by rerunning the
+  full evaluation on the native build under transformers 5.27.1: the
+  RuCoLA holdout (0.5735) and the tournaments match the training
+  environment exactly, BT-ρ differs in the fourth digit (RU 0.5630 vs
+  0.5632, EN 0.7362 vs 0.7364). The card is self-contained for readers
+  outside the project: task, pairwise-vs-pointwise rationale, usage
+  examples with measured outputs, metric tables and limitations.
 
 ## Module contracts (scorers/train/)
 
