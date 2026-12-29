@@ -1031,12 +1031,23 @@ A3 (packaging), F2 (the comparison that decides publication).
   become "Какой из двух текстов грамматически лучше?" / "Which of the
   two texts is grammatically better?". Training and evaluation
   instructions stay identical to each other.
-- **Re-run.** The streaming training is rerun on ngpu06 with the new
-  instruction and unchanged hyperparameters, data, seeds and environment
-  (`vllm_env`, revision 8215cf04), so the only difference from the D22a
-  run is the instruction. The D22a checkpoint (summary instruction)
-  stays in the model repo history; the release gets the new one.
-  Results will be recorded here when the run completes.
+- **Re-run.** The streaming training was first queued on ngpu06
+  (SLURM 140796) with the new instruction and unchanged hyperparameters,
+  data, seeds and environment (`vllm_env`, revision 8215cf04), so the
+  only difference from the D22a run would be the instruction. SLURM
+  projected no slot for it before ~2026-12-30 22:00 (the a100 partition
+  is booked by another user's back-to-back series), so the maintainer
+  moved the re-run to the local RTX 3060 and cancelled 140796. The local
+  environment differs (torch 2.16, transformers 5.27.1, native `"gte"`
+  base revision, numpy 2.1.3): the pair stream from the same seed differs
+  from the cluster run, so the val-curve comparison with D22a is noisy.
+  The clean same-environment control is the interrupted local run of
+  2026-12-28 (old instruction, same venv and seed: val_rucola 0.8980 at
+  epoch 6). The launch follows the recorded policy: detached process
+  (setsid + nohup, PID recorded), checkpoints in
+  `data/f1-corpora/reranker_d22_text/` (gitignored), log
+  `data/f1-corpora/logs/train_reranker_d22_text.log`. Results will be
+  recorded here when the run completes.
 
 ## Module contracts (scorers/train/)
 
