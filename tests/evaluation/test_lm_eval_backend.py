@@ -98,9 +98,7 @@ def test_generate_until_applies_until(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(backend, "summarize_async", fake_summarize)
     model = backend.ItersumLM(make_config())
-    outputs = model.generate_until(
-        [make_request("q", {"until": ["STOP"], "max_gen_toks": 64})]
-    )
+    outputs = model.generate_until([make_request("q", {"until": ["STOP"], "max_gen_toks": 64})])
     assert outputs == ["answer with "]
 
 
@@ -199,6 +197,66 @@ def test_generate_until_leaves_unregistered_context_whole(
     assert captured == [("Вопрос?\n\nДокумент.", None)]
 
 
+# -- QMSum query extraction (E5-D6) --
+
+
+def test_parse_qmsum_context() -> None:
+    context = (
+        "You are given a meeting transcript.\n\nTranscript:\n"
+        "Alice: hello.\nBob: bye.\n\n"
+        "Query: Query: Summarize the discussion about the remote control.\n\nAnswer:"
+    )
+    question, document = backend.parse_qmsum_context(context)
+    assert question == "Summarize the discussion about the remote control."
+    assert document.startswith("You are given a meeting transcript.")
+    assert document.endswith("Bob: bye.")
+    assert "Query:" not in document
+
+
+def test_parse_qmsum_context_without_marker() -> None:
+    context = "просто текст без маркера"
+    assert backend.parse_qmsum_context(context) == (None, context)
+
+
+def test_parse_qmsum_context_with_empty_question() -> None:
+    context = "Текст.\n\nQuery: \n\nAnswer:"
+    assert backend.parse_qmsum_context(context) == (None, context)
+
+
+def test_parse_qmsum_context_without_answer_marker() -> None:
+    context = "Текст.\n\nQuery: Простой вопрос без маркера ответа."
+    question, document = backend.parse_qmsum_context(context)
+    assert question == "Простой вопрос без маркера ответа."
+    assert document == "Текст."
+
+
+def test_generate_until_qmsum_passes_extracted_question(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured: list[tuple[str, str | None]] = []
+
+    async def fake_summarize(
+        text: str, config: SummarizerConfig, question: str | None = None
+    ) -> SummaryResult:
+        captured.append((text, question))
+        return SummaryResult(text="answer", usage=UsageStats())
+
+    monkeypatch.setattr(backend, "summarize_async", fake_summarize)
+    monkeypatch.setattr(
+        backend, "QA_TASK_PARSERS", {"longbench_qmsum": backend.parse_qmsum_context}
+    )
+    model = backend.ItersumLM(make_config())
+    context = (
+        "Instructions.\n\nTranscript:\nspeaker turns.\n\n"
+        "Query: Query: Who designed the remote?\n\nAnswer:"
+    )
+    request = SimpleNamespace(args=(context, {}), task_name="longbench_qmsum")
+    assert model.generate_until([request]) == ["answer"]
+    assert captured == [
+        ("Instructions.\n\nTranscript:\nspeaker turns.", "Who designed the remote?")
+    ]
+
+
 def test_missing_lm_eval_raises_pinned_revision(monkeypatch: pytest.MonkeyPatch) -> None:
     real_find_spec = importlib.util.find_spec
 
@@ -230,9 +288,7 @@ def test_include_pack_yaml_contract() -> None:
 # -- postprocessing namespace (E5 example 6) --
 
 
-def test_postprocess_samples_namespace(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
+def test_postprocess_samples_namespace(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     received: list[tuple[list[str], list[str]]] = []
 
     def fake_compute_metrics(

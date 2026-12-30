@@ -35,12 +35,16 @@ class ScriptedSummarizer:
     def __init__(self, scripted: list[object]) -> None:
         self._scripted = scripted
         self.received: list[str] = []
+        self.questions: list[str | None] = []
         self.calls = 0
 
-    async def __call__(self, text: str, config: SummarizerConfig) -> SummaryResult:
+    async def __call__(
+        self, text: str, config: SummarizerConfig, question: str | None = None
+    ) -> SummaryResult:
         index = self.calls
         self.calls += 1
         self.received.append(text)
+        self.questions.append(question)
         outcome = self._scripted[index]
         if isinstance(outcome, Exception):
             raise outcome
@@ -90,9 +94,7 @@ async def test_run_paired_baseline_gets_truncated_text(monkeypatch: pytest.Monke
         text=" ".join(f"w{i}" for i in range(2000)),
         reference="gold",
     )
-    summarizer = ScriptedSummarizer(
-        [make_result("short baseline"), make_result("full summary")]
-    )
+    summarizer = ScriptedSummarizer([make_result("short baseline"), make_result("full summary")])
     monkeypatch.setattr(paired, "summarize_async", summarizer)
     rows = await paired.run_paired([document], config)
     assert len(rows) == 2
@@ -220,3 +222,100 @@ async def test_run_paired_deterministic(monkeypatch: pytest.MonkeyPatch) -> None
 def test_paired_document_fields(tmp_path: Path) -> None:
     document = paired.PairedDocument(id="x", text="text", reference="ref")
     assert (document.id, document.text, document.reference) == ("x", "text", "ref")
+
+
+# -- E1-D6: extended per-arm records --
+
+
+def make_long_text(target_tokens: int, config: SummarizerConfig) -> str:
+    """Текст ровно из `target_tokens` токенов (самокалибровка под токенизатор)."""
+    counter = paired._make_counter(config)  # noqa: SLF001
+    repeats = target_tokens
+    while counter.count("token " * repeats) > target_tokens:
+        repeats -= 1
+    while counter.count("token " * repeats) < target_tokens:
+        repeats += 1
+    text = "token " * repeats
+    assert counter.count(text) == target_tokens
+    return text
+
+
+async def test_extended_fields_populated(monkeypatch: pytest.MonkeyPatch) -> None:
+    config = make_config()
+    counter = paired._make_counter(config)  # noqa: SLF001
+    usable = config.payload_usable(counter)
+    documents = [
+        paired.PairedDocument(id="short", text=make_long_text(100, config), reference="r1"),
+        paired.PairedDocument(
+            id="long", text=make_long_text(round(3 * usable), config), reference="r2"
+        ),
+    ]
+    summarizer = ScriptedSummarizer(
+        [
+            make_result("b-short"),
+            make_result("i-short"),
+            make_result("b-long", requests=1),
+            make_result("i-long", requests=7),
+        ]
+    )
+    monkeypatch.setattr(paired, "summarize_async", summarizer)
+    rows = await paired.run_paired(documents, config)
+    by_key = {(row.id, row.method): row for row in rows}
+    for key in by_key:
+        row = by_key[key]
+        assert row.source_tokens == counter.count(
+            documents[0].text if key[0] == "short" else documents[1].text
+        )
+        assert row.usable_tokens == usable
+        assert row.length_ratio == pytest.approx(row.source_tokens / usable)
+        assert row.warnings == ()
+    short_baseline = by_key[("short", "baseline")]
+    assert short_baseline.processed_source_tokens == 100
+    assert short_baseline.chunk_count == 1
+    assert short_baseline.depth == 1
+    assert short_baseline.accepted_candidates == 0
+    assert short_baseline.rejected_candidates == 0
+    assert short_baseline.forced_final is False
+    assert short_baseline.input_truncated is False
+    long_baseline = by_key[("long", "baseline")]
+    assert long_baseline.processed_source_tokens == usable
+    assert long_baseline.chunk_count == 1
+    assert long_baseline.depth == 1
+    long_itersum = by_key[("long", "itersum")]
+    assert long_itersum.processed_source_tokens == long_itersum.source_tokens  # I3: 100%
+    assert long_itersum.chunk_count is not None and long_itersum.chunk_count > 1
+    assert long_itersum.depth == 1  # scripted flat result: final pass only
+
+
+async def test_extended_fields_on_error_rows(monkeypatch: pytest.MonkeyPatch) -> None:
+    config = make_config()
+    counter = paired._make_counter(config)  # noqa: SLF001
+    usable = config.payload_usable(counter)
+    document = paired.PairedDocument(
+        id="doc", text=make_long_text(round(2 * usable), config), reference="r"
+    )
+    summarizer = ScriptedSummarizer([make_result("b"), RuntimeError("boom")])
+    monkeypatch.setattr(paired, "summarize_async", summarizer)
+    rows = await paired.run_paired([document], config)
+    failed = [row for row in rows if row.method == "itersum"]
+    assert failed[0].error is not None
+    assert failed[0].source_tokens == counter.count(document.text)
+    assert failed[0].usable_tokens == usable
+    assert failed[0].processed_source_tokens == failed[0].source_tokens
+    assert failed[0].chunk_count is not None and failed[0].chunk_count > 1  # вычислимо до прогона
+    assert failed[0].depth is None  # неизвестно без результата
+    assert failed[0].accepted_candidates is None
+    assert failed[0].rejected_candidates is None
+    assert failed[0].forced_final is None
+    assert failed[0].input_truncated is None
+
+
+async def test_question_reaches_both_arms(monkeypatch: pytest.MonkeyPatch) -> None:
+    config = make_config()
+    document = paired.PairedDocument(
+        id="d1", text="long transcript text " * 300, reference="r1", question="Кто автор?"
+    )
+    summarizer = ScriptedSummarizer([make_result("b1"), make_result("i1")])
+    monkeypatch.setattr(paired, "summarize_async", summarizer)
+    await paired.run_paired([document], config)
+    assert summarizer.questions == ["Кто автор?", "Кто автор?"]

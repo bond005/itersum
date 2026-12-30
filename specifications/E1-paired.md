@@ -2,7 +2,7 @@
 
 [Русский](E1-paired_ru.md) · [Plan](PLAN.md)
 
-**Partial.** `evaluation/paired.py` runs both arms and computes deltas. E1-D6/D7 and question-aware truncation ([E5](E5-lm-eval.md)) are pending.
+**Partial.** `evaluation/paired.py` runs both arms, records the E1-D6 fields (source length, budget, coverage, chunk count, depth, forced-reduction markers, candidate counters) and passes the question to both arms ([E5](E5-lm-eval.md)). E1-D7 (manifests, cache isolation, resume) is pending.
 
 ## E1-D1. Comparison
 

@@ -274,6 +274,69 @@ class TestStagnation:
         assert any("stagnation" in warning for warning in result.warnings)
 
 
+class TestForcedFinalFlags:
+    """E1-D6: structured markers of the forced reduction path."""
+
+    async def test_natural_termination_leaves_flags_off(self) -> None:
+        config = make_config()
+        usable = usable_of(config)
+        source = text_with_tokens(3 * usable)
+        n = COUNTER.count(source)
+        engine = make_engine(config)
+        calls: list[int] = []
+
+        async def fake(chunks: object, level: int, question: object = None) -> LevelResult:
+            calls.append(level)
+            if level == 0:
+                texts = [text_with_tokens(round(n * 0.94))]
+            else:
+                texts = ["мало." for _ in cast(list[Chunk], chunks)]
+            return LevelResult(
+                level=level,
+                summaries=tuple(
+                    LevelSummary(chunk_index=index, text=text) for index, text in enumerate(texts)
+                ),
+                usage=LevelUsage(level=level, requests=len(texts)),
+            )
+
+        engine.process_level = fake  # type: ignore[method-assign]
+        result = await engine.summarize(source)
+        assert calls == [0, 1]
+        assert result.forced_final is False
+        assert result.input_truncated is False
+
+    async def test_stagnation_sets_forced_final_and_truncation(self) -> None:
+        config = make_config()
+        usable = usable_of(config)
+        source = text_with_tokens(3 * usable)
+        n = COUNTER.count(source)
+        engine = make_engine(config)
+        calls = patch_level(engine, [text_with_tokens(round(n * 0.96))])
+        result = await engine.summarize(source)
+        assert calls == [0]
+        assert result.forced_final is True
+        assert result.input_truncated is True
+
+    async def test_max_depth_sets_forced_final(self) -> None:
+        config = make_config(max_depth=1)
+        usable = usable_of(config)
+        source = text_with_tokens(3 * usable)
+        n = COUNTER.count(source)
+        engine = make_engine(config)
+        calls = patch_level(engine, [text_with_tokens(round(n * 0.94))])
+        result = await engine.summarize(source)
+        assert calls == [0]
+        assert result.forced_final is True
+        assert result.input_truncated is True
+
+    async def test_single_pass_leaves_flags_off(self) -> None:
+        config = make_config()
+        engine = make_engine(config)
+        result = await engine.summarize("короткий текст")
+        assert result.forced_final is False
+        assert result.input_truncated is False
+
+
 class TestOverloadedSummary:
     async def test_overloaded_summary_is_hard_split_without_overlap(self) -> None:
         config = make_config()

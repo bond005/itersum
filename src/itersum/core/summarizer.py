@@ -93,15 +93,13 @@ class IterativeSummarizer:
         config = self._config
         counter = self._counter()
         n = counter.count(text)
-        usable = config.payload_usable(counter)
+        usable = config.payload_usable(counter, question=question)
         if n <= usable:
             return await self._summarize_single(text, counter, question)
 
         warnings = self._base_warnings(counter)
         language = config.resolve_prompt_lang(text)
-        planner = ChunkPlanner(
-            counter.count, usable, config.overlap_ratio, language=language
-        )
+        planner = ChunkPlanner(counter.count, usable, config.overlap_ratio, language=language)
         chunks = planner.split(text)
         warnings.extend(planner.warnings)
 
@@ -109,6 +107,7 @@ class IterativeSummarizer:
         level = 0
         merged = ""
         merged_tokens = 0
+        forced_final = False
         per_level: list[LevelUsage] = []
         level_traces: list[LevelTrace] = []
         candidate_scores: dict[int, dict[int, list[CandidateScore]]] = {}
@@ -126,20 +125,24 @@ class IterativeSummarizer:
                 break
             compression = merged_tokens / input_tokens
             if compression >= config.min_compression_ratio or merged_tokens > input_tokens:
+                forced_final = True
                 warnings.append(
                     f"compression stagnation: level {level} shrank to {compression:.1%} "
                     f"(threshold {config.min_compression_ratio:.0%}); forcing the final fold"
                 )
                 break
             if level + 1 >= config.max_depth:
+                forced_final = True
                 break
             chunks = self._next_level_chunks(result, spans, usable, counter, level + 1, warnings)
             input_tokens = merged_tokens
             level += 1
 
+        input_truncated = False
         if merged_tokens > usable:
             merged = truncate_to_tokens(merged, usable, counter.count)
             merged_tokens = counter.count(merged)
+            input_truncated = True
             warnings.append("final fold input truncated to usable tokens (A2 D2b)")
         final_result = await self._final_pass(merged, counter, question)
         warnings.extend(final_result.warnings)
@@ -180,6 +183,8 @@ class IterativeSummarizer:
             usage=usage,
             candidate_scores={},
             warnings=warnings,
+            forced_final=forced_final,
+            input_truncated=input_truncated,
         )
 
     async def process_level(

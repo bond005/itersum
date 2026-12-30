@@ -12,7 +12,7 @@ import asyncio
 import importlib.util
 import logging
 import os
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any, cast
 
@@ -63,6 +63,42 @@ def truncate_at_stop(text: str, until: Sequence[str]) -> str:
 # Разделители заполняются при заморозке task-YAML'ов трека (EN: LongBench
 # multihop; RU: MuLD). Незарегистрированные задачи контекст не делят.
 QA_TASK_SEPARATORS: dict[str, str] = {}
+
+
+def parse_qmsum_context(context: str) -> tuple[str | None, str]:
+    """Выделить вопрос из контекста штатной задачи `longbench_qmsum` (E5-D6).
+
+    doc_to_text закреплённой ревизии заканчивает контекст маркером
+    ``Query: {{question}}`` и ``Answer:``; поле набора при этом само содержит
+    ``Query: …``, поэтому в реальных входах встречается «Query: Query:».
+    Ищем ПОСЛЕДНИЙ маркер — только он стоит после стенограммы; усечение
+    префикса обязано происходить по тексту без этого хвоста, иначе опорная
+    ветка теряет вопрос. Дубликат «Query: » и суффикс ``Answer:`` из вопроса
+    удаляются. Без маркера или с пустой стороной возвращает ``(None, context)``.
+    """
+    marker = "\n\nQuery: "
+    position = context.rfind(marker)
+    if position == -1:
+        return None, context
+    document = context[:position]
+    tail = context[position + len(marker) :]
+    if tail.startswith("Query: "):
+        tail = tail[len("Query: ") :]
+    for suffix in ("\n\nAnswer:", "\nAnswer:"):
+        if tail.endswith(suffix):
+            tail = tail[: -len(suffix)]
+            break
+    question = tail.strip()
+    if not question.strip() or not document.strip():
+        return None, context
+    return question, document
+
+
+# E5-D6: зарегистрированные обработчики контекста отдельных задач. Вызываются
+# раньше QA_TASK_SEPARATORS; возвращают (вопрос | None, документ).
+QA_TASK_PARSERS: dict[str, Callable[[str], tuple[str | None, str]]] = {
+    "longbench_qmsum": parse_qmsum_context,
+}
 
 
 def split_qa_context(context: str, separator: str) -> tuple[str | None, str]:
@@ -194,9 +230,13 @@ class ItersumLM(_LMBase):  # type: ignore[misc]
         config = effective_config(base, max_gen_toks)
         question: str | None = None
         text = context
-        separator = QA_TASK_SEPARATORS.get(task_name)
-        if separator is not None:
-            question, text = split_qa_context(context, separator)
+        parser = QA_TASK_PARSERS.get(task_name)
+        if parser is not None:
+            question, text = parser(context)
+        else:
+            separator = QA_TASK_SEPARATORS.get(task_name)
+            if separator is not None:
+                question, text = split_qa_context(context, separator)
         try:
             result = await summarize_async(text, config, question=question)
         except Exception as exc:  # noqa: BLE001 - сбой документа не должен ронять прогон

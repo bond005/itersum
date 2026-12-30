@@ -91,20 +91,19 @@ class TestFieldValidation:
         # пусто по умолчанию.
         assert make_config().question == ""
         cfg = make_config(question="Сосредоточьтесь на датах и числах.")
-        restored = SummarizerConfig.from_json(
-            json.loads(json.dumps(cfg.to_json()))
-        )
+        restored = SummarizerConfig.from_json(json.loads(json.dumps(cfg.to_json())))
         assert restored.question == "Сосредоточьтесь на датах и числах."
 
     def test_reasoning_effort_values(self) -> None:
-        cfg = make_config(client=ClientConfig(model="m", base_url="http://x/v1",
-                                              reasoning_effort="low"))
+        cfg = make_config(
+            client=ClientConfig(model="m", base_url="http://x/v1", reasoning_effort="low")
+        )
         assert cfg.client.reasoning_effort == "low"
-        make_config(client=ClientConfig(model="m", base_url="http://x/v1",
-                                        reasoning_effort="high"))
+        make_config(client=ClientConfig(model="m", base_url="http://x/v1", reasoning_effort="high"))
         with pytest.raises(InvalidConfigError, match="reasoning_effort"):
-            make_config(client=ClientConfig(model="m", base_url="http://x/v1",
-                                            reasoning_effort="medium"))
+            make_config(
+                client=ClientConfig(model="m", base_url="http://x/v1", reasoning_effort="medium")
+            )
 
     def test_overlap_ratio_boundaries(self) -> None:
         make_config(overlap_ratio=0.25)
@@ -237,6 +236,23 @@ class TestUsableBoundary:
     def test_small_max_input_with_large_completion_raises_usable(self) -> None:
         with pytest.raises(InvalidConfigError, match="usable"):
             make_config(max_input_tokens=1024, max_completion_tokens=4096)
+
+    def test_payload_usable_question_override(self) -> None:
+        # E5-D6: вопрос из вызова обязан входить в бюджет полезной нагрузки;
+        # вопрос из конфигурации остаётся запасным при пустом вопросе вызова.
+        config = make_config()
+        counter = TokenCounter(model_name="gpt-4o-mini")
+        base = config.payload_usable(counter)
+        long_question = "Вопрос? " * 200
+        with_question = config.payload_usable(counter, question=long_question)
+        assert with_question < base
+        assert config.payload_usable(counter, question="") == base
+        configured = make_config(question="Короткий вопрос? " * 5)
+        assert configured.payload_usable(counter) < base
+        assert configured.payload_usable(counter, question="") == configured.payload_usable(counter)
+        assert configured.payload_usable(
+            counter, question=long_question
+        ) < configured.payload_usable(counter)
 
 
 class TestNestedConfigs:

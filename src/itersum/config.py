@@ -90,7 +90,9 @@ class ClientConfig:
         _check_float_tuple("client.retry_times_sec", self.retry_times_sec, minimum=0.0)
         _check_float("client.timeout_sec", self.timeout_sec, minimum=1.0)
         if self.reasoning_effort is not None and self.reasoning_effort not in (
-            "low", "high", "max",
+            "low",
+            "high",
+            "max",
         ):
             raise InvalidConfigError(
                 "client.reasoning_effort: expected one of low/high/max or None, "
@@ -224,11 +226,15 @@ class SummarizerConfig:
                 "leaves too little payload budget (A2 D1)"
             )
 
-    def payload_usable(self, counter: TokenCounter | None = None) -> int:
+    def payload_usable(
+        self, counter: TokenCounter | None = None, question: str | None = None
+    ) -> int:
         """Payload budget in tokens of the active tokenizer (A2 D1).
 
         With `language = "auto"` the minimum over RU and EN scaffolding is used.
         The engine (B5, C2) reuses this value for chunk sizing decisions.
+        ``question`` (E5-D6) overrides ``self.question``; an empty call-time
+        question falls back to the configured one, mirroring prompt rendering.
         """
         if counter is None:
             counter = TokenCounter(
@@ -242,9 +248,14 @@ class SummarizerConfig:
             languages = _LANGUAGES
         else:
             languages = (self.language,)
-        return min(self._usable_for_language(counter, language) for language in languages)
+        return min(
+            self._usable_for_language(counter, language, question=question)
+            for language in languages
+        )
 
-    def _usable_for_language(self, counter: TokenCounter, language: str) -> int:
+    def _usable_for_language(
+        self, counter: TokenCounter, language: str, question: str | None = None
+    ) -> int:
         # Оценка обязана быть ВЕРХНЕЙ ГРАНИЦЕЙ фактического скоффолдинга (I1):
         # системный промпт рендерится так же, как его шлёт движок, — с
         # инструкцией прохода и вопросом; позиционное слово — самое длинное;
@@ -252,7 +263,7 @@ class SummarizerConfig:
         # `usable` токенов (жёсткий разрез) давал бы превышение бюджета на
         # пару токенов инструкции. Жёсткая проверка I1 при отправке остаётся
         # последней гарантией для патологических входов.
-        question = self.question or ""
+        question = (question or self.question) or ""
         longest_position = max(POSITION_WORDS[language], key=len)
         scaffolds: list[int] = []
         for instruction in (

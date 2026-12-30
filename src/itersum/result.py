@@ -105,3 +105,10 @@ class SummaryResult:
     usage: UsageStats = field(default_factory=UsageStats)
     candidate_scores: dict[int, dict[int, list[CandidateScore]]] = field(default_factory=dict)
     warnings: list[str] = field(default_factory=list)
+    # E1-D6: structured markers of the forced reduction path. `forced_final`
+    # means the hierarchy loop ended by stagnation or max_depth, not by the
+    # merged text fitting `usable`; `input_truncated` means the merged text
+    # was truncated to `usable` tokens before the final fold (A2 D2b). Both
+    # stay False for a natural termination and for the single-pass path.
+    forced_final: bool = False
+    input_truncated: bool = False

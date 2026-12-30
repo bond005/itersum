@@ -2,7 +2,7 @@
 
 [Русский](E5-lm-eval_ru.md) · [Plan](PLAN.md)
 
-**Partial.** Generation adapter and postprocessing implemented. Pending: QMSum, dynamic budgets, revision checks and lifecycle tests.
+**Partial.** The generation adapter, postprocessing, the QMSum query extraction and the question-aware payload budget are implemented. Revision verification and loop lifecycle checks remain.
 
 ## E5-D1, E5-D2, E5-D5. Adapter
 
