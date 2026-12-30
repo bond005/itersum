@@ -14,19 +14,18 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from collections.abc import Mapping
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, cast
 
 from itersum.config import SummarizerConfig
-from itersum.evaluation import TASKS_DIR
+from itersum.evaluation import TASKS_DIR, medical
 from itersum.evaluation.lm_eval_backend import (
     ItersumLM,
     _load_lm_eval,
     postprocess_samples,
 )
-from itersum.evaluation.medical import MedicalGate, extract_radgraph, tasks_for_gate
+from itersum.evaluation.medical import MedicalGate, tasks_for_gate
 
 
 def main() -> int:
@@ -39,6 +38,9 @@ def main() -> int:
     parser.add_argument("--cache-dir", default=None, help="evaluation cache directory")
     parser.add_argument(
         "--tasks", default=None, help="comma-separated task subset (default: all allowed)"
+    )
+    parser.add_argument(
+        "--radgraph-json", default=None, help="standalone F1-RadGraph results (E8-D2)"
     )
     args = parser.parse_args()
 
@@ -82,8 +84,13 @@ def main() -> int:
         all_samples.update(outcome.get("samples", {}))
     samples = all_samples
     post = postprocess_samples(cast(Any, samples), lang=args.lang, cache_dir=args.cache_dir)
-    mimic_results = all_results.get("mimic_repsum", {})
-    radgraph = extract_radgraph(cast(Mapping[str, Any], mimic_results))
+    # F1-RadGraph вычисляется отдельно (med-env, transformers 4.49) скриптом
+    # scripts/score_radgraph.py: локальная задача его не считает (E8-D2).
+    radgraph: float | None = None
+    if args.radgraph_json:
+        payload_radgraph = json.loads(Path(args.radgraph_json).read_text())
+        value = payload_radgraph.get("f1_radgraph")
+        radgraph = float(value) if isinstance(value, (int, float)) else None
 
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -97,7 +104,7 @@ def main() -> int:
         "ours": post.metrics,
         "skipped": post.skipped,
         "f1_radgraph": radgraph,
-        "f1_radgraph_missing": "mimic_repsum" in tasks and radgraph is None,
+        "f1_radgraph_missing": medical.MIMIC_TASK in tasks and radgraph is None,
     }
     (output_dir / "med_results.json").write_text(
         json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8"

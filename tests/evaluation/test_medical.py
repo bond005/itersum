@@ -15,12 +15,12 @@ def test_tasks_for_gate_excludes_mimic_when_blocked() -> None:
     allowed = medical.tasks_for_gate(medical.MedicalGate(True, True))
     assert allowed == medical.MED_TASKS
     blocked = medical.tasks_for_gate(medical.MedicalGate(False, True))
-    assert "mimic_repsum" not in blocked
-    assert set(blocked) == set(medical.MED_TASKS) - {"mimic_repsum"}
+    assert medical.MIMIC_TASK not in blocked
+    assert set(blocked) == set(medical.MED_TASKS) - {medical.MIMIC_TASK}
 
 
 def test_mimic_repsum_first_in_task_list() -> None:
-    assert medical.MED_TASKS[0] == "mimic_repsum"
+    assert medical.MED_TASKS[0] == medical.MIMIC_TASK
 
 
 def test_extract_radgraph() -> None:

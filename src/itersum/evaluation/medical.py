@@ -11,8 +11,17 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
-MED_TASKS = ("mimic_repsum", "mts_dialog", "meqsum", "mediqa_qa2019", "meddialog_qsumm")
-MIMIC_TASK = "mimic_repsum"
+MED_TASKS = (
+    "mimic_repsum_local",
+    "mts_dialog",
+    "meqsum",
+    "mediqa_qa2019",
+    "meddialog_qsumm",
+)
+# Локальная реплика закреплённой задачи (E8-D2): radgraph 0.1.18 несовместим
+# с transformers 5.x основного окружения; F1-RadGraph вычисляется отдельно
+# скриптом scripts/score_radgraph.py в med-env.
+MIMIC_TASK = "mimic_repsum_local"
 
 
 @dataclass(frozen=True)
