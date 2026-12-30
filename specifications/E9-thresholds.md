@@ -2,7 +2,7 @@
 
 [Русский](E9-thresholds_ru.md) · [Plan](PLAN.md)
 
-**Partial.** `evaluation/report.py` checks supplied aggregates. E9-D3 through D5, validated counts and automatic bilingual reporting are pending.
+**Partial.** `evaluation/statistics.py` selects the primary population, computes paired deltas, bootstrap intervals with source grouping, win/tie/loss shares and the rejection share. `evaluation/e9_assembly.py` and `scripts/make_e9_reports.py` validate run inventories and build the bilingual statistics and the threshold matrix. E9-D5 (error analysis, verdicts) remains.
 
 ## Authoritative results
 

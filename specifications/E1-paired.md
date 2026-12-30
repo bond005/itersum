@@ -2,7 +2,7 @@
 
 [Русский](E1-paired_ru.md) · [Plan](PLAN.md)
 
-**Partial.** `evaluation/paired.py` runs both arms, records the E1-D6 fields (source length, budget, coverage, chunk count, depth, forced-reduction markers, candidate counters) and passes the question to both arms ([E5](E5-lm-eval.md)). E1-D7 (manifests, cache isolation, resume) is pending.
+**Partial.** `evaluation/paired.py` runs both arms, records the E1-D6 fields (source length, budget, coverage, chunk count, depth, forced-reduction markers, candidate counters) and passes the question to both arms ([E5](E5-lm-eval.md)). `evaluation/runs.py` and `scripts/run_paired.py` implement E1-D7: manifests, sealed artifacts, cache isolation and resume. Remaining: the full comparison itself.
 
 ## E1-D1. Comparison
 

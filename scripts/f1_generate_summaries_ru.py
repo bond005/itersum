@@ -87,7 +87,7 @@ def load_seen_queries(path: Path) -> set[str]:
     if not path.exists():
         return set()
     seen: set[str] = set()
-    for line in path.read_text(encoding="utf-8").splitlines():
+    for line in path.read_text(encoding="utf-8").split("\n"):
         if not line.strip():
             continue
         try:
@@ -211,7 +211,7 @@ async def main() -> int:
     out_path.parent.mkdir(parents=True, exist_ok=True)
     seen = load_seen_queries(out_path)
     existing = sum(
-        1 for line in out_path.read_text(encoding="utf-8").splitlines() if line.strip()
+        1 for line in out_path.read_text(encoding="utf-8").split("\n") if line.strip()
     ) if out_path.exists() else 0
 
     with out_path.open("a", encoding="utf-8") as handle:
@@ -226,7 +226,7 @@ async def main() -> int:
             handle.flush()
             count = sum(
                 1
-                for line in out_path.read_text(encoding="utf-8").splitlines()
+                for line in out_path.read_text(encoding="utf-8").split("\n")
                 if line.strip()
             )
 

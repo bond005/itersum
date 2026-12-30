@@ -219,9 +219,52 @@ async def test_run_paired_deterministic(monkeypatch: pytest.MonkeyPatch) -> None
     assert first == second
 
 
-def test_paired_document_fields(tmp_path: Path) -> None:
+async def test_run_paired_skips_completed_keys(monkeypatch: pytest.MonkeyPatch) -> None:
+    config = make_config()
+    documents = [
+        paired.PairedDocument(id="d1", text="first document text", reference="r1"),
+        paired.PairedDocument(id="d2", text="second document text", reference="r2"),
+    ]
+    summarizer = ScriptedSummarizer(
+        [make_result("b2"), make_result("i2")]  # только пара d2
+    )
+    monkeypatch.setattr(paired, "summarize_async", summarizer)
+    rows = await paired.run_paired(
+        documents, config, completed={("d1", "baseline"), ("d1", "itersum")}
+    )
+    assert [(row.id, row.method) for row in rows] == [("d2", "baseline"), ("d2", "itersum")]
+    assert summarizer.calls == 2
+
+
+async def test_compute_deltas_exports_arm_metrics_and_hash(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    config = make_config()
+    documents = [paired.PairedDocument(id="d1", text="one", reference="r1")]
+    summarizer = ScriptedSummarizer([make_result("bb"), make_result("iiiii")])
+    monkeypatch.setattr(paired, "summarize_async", summarizer)
+
+    def fake_compute_metrics(
+        candidates: object, references: object, lang: str, metrics: object, **kwargs: object
+    ) -> dict[str, float | list[float]]:
+        return {name: len(str(candidates)) * 1.0 for name in METRICS}
+
+    monkeypatch.setattr(paired, "compute_metrics", fake_compute_metrics)
+    rows = await paired.run_paired(documents, config)
+    report = paired.compute_deltas(rows, documents, lang="en", metrics=METRICS)
+    assert report.by_arm[("d1", "baseline")]["bertscore"] == pytest.approx(2.0)
+    assert report.by_arm[("d1", "itersum")]["bertscore"] == pytest.approx(5.0)
+    assert report.metrics_hash is not None
+    assert len(report.metrics_hash) == 64  # sha256
+
+
+def test_paired_document_question_field(tmp_path: Path) -> None:
     document = paired.PairedDocument(id="x", text="text", reference="ref")
-    assert (document.id, document.text, document.reference) == ("x", "text", "ref")
+    assert document.question is None
+    with_question = paired.PairedDocument(
+        id="x", text="text", reference="ref", question="q?"
+    )
+    assert with_question.question == "q?"
 
 
 # -- E1-D6: extended per-arm records --

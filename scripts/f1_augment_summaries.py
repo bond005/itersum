@@ -128,7 +128,7 @@ def run(
     """Прочитать пул, выбрать по бинам, испортить и записать. → число строк."""
     rows: list[dict[str, object]] = []
     skipped = 0
-    for number, line in enumerate(source.read_text(encoding="utf-8").splitlines(), start=1):
+    for number, line in enumerate(source.read_text(encoding="utf-8").split("\n"), start=1):
         if not line.strip():
             continue
         try:

@@ -10,14 +10,18 @@ from __future__ import annotations
 
 import os
 import time
-from collections.abc import Sequence
-from dataclasses import dataclass
+from collections.abc import Collection, Sequence
+from dataclasses import dataclass, field
 from typing import TypedDict, cast
 
 from itersum.api import summarize_async
 from itersum.config import SummarizerConfig
 from itersum.core.chunker import ChunkPlanner
-from itersum.evaluation.metrics import compute_metrics
+from itersum.evaluation.metrics import (
+    berts_config_hash,
+    compute_metrics,
+    resolve_berts_config,
+)
 from itersum.infra.tokens import TokenCounter
 
 DEFAULT_METRICS = ("rouge-1", "rouge-2", "rouge-l", "bertscore")
@@ -84,11 +88,17 @@ class PairedRow:
 
 @dataclass(frozen=True)
 class PairedReport:
-    """Итог сравнения: строки, дельты метрик по ID, исключённые ID (E1)."""
+    """Итог сравнения: строки, дельты метрик по ID, исключённые ID (E1).
+
+    ``by_arm`` — полные метрики обеих веток по ключу (id, method);
+    ``metrics_hash`` — хеш конфигурации BERTScore, с которой они посчитаны.
+    """
 
     rows: tuple[PairedRow, ...]
     by_id: dict[str, dict[str, float]]
     excluded_ids: tuple[str, ...]
+    by_arm: dict[tuple[str, str], dict[str, float]] = field(default_factory=dict)
+    metrics_hash: str | None = None
 
 
 def _make_counter(config: SummarizerConfig) -> TokenCounter:
@@ -182,21 +192,29 @@ def _pre_generation_fields(
 
 
 async def run_paired(
-    documents: Sequence[PairedDocument], config: SummarizerConfig
+    documents: Sequence[PairedDocument],
+    config: SummarizerConfig,
+    completed: Collection[tuple[str, str]] | None = None,
 ) -> tuple[PairedRow, ...]:
     """Прогнать обе ветки по всем документам (E1).
 
     Ветки выполняются последовательно внутри одного цикла событий; бейзлайн —
     ``summarize_async`` над первыми ``usable`` токенами, itersum — над полным
-    текстом, с одной и той же конфигурацией.
+    текстом, с одной и той же конфигурацией. Ключи из ``completed`` (E1-D7,
+    возобновление) пропускаются: их записи уже лежат в файле результатов.
     """
+    skip = completed or frozenset()
     counter = _make_counter(config)
-    usable = config.payload_usable(counter)
     rows: list[PairedRow] = []
     for document in documents:
-        baseline_text = truncate_first_tokens(document.text, usable, counter)
-        rows.append(await _run_arm(document, BASELINE_METHOD, baseline_text, counter, config))
-        rows.append(await _run_arm(document, ITERSUM_METHOD, document.text, counter, config))
+        baseline_key = (document.id, BASELINE_METHOD)
+        itersum_key = (document.id, ITERSUM_METHOD)
+        if baseline_key not in skip:
+            usable = config.payload_usable(counter, question=document.question)
+            baseline_text = truncate_first_tokens(document.text, usable, counter)
+            rows.append(await _run_arm(document, BASELINE_METHOD, baseline_text, counter, config))
+        if itersum_key not in skip:
+            rows.append(await _run_arm(document, ITERSUM_METHOD, document.text, counter, config))
     return tuple(rows)
 
 
@@ -210,7 +228,9 @@ def compute_deltas(
     """Дельта метрик (itersum − бейзлайн) по ID через E2 (E1-D5).
 
     ID, у которых хотя бы одна ветка упала, попадают в ``excluded_ids`` и не
-    участвуют в дельтах; эталоны передаются только метрикам.
+    участвуют в дельтах; эталоны передаются только метрикам. ``by_arm``
+    сохраняет полные метрики обеих веток, ``metrics_hash`` — хеш конфигурации
+    BERTScore (E1-D7, E9-D4).
     """
     metric_names = tuple(metrics)
     references = {document.id: document.reference for document in documents}
@@ -218,7 +238,9 @@ def compute_deltas(
         (row.id, row.method): row.summary for row in rows if row.error is None
     }
     deltas: dict[str, dict[str, float]] = {}
+    by_arm: dict[tuple[str, str], dict[str, float]] = {}
     excluded: list[str] = []
+    metrics_hash: str | None = None
     for document in documents:
         our_summary = summaries.get((document.id, ITERSUM_METHOD))
         baseline_summary = summaries.get((document.id, BASELINE_METHOD))
@@ -226,14 +248,40 @@ def compute_deltas(
             excluded.append(document.id)
             continue
         reference = references[document.id]
-        our_metrics = compute_metrics(
-            our_summary, reference, lang, metric_names, cache_dir=cache_dir
-        )
-        baseline_metrics = compute_metrics(
-            baseline_summary, reference, lang, metric_names, cache_dir=cache_dir
-        )
+        for method, summary in (
+            (BASELINE_METHOD, baseline_summary),
+            (ITERSUM_METHOD, our_summary),
+        ):
+            arm_metrics = compute_metrics(
+                summary, reference, lang, metric_names, cache_dir=cache_dir
+            )
+            by_arm[(document.id, method)] = {
+                name: cast(float, arm_metrics[name]) for name in metric_names
+            }
         deltas[document.id] = {
-            name: cast(float, our_metrics[name]) - cast(float, baseline_metrics[name])
+            name: by_arm[(document.id, ITERSUM_METHOD)][name]
+            - by_arm[(document.id, BASELINE_METHOD)][name]
             for name in metric_names
         }
-    return PairedReport(rows=tuple(rows), by_id=deltas, excluded_ids=tuple(excluded))
+    if "bertscore" in metric_names and by_arm:
+        metrics_hash = default_bertscore_hash(lang)
+    return PairedReport(
+        rows=tuple(rows),
+        by_id=deltas,
+        excluded_ids=tuple(excluded),
+        by_arm=by_arm,
+        metrics_hash=metrics_hash,
+    )
+
+
+def default_bertscore_hash(lang: str) -> str:
+    """Хеш конфигурации BERTScore по умолчанию для отчёта (E2, E1-D7).
+
+    Повторяет разрешение языка из ``compute_metrics``: для ``auto`` берётся
+    первая пара, но для отчётности ``auto`` запрещён — вызывающий указывает
+    язык явно (E2-D1).
+    """
+    if lang == "auto":
+        raise ValueError("lang must be explicit for reporting (ru/en)")
+    resolved = resolve_berts_config(None, lang)
+    return berts_config_hash(resolved, lang)
