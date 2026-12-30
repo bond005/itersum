@@ -77,11 +77,11 @@ def main() -> int:
             )
     if args.fiction_manifest:
         fiction = load_fiction_manifest(args.fiction_manifest, counter=counter)
-        for document in fiction.documents:
+        for fiction_document in fiction.documents:
             add_document(
-                document.id,
-                Path(document.path).read_text(encoding="utf-8"),
-                Path(document.reference_path).read_text(encoding="utf-8"),
+                fiction_document.id,
+                Path(fiction_document.path).read_text(encoding="utf-8"),
+                Path(fiction_document.reference_path).read_text(encoding="utf-8"),
             )
     if args.gazeta_docs:
         for line in Path(args.gazeta_docs).read_text(encoding="utf-8").splitlines():

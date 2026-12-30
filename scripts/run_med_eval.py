@@ -14,8 +14,10 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from collections.abc import Mapping
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any, cast
 
 from itersum.config import SummarizerConfig
 from itersum.evaluation import TASKS_DIR
@@ -79,9 +81,9 @@ def main() -> int:
         all_versions.update(outcome.get("versions", {}))
         all_samples.update(outcome.get("samples", {}))
     samples = all_samples
-    post = postprocess_samples(samples, lang=args.lang, cache_dir=args.cache_dir)
+    post = postprocess_samples(cast(Any, samples), lang=args.lang, cache_dir=args.cache_dir)
     mimic_results = all_results.get("mimic_repsum", {})
-    radgraph = extract_radgraph(mimic_results)
+    radgraph = extract_radgraph(cast(Mapping[str, Any], mimic_results))
 
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)

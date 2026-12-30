@@ -122,6 +122,7 @@ def main() -> int:
     }
     run_names: list[str] = []
     for task, limit in LADDER_ALLOCATION.items():
+        print(f"[ladder] task {task} (limit={limit}) ...", flush=True)
         payload = run_task(
             lm_eval,
             model,
@@ -134,7 +135,9 @@ def main() -> int:
         )
         summary["tasks"][task] = payload  # type: ignore[index]
         run_names.append(task)
+        print(f"[ladder] task {task} done: ours={payload.get('ours', {})}", flush=True)
     if args.include_ultra:
+        print(f"[ladder] task {ULTRA_TASK} (full split) ...", flush=True)
         payload = run_task(
             lm_eval,
             model,

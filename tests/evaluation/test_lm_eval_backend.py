@@ -266,3 +266,33 @@ def test_postprocess_samples_namespace(
     assert post.skipped == {"task_b": 2, "task_c": 1}
     assert received[0] == (["pred1", "pred2"], ["ref1", "ref2"])
     assert received[1] == (["pred5"], ["ref5"])
+
+
+def test_engine_cache_is_per_event_loop(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Регрессия E6: движок (и его asyncio.Lock) не переиспользуется между
+    циклами событий, но делится внутри одного цикла (регрессия E5: лимиты
+    клиента общие для всех документов прогона)."""
+    import asyncio
+
+    import itersum.api as api_module
+    import itersum.core.summarizer as summarizer_module
+
+    created: list[object] = []
+
+    class FakeEngine:
+        def __init__(self, config: SummarizerConfig) -> None:
+            created.append(self)
+
+    monkeypatch.setattr(api_module, "_ENGINES", {})
+    monkeypatch.setattr(summarizer_module, "IterativeSummarizer", FakeEngine)
+    config = make_config()
+
+    async def use_engine(times: int) -> None:
+        for _ in range(times):
+            api_module._engine(config)
+
+    asyncio.run(use_engine(1))
+    asyncio.run(use_engine(1))
+    assert len(created) == 2  # a fresh engine per event loop
+    asyncio.run(use_engine(3))
+    assert len(created) == 3  # shared within one loop

@@ -13,7 +13,7 @@ from itersum.result import SummaryResult
 if TYPE_CHECKING:
     from itersum.core.summarizer import IterativeSummarizer
 
-_ENGINES: dict[str, IterativeSummarizer] = {}
+_ENGINES: dict[tuple[str, asyncio.AbstractEventLoop], IterativeSummarizer] = {}
 
 
 def _validate_text(text: object) -> None:
@@ -27,11 +27,17 @@ def _validate_text(text: object) -> None:
 def _engine(config: SummarizerConfig) -> IterativeSummarizer:
     from itersum.core.summarizer import IterativeSummarizer
 
-    # Один движок (и один клиент с одним RateLimiter) на конфигурацию:
-    # параллельные вызовы делят лимиты клиента (B3; регрессия E5 — harness
-    # собирал 50 документов, и лимиты «4 одновременных / 60 в минуту»
-    # применялись к каждому документу отдельно).
-    key = json.dumps(config.to_json(), sort_keys=True)
+    # Один движок (и один клиент с одним RateLimiter) на конфигурацию ВНУТРИ
+    # одного event loop: параллельные вызовы делят лимиты клиента (B3;
+    # регрессия E5 — harness собирал 50 документов, и лимиты «4 одновременных
+    # / 60 в минуту» применялись к каждому документу отдельно). Движок нельзя
+    # переиспользовать из другого цикла: asyncio.Lock и httpx-клиент привязаны
+    # к циклу создания («bound to a different event loop», регрессия E6), а
+    # ItersumLM запускает каждый вызов generate_until в свежем цикле.
+    config_key = json.dumps(config.to_json(), sort_keys=True)
+    # Ключ — сам объект цикла, а не id(): ссылка в ключе не даёт старому циклу
+    # быть собранным, поэтому совпадение id() двух разных циклов невозможно.
+    key = (config_key, asyncio.get_running_loop())
     engine = _ENGINES.get(key)
     if engine is None:
         engine = IterativeSummarizer(config)

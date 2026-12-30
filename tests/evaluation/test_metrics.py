@@ -5,7 +5,7 @@ from __future__ import annotations
 import importlib.util
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
@@ -224,8 +224,8 @@ def test_rouge_ru_stemmed_hand_value(tmp_path: Path) -> None:
         cache_dir=tmp_path,
     )
     assert result["rouge-1"] == pytest.approx(0.75)
-    assert result["rouge-2"] > 0.0
-    assert result["rouge-l"] > 0.5
+    assert cast(float, result["rouge-2"]) > 0.0
+    assert cast(float, result["rouge-l"]) > 0.5
 
 
 def test_en_rouge_uses_default_tokenizer(
