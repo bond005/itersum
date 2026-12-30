@@ -54,12 +54,15 @@ def main() -> int:
     config = SummarizerConfig.from_json(json.loads(Path(args.config).read_text()))
     tasks = [task.strip() for task in args.tasks.split(",") if task.strip()]
     lm_eval = _load_lm_eval()  # понятная ошибка с зафиксированной ревизией harness
+    from lm_eval.tasks import TaskManager
+
     model = ItersumLM(config, model_name="itersum")
+    task_manager = TaskManager(include_path=str(TASKS_DIR))
 
     results = lm_eval.simple_evaluate(
         model=model,
         tasks=tasks,
-        include_path=str(TASKS_DIR),
+        task_manager=task_manager,
         log_samples=True,
         limit=args.limit,
     )

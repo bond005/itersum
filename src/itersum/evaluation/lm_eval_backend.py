@@ -90,11 +90,15 @@ def parse_longbench_qa_context(context: str) -> tuple[str | None, str]:
     """Вопрос из контекста штатных задач LongBench multihop (E10-D1).
 
     doc_to_text: инструкция, пассажи, затем ``Question: {{question}}`` и
-    ``Answer:``. Маркер ``\n\nQuestion: `` встречается только перед вопросом;
-    берётся последнее вхождение, суффикс ``\nAnswer:`` из вопроса удаляется.
+    ``Answer:``. Поле набора уже содержит префикс «Question: », поэтому в
+    реальных входах встречается «Question: Question:». Берётся последнее
+    вхождение маркера, дубликат префикса и суффикс ``Answer:`` удаляются.
     """
     return _parse_trailing_query(
-        context, marker="\n\nQuestion: ", answer_suffixes=("\nAnswer:",)
+        context,
+        marker="\n\nQuestion: ",
+        answer_suffixes=("\nAnswer:",),
+        strip_question_prefix="Question: ",
     )
 
 
@@ -135,12 +139,13 @@ def _parse_trailing_query(
 
 
 # E5-D6/E10-D1: зарегистрированные обработчики контекста задач. Вызываются
-# раньше QA_TASK_SEPARATORS; возвращают (вопрос | None, документ).
+# раньше QA_TASK_SEPARATORS; возвращают (вопрос | None, документ). Ключи —
+# плоские имена задач закреплённой ревизии harness.
 QA_TASK_PARSERS: dict[str, Callable[[str], tuple[str | None, str]]] = {
     "longbench_qmsum": parse_qmsum_context,
-    "2wikimqa": parse_longbench_qa_context,
-    "hotpotqa": parse_longbench_qa_context,
-    "musique": parse_longbench_qa_context,
+    "longbench_2wikimqa": parse_longbench_qa_context,
+    "longbench_hotpotqa": parse_longbench_qa_context,
+    "longbench_musique": parse_longbench_qa_context,
     "ru_2wikimultihopqa": parse_libra_context,
     "librusec_mhqa": parse_libra_context,
 }

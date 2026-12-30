@@ -265,7 +265,7 @@ def test_parse_longbench_qa_context() -> None:
         "Answer the question based on the given passages.\n\n"
         "The following are given passages.\nПассаж текста.\n\n"
         "Answer the question based on the given passages. Only give me the answer.\n\n"
-        "Question: Кто основал компанию?\nAnswer:"
+        "Question: Question: Кто основал компанию?\nAnswer:"
     )
     question, document = backend.parse_longbench_qa_context(context)
     assert question == "Кто основал компанию?"
@@ -286,7 +286,12 @@ def test_parse_libra_context() -> None:
 
 
 def test_qa_parsers_registry_covers_all_tasks() -> None:
-    for task in ("longbench_qmsum", "2wikimqa", "hotpotqa", "musique"):
+    for task in (
+        "longbench_qmsum",
+        "longbench_2wikimqa",
+        "longbench_hotpotqa",
+        "longbench_musique",
+    ):
         assert task in backend.QA_TASK_PARSERS
     for task in ("ru_2wikimultihopqa", "librusec_mhqa"):
         assert task in backend.QA_TASK_PARSERS
