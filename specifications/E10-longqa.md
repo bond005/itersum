@@ -2,7 +2,7 @@
 
 [Русский](E10-longqa_ru.md) · [Plan](PLAN.md)
 
-**Partial.** The API accepts `question` and [E5](E5-lm-eval.md) has a context splitter. The [source inventory](../reports/E10-longqa.md) is written: `ru_2wikimultihopqa` (900 rows, contexts 4.9–7.9k tokens) and `librusec_mhqa` (384 rows, ≈3k tokens) verified as eligible, EN LongBench tasks pinned. Registration, local YAMLs, QA configs, runs and reports remain open.
+**Partial.** The API accepts `question`, [E5](E5-lm-eval.md) has context parsers for all five tasks (`parse_qmsum_context`, `parse_longbench_qa_context`, `parse_libra_context`), the LIBRA local YAMLs (`ru_2wikimultihopqa`, `librusec_mhqa`) with EM/token-F1 and both QA configs (`data/config_en_qwen_qa.json`, `data/config_ru_meno_qa.json`) exist. The [source inventory](../reports/E10-longqa.md) is written. Deviation: native LongBench caps of 32 tokens sit below the 64-token config floor (B1) — `effective_config` raises them to 64. Runs and the report remain open.
 
 ## E10-D1. Protocol
 

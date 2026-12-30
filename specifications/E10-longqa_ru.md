@@ -2,7 +2,7 @@
 
 [English](E10-longqa.md) · [План](PLAN_ru.md)
 
-**Частично реализовано.** API принимает `question`, в [E5](E5-lm-eval_ru.md) есть функция разделения контекста. [Реестр источников](../reports/E10-longqa_ru.md) составлен: `ru_2wikimultihopqa` (900 строк, контексты 4,9–7,9 тыс. токенов) и `librusec_mhqa` (384 строки, ≈3 тыс. токенов) признаны подходящими, задачи EN LongBench закреплены. Предстоят регистрация, локальные YAML, конфигурации QA, запуски и отчёт.
+**Частично реализовано.** API принимает `question`, в [E5](E5-lm-eval_ru.md) есть обработчики контекста всех пяти задач (`parse_qmsum_context`, `parse_longbench_qa_context`, `parse_libra_context`), локальные YAML LIBRA (`ru_2wikimultihopqa`, `librusec_mhqa`) с EM и токенной F1 и обе конфигурации QA (`data/config_en_qwen_qa.json`, `data/config_ru_meno_qa.json`). [Реестр источников](../reports/E10-longqa_ru.md) составлен. Отклонение: штатные лимиты LongBench 32 токена ниже допустимого минимума конфигурации 64 (B1) — `effective_config` поднимает их до 64. Остались запуски и отчёт.
 
 ## E10-D1. Протокол
 

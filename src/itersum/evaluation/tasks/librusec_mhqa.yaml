@@ -1,0 +1,29 @@
+# E10-D1: локальная задача LIBRA librusec_mhqa (мелкий тир RU multihop QA).
+#
+# Контексты ≈3 тыс. токенов: в окно 16k помещаются целиком, иерархия
+# задействуется только на диагностическом окне 2048 — тир фиксируется честно
+# в отчёте E10. Проверено 30.12.2026, см. reports/E10-longqa.md.
+task: librusec_mhqa
+dataset_path: ai-forever/LIBRA
+dataset_name: librusec_mhqa
+test_split: test
+output_type: generate_until
+num_fewshot: 0
+doc_to_text: "{{context}}\n\nВопрос: {{input}}\nОтвет:"
+doc_to_target: "{{positive_outputs[0]}}"
+target_delimiter: " "
+process_results: !function utils.process_results_qa_em_f1
+metric_list:
+  - metric: em
+    aggregation: mean
+    higher_is_better: true
+  - metric: f1
+    aggregation: mean
+    higher_is_better: true
+generation_kwargs:
+  do_sample: false
+  temperature: 0.0
+  max_gen_toks: 64
+  until: ["\n"]
+metadata:
+  version: 1.0

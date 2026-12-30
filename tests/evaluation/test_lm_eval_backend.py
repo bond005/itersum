@@ -257,6 +257,51 @@ def test_generate_until_qmsum_passes_extracted_question(
     ]
 
 
+# -- E10: парсеры QA-контекстов и нижняя граница лимита ответа --
+
+
+def test_parse_longbench_qa_context() -> None:
+    context = (
+        "Answer the question based on the given passages.\n\n"
+        "The following are given passages.\nПассаж текста.\n\n"
+        "Answer the question based on the given passages. Only give me the answer.\n\n"
+        "Question: Кто основал компанию?\nAnswer:"
+    )
+    question, document = backend.parse_longbench_qa_context(context)
+    assert question == "Кто основал компанию?"
+    assert document.startswith("Answer the question based on the given passages.")
+    assert "Question:" not in document
+
+
+def test_parse_longbench_qa_context_without_marker() -> None:
+    context = "просто текст"
+    assert backend.parse_longbench_qa_context(context) == (None, context)
+
+
+def test_parse_libra_context() -> None:
+    context = "Контекст документа.\n\nВопрос: Кто автор?\nОтвет:"
+    question, document = backend.parse_libra_context(context)
+    assert question == "Кто автор?"
+    assert document == "Контекст документа."
+
+
+def test_qa_parsers_registry_covers_all_tasks() -> None:
+    for task in ("longbench_qmsum", "2wikimqa", "hotpotqa", "musique"):
+        assert task in backend.QA_TASK_PARSERS
+    for task in ("ru_2wikimultihopqa", "librusec_mhqa"):
+        assert task in backend.QA_TASK_PARSERS
+
+
+def test_effective_config_clamps_task_cap_to_the_config_floor() -> None:
+    config = make_config()
+    clamped = backend.effective_config(config, 32)
+    assert clamped.max_completion_tokens == 64  # пол ниже 64 (B1)
+    capped = backend.effective_config(config, 128)
+    assert capped.max_completion_tokens == 128
+    assert capped.n_candidates == 1
+    assert capped.sampling_temperatures == (0.0,)
+
+
 def test_missing_lm_eval_raises_pinned_revision(monkeypatch: pytest.MonkeyPatch) -> None:
     real_find_spec = importlib.util.find_spec
 
@@ -283,6 +328,41 @@ def test_include_pack_yaml_contract() -> None:
     # QMSum needs no override: the native longbench_qmsum task already renders
     # the query into doc_to_text (verified against the pinned harness).
     assert not (TASKS_DIR / "qmsum_query.yaml").exists()
+
+
+def test_libra_yaml_contract() -> None:
+    # E10-D1: локальные задачи LIBRA с вопросом в конце контекста; обработчик
+    # parse_libra_context выделяет его в ItersumLM.
+    for name in ("ru_2wikimultihopqa", "librusec_mhqa"):
+        yaml_text = (TASKS_DIR / f"{name}.yaml").read_text(encoding="utf-8")
+        assert f"task: {name}" in yaml_text
+        assert "dataset_path: ai-forever/LIBRA" in yaml_text
+        assert "doc_to_text: \"{{context}}\\n\\nВопрос: {{input}}\\nОтвет:\"" in yaml_text
+        assert "process_results: !function utils.process_results_qa_em_f1" in yaml_text
+        assert "max_gen_toks: 64" in yaml_text
+
+
+def test_qa_em_f1_hand_values() -> None:
+    from itersum.evaluation.tasks import utils
+
+    assert utils.process_results_qa_em_f1(
+        {"positive_outputs": ["Удилхильда Гаммертингенская"]}, ["Удилхильда Гаммертингенская."]
+    ) == {"em": 1.0, "f1": 1.0}
+    assert utils.process_results_qa_em_f1(
+        {"positive_outputs": ["Племянника"]}, ["племянник"]
+    )["em"] == 0.0
+    result = utils.process_results_qa_em_f1(
+        {"positive_outputs": ["A", "B"]}, ["B"]
+    )
+    assert result["em"] == 1.0 and result["f1"] == 1.0
+    assert utils.process_results_qa_em_f1({"positive_outputs": []}, ["x"]) == {
+        "em": 0.0,
+        "f1": 0.0,
+    }
+    assert utils.process_results_qa_em_f1({"positive_outputs": ["x"]}, [""]) == {
+        "em": 0.0,
+        "f1": 0.0,
+    }
 
 
 # -- postprocessing namespace (E5 example 6) --

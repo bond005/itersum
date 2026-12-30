@@ -28,6 +28,10 @@ _PINNED_HARNESS = "65a25f43"
 
 DEFAULT_METRICS = ("rouge-1", "rouge-2", "rouge-l", "bertscore")
 
+# Нижняя граница max_completion_tokens из B1 (config._check_int): штатные
+# лимиты задач ниже неё поднимаются в effective_config (E10-D1).
+_MIN_COMPLETION_TOKENS = 64
+
 try:
     from lm_eval.api.model import LM as _LMBase
 except ImportError:  # pragma: no cover - the base install has no lm-eval
@@ -76,28 +80,69 @@ def parse_qmsum_context(context: str) -> tuple[str | None, str]:
     ветка теряет вопрос. Дубликат «Query: » и суффикс ``Answer:`` из вопроса
     удаляются. Без маркера или с пустой стороной возвращает ``(None, context)``.
     """
-    marker = "\n\nQuery: "
+    return _parse_trailing_query(
+        context, marker="\n\nQuery: ", answer_suffixes=("\n\nAnswer:", "\nAnswer:"),
+        strip_question_prefix="Query: ",
+    )
+
+
+def parse_longbench_qa_context(context: str) -> tuple[str | None, str]:
+    """Вопрос из контекста штатных задач LongBench multihop (E10-D1).
+
+    doc_to_text: инструкция, пассажи, затем ``Question: {{question}}`` и
+    ``Answer:``. Маркер ``\n\nQuestion: `` встречается только перед вопросом;
+    берётся последнее вхождение, суффикс ``\nAnswer:`` из вопроса удаляется.
+    """
+    return _parse_trailing_query(
+        context, marker="\n\nQuestion: ", answer_suffixes=("\nAnswer:",)
+    )
+
+
+def parse_libra_context(context: str) -> tuple[str | None, str]:
+    """Вопрос из контекста локальных задач LIBRA (E10-D1).
+
+    doc_to_text: ``{{context}}\n\nВопрос: {{input}}\nОтвет:`` — вопрос стоит
+    в конце, маркер ``\n\nВопрос: `` однозначен.
+    """
+    return _parse_trailing_query(
+        context, marker="\n\nВопрос: ", answer_suffixes=("\nОтвет:",)
+    )
+
+
+def _parse_trailing_query(
+    context: str,
+    *,
+    marker: str,
+    answer_suffixes: tuple[str, ...],
+    strip_question_prefix: str = "",
+) -> tuple[str | None, str]:
+    """Общий разбор «документ + вопрос в конце» (E5-D6, E10-D1)."""
     position = context.rfind(marker)
     if position == -1:
         return None, context
     document = context[:position]
-    tail = context[position + len(marker) :]
-    if tail.startswith("Query: "):
-        tail = tail[len("Query: ") :]
-    for suffix in ("\n\nAnswer:", "\nAnswer:"):
+    tail = context[position + len(marker):]
+    if strip_question_prefix and tail.startswith(strip_question_prefix):
+        tail = tail[len(strip_question_prefix):]
+    for suffix in answer_suffixes:
         if tail.endswith(suffix):
             tail = tail[: -len(suffix)]
             break
     question = tail.strip()
-    if not question.strip() or not document.strip():
+    if not question or not document.strip():
         return None, context
     return question, document
 
 
-# E5-D6: зарегистрированные обработчики контекста отдельных задач. Вызываются
+# E5-D6/E10-D1: зарегистрированные обработчики контекста задач. Вызываются
 # раньше QA_TASK_SEPARATORS; возвращают (вопрос | None, документ).
 QA_TASK_PARSERS: dict[str, Callable[[str], tuple[str | None, str]]] = {
     "longbench_qmsum": parse_qmsum_context,
+    "2wikimqa": parse_longbench_qa_context,
+    "hotpotqa": parse_longbench_qa_context,
+    "musique": parse_longbench_qa_context,
+    "ru_2wikimultihopqa": parse_libra_context,
+    "librusec_mhqa": parse_libra_context,
 }
 
 
@@ -118,8 +163,14 @@ def split_qa_context(context: str, separator: str) -> tuple[str | None, str]:
 
 
 def effective_config(config: SummarizerConfig, max_gen_toks: int | None) -> SummarizerConfig:
-    """Жадная конфигурация harness-прогона (E5-D2): N=1, температура 0.0."""
+    """Жадная конфигурация harness-прогона (E5-D2): N=1, температура 0.0.
+
+    ``max_gen_toks`` ниже допустимого минимума конфигурации (64, B1) —
+    например, штатные 32 у LongBench multihop — поднимается до минимума;
+    отклонение фиксируется в E10.
+    """
     completion = config.max_completion_tokens if max_gen_toks is None else max_gen_toks
+    completion = max(completion, _MIN_COMPLETION_TOKENS)
     return replace(
         config,
         max_completion_tokens=completion,
