@@ -220,4 +220,6 @@ def test_truncate_tiktoken_prefix_and_bounds(no_transformers: None) -> None:
 def test_truncate_hf_uses_same_tokenizer(fake_transformers: None) -> None:
     counter = TokenCounter(backend="hf", model_name="org/model")
     assert counter.truncate("any text", 2) == "<1> <2>"
-    assert counter.truncate("any text", 5) == "<1> <2> <3>"
+    # Короткий текст возвращается без перекодирования: round-trip декодера
+    # менял бы пробельные символы и ломал побайтовое совпадение веток (E8).
+    assert counter.truncate("any\t text \n", 5) == "any\t text \n"

@@ -187,8 +187,13 @@ class TokenCounter:
             return len(tokenizer(text, add_special_tokens=False)["input_ids"])
 
         def truncate_fn(text: str, limit: int) -> str:
-            ids = tokenizer(text, add_special_tokens=False)["input_ids"][:limit]
-            return cast(str, tokenizer.decode(ids))
+            ids = tokenizer(text, add_special_tokens=False)["input_ids"]
+            if len(ids) <= limit:
+                # Без encode/decode: round-trip меняет пробельные символы и
+                # ломает побайтовое совпадение веток на коротких документах
+                # (кэш и сопоставимость; регрессия E8, 31.12.2026).
+                return text
+            return cast(str, tokenizer.decode(ids[:limit]))
 
         return count_fn, truncate_fn
 
@@ -205,7 +210,10 @@ class TokenCounter:
             return len(encoder.encode(text))
 
         def truncate_fn(text: str, limit: int) -> str:
-            return encoder.decode(encoder.encode(text)[:limit])
+            ids = encoder.encode(text)
+            if len(ids) <= limit:
+                return text  # короткий текст не перекодируется (см. выше)
+            return encoder.decode(ids[:limit])
 
         return count_fn, truncate_fn
 
