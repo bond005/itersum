@@ -17,7 +17,7 @@
   "min_compression_ratio": 0.95,
   "trace": false,
   "extra_prompts": {
-    "system": "You extract question-relevant facts from parts of a long document, then answer strictly from them.",
+    "system": "You extract question-relevant facts from parts of a long document, then answer strictly from them.\n\n{extension}",
     "leaf": "Extract facts from part {part} of {total} ({position} of the document) that are relevant to the question. Keep names, dates, numbers and events verbatim; skip commentary.\n\nQuestion: {question}\n\n{text}",
     "final": "Answer the question strictly from the collected facts. If they are insufficient to answer, say so explicitly.\n\nQuestion: {question}\n\n{text}"
   },

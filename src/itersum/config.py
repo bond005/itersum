@@ -287,7 +287,7 @@ class SummarizerConfig:
                     part="9999",
                     total="9999",
                     position=longest_position,
-                    question="",
+                    question=question,
                     text="",
                 )
             )
@@ -299,7 +299,7 @@ class SummarizerConfig:
                     part="9999",
                     total="9999",
                     position=longest_position,
-                    question="",
+                    question=question,
                     text="",
                 )
             )

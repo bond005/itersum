@@ -71,3 +71,26 @@ def test_without_question_renders_as_before() -> None:
     asyncio.run(engine.summarize("короткий текст документа"))
     content = user_content(bodies[-1])
     assert "Вопрос: ." in content  # пустой вопрос — шаблон без подстановки
+
+
+def test_payload_at_usable_with_question_respects_i1() -> None:
+    """Регрессия E10/E5-D6: вопрос входит в расчёт `usable` для ЛИСТОВОГО и
+    финального шаблонов; полезная нагрузка ровно в `usable` токенов с непустым
+    вопросом не должна давать BudgetViolationError."""
+    from itersum.infra.tokens import TokenCounter
+
+    config = make_config()
+    counter = TokenCounter(model_name="gpt-4o-mini")
+    question = "Достаточно длинный вопрос, занимающий заметное число токенов? " * 6
+    usable = config.payload_usable(counter, question=question)
+    repeats = usable
+    while counter.count("слово " * repeats) > usable:
+        repeats -= 1
+    while counter.count("слово " * repeats) < usable:
+        repeats += 1
+    text = "слово " * repeats
+    assert counter.count(text) == usable
+    bodies: list[dict[str, Any]] = []
+    engine = make_engine(config, bodies)
+    result = asyncio.run(engine.summarize(text, question=question))
+    assert result.text == "ОТВЕТ"
