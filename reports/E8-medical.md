@@ -27,7 +27,9 @@ The controlled evaluation includes `mimic_repsum`. The run-specific environment 
 
 ## 4. Tooling and runner fixes (2026-12-25)
 
-The first run attempt surfaced three environment defects; all fixed and
+The first run attempt surfaced three environment defects; all fixed and recorded here so the track reproduces.
+
+- **radgraph vs transformers 5.x (2026-12-30).** `radgraph==0.1.18` (the latest PyPI release; the `>=0.2.1` pin in pyproject never existed and is fixed) uses vendored allennlp code that calls the `encode_plus`/`_encode_plus` methods removed from slow tokenizers in transformers 5.x — the `mimic_repsum` task does not import in the main `.venv`. Fix: a dedicated environment `/tmp/opencode/med-env` with `transformers==4.49.0`, `torch`, `radgraph==0.1.18`, `evaluate`, `bert-score`, `rouge-score`, `bleurt`, `tensorflow-cpu` and lm-eval at the pinned revision `65a25f43`; the metric phase runs there, generation replays from the LLM cache.
 recorded here so the track reproduces.
 
 - **Broken `evaluate` install.** `evaluate 0.4.6` ships a slim wheel (84 KB,
