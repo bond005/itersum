@@ -16,6 +16,24 @@
 
 ## Local checks, 2026-12-30
 
-Python 3.12.3, `HF_HUB_OFFLINE=1 pytest -q -m 'not model'`: **535 passed**, 1 skipped, 6 deselected. The default coverage configuration excludes `evaluation/`. Live checks and mutation testing for the planned work are pending.
+Python 3.12.3, `HF_HUB_OFFLINE=1 pytest -q -m 'not model'`: **570 passed**, 1 skipped, 6 deselected. The default coverage configuration excludes `evaluation/`. Live checks and mutation testing for the planned work are pending.
+
+## Pilot (plan step 4), 2026-12-30
+
+Endpoints: EN `qwen` (Qwen2.5-7B-Instruct) — vLLM inside job 140648 on ngpu09 (GPU5, port 18207); RU `new` (meno-lite-0.2) — vLLM started 2026-12-30 on GPU0 of the same job, port 18103, wrapper `/storage2/bi/serve_meno_e.sh`, log `/storage2/bi/serve_meno_e.log`.
+
+| Run | Documents | Rows | Outcome |
+|---|---:|---:|---|
+| `pilot-cnn_dailymail` | 2 | 4 | OK, zero delta (short) |
+| `pilot-longbench_gov_report` | 2 | 4 | OK |
+| `pilot-longbench_qmsum` | 2 | 4 | OK: query reached both arms |
+| `pilot-qmsum-long` | 2 | 4 | OK: hierarchy depth 2, query in every fold |
+| `pilot-longbook_sum_eng` | 2 | 4 | OK: ultra-long document |
+| `pilot-ru-rest` | 4 | 8 | OK: Gazeta and legal |
+| `pilot-ru-fic` | 1 | 2 | OK: novel with the plot prompt pack |
+
+Verified on the pilot: E1-D6 fields, QMSum query delivery (single-pass and hierarchical), manifests and sealing, resume and rejection on changed input, cache isolation, candidate counters, rejection share from counters, bootstrap intervals, bilingual `E9-statistics` and the refusal of pilot runs to publish the acceptance matrix. Found and fixed: the fiction config `data/config_ru_meno_fiction.json` used the retired `{target_words}` placeholder; updated to the current template contract (B2-D3).
+
+Full-run resource estimates: EN — 203 documents (100 short/mid, 103 books), roughly 1 800–2 200 `itersum` generations, 1.5–3 h at current limits; RU — 100 documents (30 novels), roughly 700–900 generations, about an hour. Both endpoints are free within the job; job 140648 has about 3.5 days left.
 
 `ruff check src tests` passed. `mypy src/itersum tests/evaluation tests/test_api.py scripts/run_en_ladder.py scripts/run_ru_eval.py scripts/run_med_eval.py` passed (44 files). Repository-wide `mypy` reported 123 errors in 30 files; `ruff format --check src tests` flagged 29 files. Resolve these separately before claiming a clean full check.
