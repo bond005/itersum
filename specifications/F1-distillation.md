@@ -1099,12 +1099,13 @@ A3 (packaging), F2 (the comparison that decides publication).
   `gte-multilingual-reranker-base`, scored with the same harness and
   input format: BT-ρ 0.018 (RU) / 0.006 (EN) — chance level; tournaments
   top-1 0.253/0.273 (chance is 0.25 at K=4), worst-pick 0.217/0.212.
-  RuCoLA holdout: 1.000 (all 272 pairs, mean logits −2.4…−3.1). The base
-  head is a relevance judge: it separates corrupted sentences from clean
-  ones perfectly but does not rank texts by the teacher's grammar scores;
-  the fine-tuning creates the ranking ability (BT-ρ → 0.569/0.736,
-  tournaments above chance) and pays for it with part of the holdout
-  margin (0.743). The tournament chance level is noted in the card.
+  An order-sensitivity check shows the base head does not compare the
+  texts at all: on the RuCoLA holdout its logits were negative for all
+  272 pairs in BOTH orders (AB mean −2.66, BA mean −2.69, corr(AB, BA)
+  +0.46), so the fixed-order protocol would trivially give it a 1.000
+  that is a protocol artifact, not error detection. The fine-tuned model
+  is a genuine pairwise judge: AB −1.27 / BA +1.19, corr(AB, BA) −0.97
+  (D22a: −0.95). The tournament chance level is noted in the card.
 
 ## Module contracts (scorers/train/)
 
