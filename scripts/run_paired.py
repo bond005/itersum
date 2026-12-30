@@ -205,12 +205,17 @@ def main() -> int:
 
     rows_path = run_dir / "paired_results.jsonl"
     completed = runs.completed_keys(rows_path)
-    new_rows = asyncio.run(run_paired(documents, config, completed=completed))
-    rows = load_rows(rows_path) + list(new_rows)
-    if new_rows:
+
+    def checkpoint(row: PairedRow) -> None:
+        """Построчная контрольная точка: строка сразу попадает в файл (E1-D7)."""
         with rows_path.open("a", encoding="utf-8") as handle:
-            handle.write(rows_jsonl(list(new_rows)))
-    if new_rows and manifest.kind != "acceptance":
+            handle.write(rows_jsonl([row]))
+
+    new_rows = asyncio.run(
+        run_paired(documents, config, completed=completed, on_row=checkpoint)
+    )
+    rows = load_rows(rows_path)
+    if new_rows:
         print(f"new rows: {len(new_rows)}; completed keys: {len(completed)}", flush=True)
 
     report = compute_deltas(

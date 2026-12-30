@@ -118,6 +118,9 @@ def main() -> int:
     parser.add_argument("--context-key", default="context", help="JSONL context field")
     parser.add_argument("--reference-key", default="answer", help="JSONL reference field")
     parser.add_argument("--id-key", default=None, help="JSONL id field")
+    parser.add_argument(
+        "--id-prefix", default="", help="prefix applied to every built document ID"
+    )
     parser.add_argument("--out", required=True, help="output docs JSONL")
     parser.add_argument("--groups-out", default=None, help="output source groups JSON")
     args = parser.parse_args()
@@ -137,6 +140,9 @@ def main() -> int:
                 id_key=args.id_key,
             )
         )
+    if args.id_prefix:
+        for row in rows:
+            row["id"] = f"{args.id_prefix}{row['id']}"
     if not rows:
         raise SystemExit("no documents built")
     write_docs(rows, Path(args.out))

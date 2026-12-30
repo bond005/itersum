@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import os
 import time
-from collections.abc import Collection, Sequence
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass, field
 from typing import TypedDict, cast
 
@@ -195,6 +195,7 @@ async def run_paired(
     documents: Sequence[PairedDocument],
     config: SummarizerConfig,
     completed: Collection[tuple[str, str]] | None = None,
+    on_row: Callable[[PairedRow], None] | None = None,
 ) -> tuple[PairedRow, ...]:
     """Прогнать обе ветки по всем документам (E1).
 
@@ -202,6 +203,8 @@ async def run_paired(
     ``summarize_async`` над первыми ``usable`` токенами, itersum — над полным
     текстом, с одной и той же конфигурацией. Ключи из ``completed`` (E1-D7,
     возобновление) пропускаются: их записи уже лежат в файле результатов.
+    ``on_row`` вызывается после каждой готовой записи — построчная
+    контрольная точка для длинных запусков.
     """
     skip = completed or frozenset()
     counter = _make_counter(config)
@@ -212,9 +215,15 @@ async def run_paired(
         if baseline_key not in skip:
             usable = config.payload_usable(counter, question=document.question)
             baseline_text = truncate_first_tokens(document.text, usable, counter)
-            rows.append(await _run_arm(document, BASELINE_METHOD, baseline_text, counter, config))
+            row = await _run_arm(document, BASELINE_METHOD, baseline_text, counter, config)
+            rows.append(row)
+            if on_row is not None:
+                on_row(row)
         if itersum_key not in skip:
-            rows.append(await _run_arm(document, ITERSUM_METHOD, document.text, counter, config))
+            row = await _run_arm(document, ITERSUM_METHOD, document.text, counter, config)
+            rows.append(row)
+            if on_row is not None:
+                on_row(row)
     return tuple(rows)
 
 
