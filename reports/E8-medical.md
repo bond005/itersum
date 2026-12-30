@@ -88,10 +88,12 @@ passed, metric phase CUDA-OOM; attempt 6 (per-task, CPU metrics) — meqsum
 passed, mts_dialog/meddialog_qsumm RAM-OOM in the metric phase; attempt 7
 (per-task, CPU metrics, 64-batch scorer cap) — **all tasks passed**.
 
-## 5. Results (attempt 7, 2026-12-25)
+## 5. Results (attempt 7, 2026-12-25; the controlled MIMIC run — 2026-12-30)
 
 `reports/med/med_results.json`; native harness metrics verbatim, `ours.*`
-alongside (never averaged). `mimic_repsum` BLOCKED (§1).
+alongside (never averaged). `mimic_repsum` stayed BLOCKED (§1) in the 25.12 run;
+the 30.12 controlled run used the local `mimic_repsum_local` task (deviation in
+E8-D2) on 500 examples.
 
 | task | n | native | ours |
 |---|---|---|---|
@@ -99,5 +101,9 @@ alongside (never averaged). `mimic_repsum` BLOCKED (§1).
 | meqsum | 1000 | BLEU 0.0221 · R-1 0.2502 · R-2 0.0937 · R-L 0.2048 · BLEURT −0.7310 · BERTScore 0.8874 | R-1 0.2672 · R-2 0.1012 · R-L 0.2146 · BERTScore 0.7825 |
 | mts_dialog | 1301 | BLEU 0.0468 · R-1 0.3198 · R-2 0.1164 · R-L 0.2347 · BLEURT −0.4936 · BERTScore 0.8528 | R-1 0.3362 · R-2 0.1229 · R-L 0.2442 · BERTScore 0.7386 |
 | meddialog_qsumm | 3108 | BLEU 0.0062 · R-1 0.1140 · R-2 0.0341 · R-L 0.0887 · BLEURT −1.1507 · BERTScore 0.8571 | R-1 0.1262 · R-2 0.0386 · R-L 0.0961 · BERTScore 0.7387 |
+| mimic_repsum_local | 500 | BLEU 0.0059 · R-1 0.1715 · R-2 0.0406 · R-L 0.0974 · BLEURT −0.7082 · BERTScore 0.8160 | R-1 0.1279 · R-2 0.0300 · R-L 0.0710 · BERTScore 0.5215 |
+
+F1-RadGraph is computed separately by `scripts/score_radgraph.py` in the
+med-env (§4); both arms' values land in §3 once scoring finishes.
 
 The four completed tasks had zero skipped documents. RadGraph is covered in §3.
