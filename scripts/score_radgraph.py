@@ -52,19 +52,32 @@ def load_pairs_jsonl(path: Path) -> list[tuple[str, str]]:
     return pairs
 
 
-def score_radgraph(pairs: list[tuple[str, str]]) -> tuple[float, int]:
-    """Средний F1-RadGraph по парам (E8-D2); пустой ввод — (nan, 0)."""
+def score_radgraph(pairs: list[tuple[str, str]], chunk_size: int = 100) -> tuple[float, int]:
+    """Средний F1-RadGraph по парам (E8-D2); пустой ввод — (nan, 0).
+
+    Пары считаются чанками по ``chunk_size``: один батч на весь набор
+    переполнял и GPU (11 ГБ), и память CPU-прохода. Среднее взвешивается
+    по числу пар в чанке.
+    """
     if not pairs:
         return float("nan"), 0
     from radgraph import F1RadGraph  # type: ignore[import-untyped]
 
     scorer = F1RadGraph(reward_level="partial")
-    predictions = [prediction for prediction, _ in pairs]
-    references = [reference for _, reference in pairs]
-    # radgraph 0.1.18 возвращает один агрегированный скор на батч: (score, ...)
-    output = scorer(hyps=predictions, refs=references)
-    score = float(output[0])
-    return score, len(predictions)
+    totals = 0.0
+    scored = 0
+    for start in range(0, len(pairs), chunk_size):
+        chunk = pairs[start : start + chunk_size]
+        predictions = [prediction for prediction, _ in chunk]
+        references = [reference for _, reference in chunk]
+        output = scorer(hyps=predictions, refs=references)
+        chunk_score = float(output[0])
+        if np.isfinite(chunk_score):
+            totals += chunk_score * len(chunk)
+            scored += len(chunk)
+    if not scored:
+        return float("nan"), 0
+    return totals / scored, scored
 
 
 def main() -> int:
