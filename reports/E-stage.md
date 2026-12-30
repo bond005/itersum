@@ -34,6 +34,12 @@ Endpoints: EN `qwen` (Qwen2.5-7B-Instruct) — vLLM inside job 140648 on ngpu09 
 
 Verified on the pilot: E1-D6 fields, QMSum query delivery (single-pass and hierarchical), manifests and sealing, resume and rejection on changed input, cache isolation, candidate counters, rejection share from counters, bootstrap intervals, bilingual `E9-statistics` and the refusal of pilot runs to publish the acceptance matrix. Found and fixed: the fiction config `data/config_ru_meno_fiction.json` used the retired `{target_words}` placeholder; updated to the current template contract (B2-D3).
 
+## Additional pilots, 2026-12-30 (continued)
+
+**E8 (MIMIC-III):** the `mimic_repsum_local` pilot (10 examples) passed: generation through qwen, native BLEU/ROUGE/BLEURT/BERTScore and a standalone F1-RadGraph in the med-env (`/tmp/opencode/med-env`, transformers 4.49 + radgraph 0.1.18) — 5/10 pairs, F1-RadGraph 0.0544. Found and worked around: radgraph 0.1.18 is incompatible with transformers 5.x; the local `mimic_repsum_local` task and `scripts/score_radgraph.py` are recorded in E8-D2.
+
+**E10 (QA):** pilots passed on both languages: EN `longbench_2wikimqa`/`longbench_hotpotqa`/`longbench_musique` (5 examples each, native qa_f1) and paired runs at 16k/4k (at 4k the hierarchy covers all 15 documents, depth 2, the question in every fold); RU `ru_2wikimultihopqa`/`librusec_mhqa` (5 examples each, native metrics) and paired runs at 16k/4k/2k — all 30 rows succeeded. Answers follow the evidence-only instruction.
+
 Full-run resource estimates: EN — 203 documents (100 short/mid, 103 books), roughly 1 800–2 200 `itersum` generations, 1.5–3 h at current limits; RU — 100 documents (30 novels), roughly 700–900 generations, about an hour. Both endpoints are free within the job; job 140648 has about 3.5 days left.
 
 `ruff check src tests` passed. `mypy src/itersum tests/evaluation tests/test_api.py scripts/run_en_ladder.py scripts/run_ru_eval.py scripts/run_med_eval.py` passed (44 files). Repository-wide `mypy` reported 123 errors in 30 files; `ruff format --check src tests` flagged 29 files. Resolve these separately before claiming a clean full check.
