@@ -46,10 +46,10 @@ def score_radgraph(pairs: list[tuple[str, str]]) -> tuple[float, int]:
     scorer = F1RadGraph(reward_level="partial")
     predictions = [prediction for prediction, _ in pairs]
     references = [reference for _, reference in pairs]
-    scores, _, _, _ = scorer(hyps=predictions, refs=references)
-    finite = [float(score) for score in scores if np.isfinite(score)]
-    mean = float(np.mean(finite)) if finite else float("nan")
-    return mean, len(finite)
+    # radgraph 0.1.18 возвращает один агрегированный скор на батч: (score, ...)
+    output = scorer(hyps=predictions, refs=references)
+    score = float(output[0])
+    return score, len(predictions)
 
 
 def main() -> int:
