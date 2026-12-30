@@ -1,118 +1,5 @@
 {
-  "generated": "2026-12-24T18:36:18.827574+00:00",
-  "tasks": {
-    "cnn_dailymail": {
-      "results": {
-        "cnn_dailymail": {
-          "name": "cnn_dailymail",
-          "alias": "cnn_dailymail",
-          "sample_len": 50,
-          "rouge,none": 0.1778507609884286,
-          "rouge_stderr,none": "N/A"
-        }
-      },
-      "versions": {
-        "cnn_dailymail": 0
-      },
-      "ours": {
-        "rouge-1": 0.25988741032808915,
-        "rouge-2": 0.09256007918588517,
-        "rouge-l": 0.1838452427658713,
-        "bertscore": 0.7499010479450225
-      },
-      "skipped": {}
-    },
-    "longbench_gov_report": {
-      "results": {
-        "longbench_gov_report": {
-          "name": "longbench_gov_report",
-          "alias": "longbench_gov_report",
-          "sample_len": 20,
-          "score,none": 0.3396084537882791,
-          "score_stderr,none": 0.01230749496504261,
-          "rouge_score,none": 0.3396084537882791,
-          "rouge_score_stderr,none": 0.01230749496504261
-        }
-      },
-      "versions": {
-        "longbench_gov_report": 5.0
-      },
-      "ours": {
-        "rouge-1": 0.4886392158690288,
-        "rouge-2": 0.19606364696151315,
-        "rouge-l": 0.2436265938117808,
-        "bertscore": 0.7868386745452881
-      },
-      "skipped": {}
-    },
-    "longbench_multi_news": {
-      "results": {
-        "longbench_multi_news": {
-          "name": "longbench_multi_news",
-          "alias": "longbench_multi_news",
-          "sample_len": 15,
-          "score,none": 0.26090453782027695,
-          "score_stderr,none": 0.018471320912556002,
-          "rouge_score,none": 0.26090453782027695,
-          "rouge_score_stderr,none": 0.018471320912556002
-        }
-      },
-      "versions": {
-        "longbench_multi_news": 5.0
-      },
-      "ours": {
-        "rouge-1": 0.40669538749712403,
-        "rouge-2": 0.12170820445152324,
-        "rouge-l": 0.1889043220579745,
-        "bertscore": 0.7576436241467793
-      },
-      "skipped": {}
-    },
-    "longbench_qmsum": {
-      "results": {
-        "longbench_qmsum": {
-          "name": "longbench_qmsum",
-          "alias": "longbench_qmsum",
-          "sample_len": 15,
-          "score,none": 0.21000087287147656,
-          "score_stderr,none": 0.018594420323115316,
-          "rouge_score,none": 0.21000087287147656,
-          "rouge_score_stderr,none": 0.018594420323115316
-        }
-      },
-      "versions": {
-        "longbench_qmsum": 5.0
-      },
-      "ours": {
-        "rouge-1": 0.29421868372789073,
-        "rouge-2": 0.06416210494848268,
-        "rouge-l": 0.1912492021401441,
-        "bertscore": 0.7412842750549317
-      },
-      "skipped": {}
-    },
-    "longbook_sum_eng": {
-      "results": {
-        "longbook_sum_eng": {
-          "name": "longbook_sum_eng",
-          "alias": "longbook_sum_eng",
-          "sample_len": 50,
-          "score,none": 0.31150950424234297,
-          "score_stderr,none": 0.005947690115828454
-        }
-      },
-      "versions": {
-        "longbook_sum_eng": 1.0
-      },
-      "ours": {
-        "rouge-1": 0.46085566377178205,
-        "rouge-2": 0.10868083584226168,
-        "rouge-l": 0.1733980824514705,
-        "bertscore": 0.7622716236114502
-      },
-      "skipped": {}
-    }
-  },
+  "generated": "2026-12-29T06:04:43.469013+00:00",
   "allocation": {
     "cnn_dailymail": 50,
     "longbench_gov_report": 20,
@@ -126,5 +13,128 @@
     "Xnhyacinth/LongBench": "944462f8d7475c8c153be22f890a299fe30254ee",
     "tau/scrolls": "927b875150ac8f02262ddd3b078d33a9debc935b",
     "xinrongzhang2022/InfiniteBench": "90f0394333616266d9fe85824ceaf505093cbaa5"
+  },
+  "tasks": {
+    "cnn_dailymail": {
+      "results": {
+        "cnn_dailymail": {
+          "name": "cnn_dailymail",
+          "alias": "cnn_dailymail",
+          "sample_len": 50,
+          "rouge,none": 0.16416045285838393,
+          "rouge_stderr,none": "N/A"
+        }
+      },
+      "versions": {
+        "cnn_dailymail": 0
+      },
+      "ours": {
+        "cnn_dailymail": {
+          "rouge-1": 0.24702040109863854,
+          "rouge-2": 0.07712042567825564,
+          "rouge-l": 0.17060164777889267,
+          "bertscore": 0.7455832493305207
+        }
+      },
+      "skipped": {}
+    },
+    "longbench_gov_report": {
+      "results": {
+        "longbench_gov_report": {
+          "name": "longbench_gov_report",
+          "alias": "longbench_gov_report",
+          "sample_len": 20,
+          "score,none": 0.29777863289189266,
+          "score_stderr,none": 0.010435448249508743,
+          "rouge_score,none": 0.29777863289189266,
+          "rouge_score_stderr,none": 0.010435448249508743
+        }
+      },
+      "versions": {
+        "longbench_gov_report": 5.0
+      },
+      "ours": {
+        "longbench_gov_report": {
+          "rouge-1": 0.436054415915706,
+          "rouge-2": 0.15262657998952617,
+          "rouge-l": 0.2137782828158123,
+          "bertscore": 0.7776368498802185
+        }
+      },
+      "skipped": {}
+    },
+    "longbench_multi_news": {
+      "results": {
+        "longbench_multi_news": {
+          "name": "longbench_multi_news",
+          "alias": "longbench_multi_news",
+          "sample_len": 15,
+          "score,none": 0.2180485304179044,
+          "score_stderr,none": 0.015476736485344757,
+          "rouge_score,none": 0.2180485304179044,
+          "rouge_score_stderr,none": 0.015476736485344757
+        }
+      },
+      "versions": {
+        "longbench_multi_news": 5.0
+      },
+      "ours": {
+        "longbench_multi_news": {
+          "rouge-1": 0.39540779919577995,
+          "rouge-2": 0.09524011149624305,
+          "rouge-l": 0.1729261498777129,
+          "bertscore": 0.7551477193832398
+        }
+      },
+      "skipped": {}
+    },
+    "longbench_qmsum": {
+      "results": {
+        "longbench_qmsum": {
+          "name": "longbench_qmsum",
+          "alias": "longbench_qmsum",
+          "sample_len": 15,
+          "score,none": 0.1857976028347731,
+          "score_stderr,none": 0.009415330020409566,
+          "rouge_score,none": 0.1857976028347731,
+          "rouge_score_stderr,none": 0.009415330020409566
+        }
+      },
+      "versions": {
+        "longbench_qmsum": 5.0
+      },
+      "ours": {
+        "longbench_qmsum": {
+          "rouge-1": 0.2644712834981507,
+          "rouge-2": 0.04672151493287948,
+          "rouge-l": 0.1655726039093213,
+          "bertscore": 0.7386597235997517
+        }
+      },
+      "skipped": {}
+    },
+    "longbook_sum_eng": {
+      "results": {
+        "longbook_sum_eng": {
+          "name": "longbook_sum_eng",
+          "alias": "longbook_sum_eng",
+          "sample_len": 50,
+          "score,none": 0.25736091742950484,
+          "score_stderr,none": 0.0072584173758912076
+        }
+      },
+      "versions": {
+        "longbook_sum_eng": 1.0
+      },
+      "ours": {
+        "longbook_sum_eng": {
+          "rouge-1": 0.3647767468721453,
+          "rouge-2": 0.08101576440612743,
+          "rouge-l": 0.15842979825986192,
+          "bertscore": 0.7550381338596344
+        }
+      },
+      "skipped": {}
+    }
   }
 }

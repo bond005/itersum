@@ -4,20 +4,22 @@
       "name": "longbench_qmsum",
       "alias": "longbench_qmsum",
       "sample_len": 15,
-      "score,none": 0.21000087287147656,
-      "score_stderr,none": 0.018594420323115316,
-      "rouge_score,none": 0.21000087287147656,
-      "rouge_score_stderr,none": 0.018594420323115316
+      "score,none": 0.1857976028347731,
+      "score_stderr,none": 0.009415330020409566,
+      "rouge_score,none": 0.1857976028347731,
+      "rouge_score_stderr,none": 0.009415330020409566
     }
   },
   "versions": {
     "longbench_qmsum": 5.0
   },
   "ours": {
-    "rouge-1": 0.29421868372789073,
-    "rouge-2": 0.06416210494848268,
-    "rouge-l": 0.1912492021401441,
-    "bertscore": 0.7412842750549317
+    "longbench_qmsum": {
+      "rouge-1": 0.2644712834981507,
+      "rouge-2": 0.04672151493287948,
+      "rouge-l": 0.1655726039093213,
+      "bertscore": 0.7386597235997517
+    }
   },
   "skipped": {}
 }

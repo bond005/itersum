@@ -4,20 +4,22 @@
       "name": "longbench_gov_report",
       "alias": "longbench_gov_report",
       "sample_len": 20,
-      "score,none": 0.3396084537882791,
-      "score_stderr,none": 0.01230749496504261,
-      "rouge_score,none": 0.3396084537882791,
-      "rouge_score_stderr,none": 0.01230749496504261
+      "score,none": 0.29777863289189266,
+      "score_stderr,none": 0.010435448249508743,
+      "rouge_score,none": 0.29777863289189266,
+      "rouge_score_stderr,none": 0.010435448249508743
     }
   },
   "versions": {
     "longbench_gov_report": 5.0
   },
   "ours": {
-    "rouge-1": 0.4886392158690288,
-    "rouge-2": 0.19606364696151315,
-    "rouge-l": 0.2436265938117808,
-    "bertscore": 0.7868386745452881
+    "longbench_gov_report": {
+      "rouge-1": 0.436054415915706,
+      "rouge-2": 0.15262657998952617,
+      "rouge-l": 0.2137782828158123,
+      "bertscore": 0.7776368498802185
+    }
   },
   "skipped": {}
 }

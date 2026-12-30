@@ -232,6 +232,11 @@ llm_cache/
 data/ladder-data/**/*.jsonl
 data/ladder-data/**/*.parquet
 
+# Local benchmark inputs and harness dumps include complete source documents.
+/reports/ladder/paired_docs.jsonl
+/reports/ladder/*/samples.json
+/reports/runs/
+
 # mutation testing artifacts (reports/<ID>-mutatest.md is the canonical report)
 reports/mutatest2.*
 reports/mutatest2.rst

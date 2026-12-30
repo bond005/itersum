@@ -4,7 +4,7 @@
       "name": "cnn_dailymail",
       "alias": "cnn_dailymail",
       "sample_len": 50,
-      "rouge,none": 0.1778507609884286,
+      "rouge,none": 0.16416045285838393,
       "rouge_stderr,none": "N/A"
     }
   },
@@ -12,10 +12,12 @@
     "cnn_dailymail": 0
   },
   "ours": {
-    "rouge-1": 0.25988741032808915,
-    "rouge-2": 0.09256007918588517,
-    "rouge-l": 0.1838452427658713,
-    "bertscore": 0.7499010479450225
+    "cnn_dailymail": {
+      "rouge-1": 0.24702040109863854,
+      "rouge-2": 0.07712042567825564,
+      "rouge-l": 0.17060164777889267,
+      "bertscore": 0.7455832493305207
+    }
   },
   "skipped": {}
 }

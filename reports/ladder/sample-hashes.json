@@ -1,0 +1,8 @@
+{
+  "paired_docs.jsonl": "8bc4b102b903a48eb44fe2669f5e3b771ae8e9ee1cac79ff51a886816d8aac65",
+  "cnn_dailymail/samples.json": "e1bd1cd404de4ea6ba9d93a51463f4a73b56f84cedaafd6b69ad33e451c0167d",
+  "longbench_gov_report/samples.json": "b5ef21920db2acc30503a9e86c480afb1fd7db68da108fb9dd7539c82b48ae47",
+  "longbench_multi_news/samples.json": "0613d663b9674c84c1fb2d235ceea7dbb2a99d4e479461ad633ebfeebb4038a2",
+  "longbench_qmsum/samples.json": "7fe4ec0317dd60125dca972e61423def7980a9ba6194e667c24cb61cab776e6e",
+  "longbook_sum_eng/samples.json": "366f6ca1e0d20a9e7ded151bb2842481fde536dcbf280ef2203eb8d36540afc3"
+}

@@ -4,18 +4,20 @@
       "name": "longbook_sum_eng",
       "alias": "longbook_sum_eng",
       "sample_len": 50,
-      "score,none": 0.31150950424234297,
-      "score_stderr,none": 0.005947690115828454
+      "score,none": 0.25736091742950484,
+      "score_stderr,none": 0.0072584173758912076
     }
   },
   "versions": {
     "longbook_sum_eng": 1.0
   },
   "ours": {
-    "rouge-1": 0.46085566377178205,
-    "rouge-2": 0.10868083584226168,
-    "rouge-l": 0.1733980824514705,
-    "bertscore": 0.7622716236114502
+    "longbook_sum_eng": {
+      "rouge-1": 0.3647767468721453,
+      "rouge-2": 0.08101576440612743,
+      "rouge-l": 0.15842979825986192,
+      "bertscore": 0.7550381338596344
+    }
   },
   "skipped": {}
 }
