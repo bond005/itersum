@@ -81,6 +81,13 @@ def test_completed_keys(tmp_path: Path) -> None:
     }
 
 
+def test_completed_keys_skip_error_rows(tmp_path: Path) -> None:
+    path = tmp_path / "rows.jsonl"
+    runs.append_jsonl(path, {"id": "d1", "method": "itersum", "error": "boom"})
+    runs.append_jsonl(path, {"id": "d1", "method": "baseline"})
+    assert runs.completed_keys(path) == {("d1", "baseline")}
+
+
 def test_append_jsonl_flushes_each_line(tmp_path: Path) -> None:
     path = tmp_path / "rows.jsonl"
     runs.append_jsonl(path, {"id": "a", "method": "itersum"})

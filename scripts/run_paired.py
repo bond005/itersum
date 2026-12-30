@@ -211,12 +211,17 @@ def main() -> int:
         with rows_path.open("a", encoding="utf-8") as handle:
             handle.write(rows_jsonl([row]))
 
-    new_rows = asyncio.run(
-        run_paired(documents, config, completed=completed, on_row=checkpoint)
-    )
-    rows = load_rows(rows_path)
+    new_rows = asyncio.run(run_paired(documents, config, completed=completed, on_row=checkpoint))
     if new_rows:
+        # Последняя попытка ключа остаётся в файле: старые строки с ошибкой
+        # заменяются свежими результатами (история сбоев — в журнале запуска).
+        retried = {(row.id, row.method) for row in new_rows}
+        kept = [row for row in load_rows(rows_path) if (row.id, row.method) not in retried]
+        rows = kept + list(new_rows)
+        rows_path.write_text(rows_jsonl(rows), encoding="utf-8")
         print(f"new rows: {len(new_rows)}; completed keys: {len(completed)}", flush=True)
+    else:
+        rows = load_rows(rows_path)
 
     report = compute_deltas(
         rows,

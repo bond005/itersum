@@ -84,7 +84,11 @@ def seal_manifest(manifest: RunManifest, artifacts: dict[str, Path]) -> RunManif
 
 
 def completed_keys(rows_path: Path) -> set[tuple[str, str]]:
-    """Готовые ключи (id, method) из файла записей; без файла — пусто."""
+    """Готовые ключи (id, method) из файла записей; без файла — пусто.
+
+    Строки с ошибкой не считаются готовыми: возобновление повторяет
+    упавшую ветку (E1-D7); последняя попытка ключа остаётся в файле.
+    """
     if not rows_path.exists():
         return set()
     keys: set[tuple[str, str]] = set()
@@ -92,6 +96,8 @@ def completed_keys(rows_path: Path) -> set[tuple[str, str]]:
         if not line.strip():
             continue
         row = json.loads(line)
+        if row.get("error") is not None:
+            continue
         keys.add((str(row["id"]), str(row["method"])))
     return keys
 

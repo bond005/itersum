@@ -52,7 +52,7 @@ def load_pairs_jsonl(path: Path) -> list[tuple[str, str]]:
     return pairs
 
 
-def score_radgraph(pairs: list[tuple[str, str]], chunk_size: int = 100) -> tuple[float, int]:
+def score_radgraph(pairs: list[tuple[str, str]], chunk_size: int = 20) -> tuple[float, int]:
     """Средний F1-RadGraph по парам (E8-D2); пустой ввод — (nan, 0).
 
     Пары считаются чанками по ``chunk_size``: один батч на весь набор
