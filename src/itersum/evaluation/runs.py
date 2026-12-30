@@ -61,9 +61,7 @@ def load_manifest(path: Path) -> RunManifest:
         raise ValueError(f"invalid manifest {path}: {exc}") from exc
 
 
-def assert_resumable(
-    manifest: RunManifest, input_sha256: str, config: dict[str, object]
-) -> None:
+def assert_resumable(manifest: RunManifest, input_sha256: str, config: dict[str, object]) -> None:
     """Возобновление допустимо только при совпадении входа и конфигурации."""
     if manifest.input_sha256 != input_sha256:
         raise ValueError(
@@ -74,9 +72,7 @@ def assert_resumable(
         raise ValueError(f"config changed for run {manifest.run_id!r} (E1-D7)")
 
 
-def seal_manifest(
-    manifest: RunManifest, artifacts: dict[str, Path]
-) -> RunManifest:
+def seal_manifest(manifest: RunManifest, artifacts: dict[str, Path]) -> RunManifest:
     """Запечатать манифест хешами готовых артефактов (E1-D7)."""
     sealed = {name: sha256_file(path) for name, path in artifacts.items()}
     return RunManifest(

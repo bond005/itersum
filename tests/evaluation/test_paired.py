@@ -261,9 +261,7 @@ async def test_compute_deltas_exports_arm_metrics_and_hash(
 def test_paired_document_question_field(tmp_path: Path) -> None:
     document = paired.PairedDocument(id="x", text="text", reference="ref")
     assert document.question is None
-    with_question = paired.PairedDocument(
-        id="x", text="text", reference="ref", question="q?"
-    )
+    with_question = paired.PairedDocument(id="x", text="text", reference="ref", question="q?")
     assert with_question.question == "q?"
 
 

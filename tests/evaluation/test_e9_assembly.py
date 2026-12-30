@@ -11,9 +11,15 @@ from itersum.evaluation import e9_assembly, runs
 from itersum.evaluation.paired import BASELINE_METHOD, ITERSUM_METHOD
 
 
-def make_run_dir(tmp_path: Path, *, run_id: str = "r1", language: str = "en",
-                 task: str = "longbench_gov_report", kind: str = "acceptance",
-                 expected_ids: tuple[str, ...] = ("a", "b")) -> Path:
+def make_run_dir(
+    tmp_path: Path,
+    *,
+    run_id: str = "r1",
+    language: str = "en",
+    task: str = "longbench_gov_report",
+    kind: str = "acceptance",
+    expected_ids: tuple[str, ...] = ("a", "b"),
+) -> Path:
     run_dir = tmp_path / run_id
     run_dir.mkdir()
     manifest = runs.RunManifest(
