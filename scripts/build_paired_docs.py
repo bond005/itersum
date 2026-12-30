@@ -20,7 +20,7 @@ import json
 import sys
 from pathlib import Path
 
-from itersum.evaluation.lm_eval_backend import parse_qmsum_context
+from itersum.evaluation.lm_eval_backend import QA_TASK_PARSERS
 
 
 def reference_from_target(target: object) -> str:
@@ -50,10 +50,11 @@ def rows_from_samples(samples: Path, task: str) -> list[dict[str, object]]:
             "text": context,
             "reference": reference_from_target(sample.get("target")),
         }
-        if task == "longbench_qmsum":
-            question, text = parse_qmsum_context(context)
+        parser = QA_TASK_PARSERS.get(task)
+        if parser is not None:
+            question, text = parser(context)
             if question is None:
-                raise ValueError(f"qmsum sample {doc_id!r}: query not extracted")
+                raise ValueError(f"task {task!r} sample {doc_id!r}: question not extracted")
             row["text"] = text
             row["question"] = question
         rows.append(row)
