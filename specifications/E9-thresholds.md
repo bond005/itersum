@@ -1,32 +1,46 @@
-# E9: §9.2 threshold reporting
+# E9. Evaluation and release criteria
 
-[Русский](E9-thresholds_ru.md) · PLAN row E9 · Spec v1.4: §9.2 (table 13)
+[Русский](E9-thresholds_ru.md) · [Plan](PLAN.md)
 
-Goal: `evaluation/report.py` checks the §9.2 acceptance thresholds over the E1/E6/E7/E8 results and emits `reports/E9-thresholds.md` (+ru): ROUGE-2 F1 ≥ 0.12 RU and ≥ 0.15 EN on GovReport, BERTScore F1 ≥ E1-baseline + 0.01 for both languages, rejection share ≤ 5%, F1-RadGraph ≥ baseline.
+**Partial.** `evaluation/report.py` checks supplied aggregates. E9-D3 through D5, validated counts and automatic bilingual reporting are pending.
 
-## Dependencies
+## Authoritative results
 
-E1 (paired rows and deltas), E2 (per-task metrics), E6/E7 (corpus results), E8 (F1-RadGraph comparison); §9.2 table 13.
+`reports/thresholds/thresholds.json` holds the single active `EvaluationInputs` snapshot. Both [matrix translations](../reports/thresholds/E9-thresholds.md) refer to it. Until a controlled run is accepted, missing values are `null`. `medical_blocked=false` says only that no restriction was recorded for this assessment. Inputs under `archive/` and samples without manifests cannot populate this file. `NOT-RUN` means there is no usable measurement for the specified population, including missing counters or a pending run. It prevents closure for a required check.
 
-## Decisions (E9-D1)
+E9-D4 must select explicit manifest IDs for EN, RU and medical evaluation, include the input hashes and exclusion reasons in `E9-statistics`, and publish JSON and both translations together after validation. No selection by date or score. Reject incomplete planned ID inventories (203 EN, 100 RU), missing lengths, mixed revisions within a task and duplicate method rows. Recorded failures count towards the inventory but contribute no delta. Use `source_tokens > usable_tokens` directly. Match repeated source IDs for bootstrap resampling; never append the 50-book sample to the full split. Run the current single-language `make_reports.py` only in a scratch directory: exit code 0 can include `NOT-RUN`.
 
-- **Pure checker.** `check_thresholds(rows: ...) -> ThresholdReport` is a pure function over parsed result JSONs (no I/O, no models) so the whole pass/fail matrix is unit-testable with synthetic numbers. `scripts/make_reports.py` loads the JSON artifacts (paired, ladder, RU, medical) and writes the bilingual report.
-- **Report content.** Per task and language: BERTScore and ROUGE-1/2/L for itersum and the E1 baseline, with deltas; `longbench_gov_report` ROUGE-2 computed separately from the native ROUGE-L (E5's `ours.*` vs native — never averaged). The pass/fail matrix maps each table-13 row to a PASS / FAIL / BLOCKED (E8) / NOT-RUN status with the measured number and the threshold.
-- **Metric priority (decided 2026-12-24).** BERTScore is the primary quality measure: it is semantic and robust to linguistic polysemy. ROUGE serves as the lexical sanity check. The matrix lists BERTScore first and ROUGE after it; the §9.2 ROUGE thresholds stay enforced exactly as recorded — the priority affects ordering and interpretation, not the pass/fail requirements.
-- **E9-D2 (decided 2026-12-25): ROUGE rows demoted to informational.** Summarization solutions are multi-variant (linguistic polysemy), so a lexical metric must not gate the release: the `ru.rouge-2` / `en.rouge-2` rows render as **INFO** (measured value shown, reference threshold noted, no PASS/FAIL), and only the semantic gates decide the verdict — BERTScore deltas, rejection share and F1-RadGraph (when unblocked). `check_thresholds` implements this with the `_info` row builder; `make_reports` exit code is driven by FAIL rows only, so ROUGE can no longer fail a release.
-- **Rejection share — engine addition (cross-stage).** §9.2's ≤ 5% rejection criterion needs a measurable count, which `SummaryResult` does not currently carry. `UsageStats` gains `rejected_candidates: int = 0` (default, backward compatible); the selector (D1) reports per-chunk rejections into the level usage and the engine accumulates them (a follow-up edit to the D1/C4 specs). Share = rejected / (rejected + accepted), where accepted is the count of candidate scores recorded in `candidate_scores`. The E9 report prints both counts.
-- **BERTScore delta.** The threshold compares our BERTScore F1 against the E1 baseline's BERTScore F1 *on the same documents*, per language (RU track and EN ladder separately).
-- **Conservative verdicts.** A threshold is FAILed only on a measured number; missing data → NOT-RUN, never an implicit pass. BLOCKED (medical) does not block the library release verdict but is reported distinctly.
+## E9-D3. Population
 
-## Testable examples
+Before generation compute `R = source_tokens / usable_tokens` using [E1](E1-paired.md) and [E5](E5-lm-eval.md). Include every [E6](E6-en-ladder.md) and [E7](E7-ru-corpus.md) ID with `R > 1` in its language’s primary population, even when predictions match. Score only complete pairs; report planned, successful and excluded IDs and reasons. Use one paired difference per ID, no task weighting. Report the full sample, unique-book sensitivity and breakdowns by task, language, genre, actual depth and R. Keep [E8](E8-medical.md) and [E10](E10-longqa.md) outside the primary populations.
 
-1. Synthetic RU numbers: ROUGE-2 = 0.121 → PASS; 0.119 → FAIL; missing → NOT-RUN.
-2. Synthetic EN GovReport numbers: 0.151 → PASS; 0.149 → FAIL.
-3. BERTScore delta: ours = baseline + 0.011 → PASS; +0.009 → FAIL.
-4. Rejection share: 2 rejected / 100 candidates → PASS; 6/100 → FAIL; the accumulated counter matches the recorded candidate scores.
-5. ROUGE-2 separation: the report shows `ours.rouge-2.f1` for GovReport next to (not merged with) the native ROUGE-L row.
-6. Verdict rendering: E8 blocked → the medical row is BLOCKED and the rest of the matrix still renders.
+| R | Group |
+|---|---|
+| `R ≤ 1` | Short, equivalence control |
+| `1 < R ≤ 2` | Moderately long |
+| `2 < R ≤ 4` | Long |
+| `4 < R ≤ 16` | Very long |
+| `R > 16` | Extremely long |
 
-## Acceptance (PLAN E9)
+## E9-D1, E9-D2. Criteria
 
-Report E1 and E2 by task. Compute `longbench_gov_report` ROUGE-2 separately from native ROUGE-L. ROUGE-2 F1 ≥ 0.12 RU and ≥ 0.15 EN on GovReport; BERTScore F1 ≥ E1 + 0.01 for both languages; reject ≤ 5% of candidates.
+`check_thresholds(EvaluationInputs) -> ThresholdReport` is pure. Compare unrounded values. Measured criteria yield `PASS` or `FAIL`. Missing evidence or an empty denominator → `NOT-RUN`. A documented [E8](E8-medical.md) access restriction → `BLOCKED`, reported separately from release failures.
+
+- EN and RU separately: mean paired raw [E2](E2-metrics.md) BERTScore F1 delta ≥ +0.01. Keep optional [E4](E4-ru-rescale.md) normalized results separate.
+- Rejection ≤5% across [E1](E1-paired.md) `itersum` generations on the full EN/RU sample. Sum `rejected_candidates` and `accepted_candidates` over all levels and retries, report both and divide rejected by their sum. Incomplete counters → `NOT-RUN`. Report baseline counts separately.
+- [E8](E8-medical.md) F1-RadGraph ≥ paired baseline. ROUGE-2 F1 is `INFO` when available: RU 0.12, EN GovReport 0.15. Keep native ROUGE-L separate.
+
+## E9-D4. Statistics
+
+Pilot mode validates its declared subset and writes to a separate directory. Acceptance mode requires the complete inventory. Before calculating a share, handle a zero denominator. Tests must cover `0/0` without an exception and partial counters without an inferred zero.
+
+`scripts/make_reports.py` validates manifests and joins primary records by run, task, ID and method. Reject duplicates and incompatible settings. Derive aggregates without manual input. For each metric report both methods, mean and median delta, standard deviation, win/tie/loss shares and 95% paired bootstrap interval for the mean (10 000 replicates, fixed recorded seed, 2.5/97.5 percentiles). Resample whole source documents with all dependent pairs together. Mark unavailable estimates explicitly.
+
+Report failures, forced reductions, candidate counts, requests, tokens in/out, cache hits and elapsed time. Separate replays from live runs. Plot quality and wins by R, quality by depth, consumption and time by length, gain versus extra cost. Write `reports/thresholds/thresholds.json` and paired EN/RU reports `thresholds/E9-thresholds`, `E9-statistics` with run IDs and metric hashes.
+
+## E9-D5. Analysis and acceptance
+
+In `E-error-analysis`, inspect large gains and losses, missing endings, causal links, names, numbers, invented facts, truncation and QA failures. Trace examples to the affected folds where available. In `E-stage`, summarize limits, remaining release failures and G1 hypotheses.
+
+- For `usable=1 000`, lengths 1 000 and 1 001 with deltas 0 and +0.012 yield primary +0.012 and full +0.006. A tied long pair stays included.
+- +0.010 passes, +0.009 fails. Rejected/accepted 5/95 passes, 6/94 fails, 0/0 is unmeasured. GovReport 0.149 and 0.151 both yield `INFO`. Same inputs and seed → identical statistics in both languages.

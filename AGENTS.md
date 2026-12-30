@@ -4,7 +4,8 @@
 
 - Reply in the developer's language. Keep AGENTS.md English-only. Maintain all other Markdown documentation in pairs in the same directory: `*.md` in English and `*_ru.md` in Russian. Update both together, link translations at the top and keep other links in the reader's language. Provide public docstrings and examples in both languages.
 - Long-running jobs (training, evaluation, data generation) must be observable: phase and per-epoch progress goes to their logs with flushes; a silent long-running run is treated as a defect.
-- Start with [the work plan](specifications/PLAN.md). The library and tooling are still planned. The Russian v1.4 PDF is local and ignored; use `pdftotext -layout specifications/*.pdf -` when available. Preserve it locally. The plan records resolved deviations from the draft: the project license is Apache-2.0 (LICENSE; §8 said MIT — decided 2026-12-23) and the Python floor is 3.11 in A3 vs 3.10 in §8 (raised for the mutatest2 toolchain).
+- Start with [the work plan](specifications/PLAN.md). Preserve the local, ignored Russian v1.4 PDF; use `pdftotext -layout specifications/*.pdf -` when available. The project uses Apache-2.0 and Python ≥3.11.
+- Treat specifications as the semantic layer of the architecture. Describe the current contract, rationale, dependencies, edge cases and acceptance criteria. State what is implemented, verified and pending; update that status in both languages with the work. Keep one authoritative definition per requirement, link to it from the plan, and preserve stable IDs. Replace obsolete requirements in place. Keep change history in Git and measurements, run logs and incident details in reports.
 - Before writing tests or implementation, analyze the task and record its decomposition, module contracts, edge cases and acceptance tests in `specifications/<ID>-<topic>.md` and its `_ru.md` companion. Use the same plan ID in both. Use [RAGU](https://github.com/RaguTeam/RAGU) as a design reference.
 - Use TDD: demonstrate a failing pytest test, make the smallest change to pass, then refactor and rerun. Use pytest-asyncio for async paths. Measure coverage with pytest-cov (≥85% each for core and scoring) and test sensitivity with mutatest2; review survivors and record tool compatibility issues separately. Include runnable RU/EN examples with public changes. The `test-quality` skill carries the full methodology: the TDD cycle, coverage rules, mutatest2 environment quirks and workarounds, survivor classification and the report format.
 
@@ -17,7 +18,7 @@
 
 ## Hard invariants (§7.2)
 
-- I1: count the full rendered prompt with the configured tokenizer before every send, including forced final folds. `prompt_tokens + max_completion_tokens > max_input_tokens` raises `BudgetViolationError`. Resolve the usable=512 validation conflict (§5.2 vs §7.3) before implementing config.
+- I1: count the full rendered prompt with the configured tokenizer before every send, including forced final folds. `prompt_tokens + max_completion_tokens > max_input_tokens` raises `BudgetViolationError`. A2 requires `usable >= 512`.
 - I2 progress: a level's total tokens must never grow; < 5% compression → warning + forced final fold.
 - I3 coverage: level-0 chunks must cover 100% of the input (overlap allowed, gaps not).
 - I4 determinism: score tie → candidate with the lower temperature index wins.

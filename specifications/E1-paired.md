@@ -1,32 +1,33 @@
-# E1: Paired comparison against the truncated single-pass baseline
+# E1. Paired summarization
 
-[Русский](E1-paired_ru.md) · PLAN row E1 · Spec v1.4: §5.2 steps 2–3a, §9.2 table 13 (baseline definition)
+[Русский](E1-paired_ru.md) · [Plan](PLAN.md)
 
-Goal: `evaluation/paired.py` compares the full hierarchical run with the §9.2 baseline — one pass over the first `usable` tokens of the same document, truncated with the configured tokenizer. One frozen `SummarizerConfig` drives both arms; gold references never reach generation; the report has per-ID rows (length, cost, time, errors) and metric deltas via E2.
+**Partial.** `evaluation/paired.py` runs both arms and computes deltas. E1-D6/D7 and question-aware truncation ([E5](E5-lm-eval.md)) are pending.
 
-## Dependencies
+## E1-D1. Comparison
 
-- B1/B5 (`summarize`/`summarize_async`, `SummaryResult`, `UsageStats`), B2 (`payload_usable`, `TokenCounter`), B4 (disk cache → reproducible reruns), E2 (`compute_metrics` for deltas), E9 (threshold report consumes the output).
+`scripts/run_paired.py` reads JSONL with unique IDs, text, reference and optional question. `run_paired(documents, config)` runs `summarize_async` twice per ID in one event loop. The baseline gets a prefix of at most `usable` tokens (configured tokenizer, one pass); `itersum` gets the full text. Keep the same question outside the prefix. Only [E2](E2-metrics.md) receives references after generation.
 
-## Decisions (E1-D1)
+Freeze model, tokenizer, task instructions and limits across arms. EN: `Qwen2.5-7B-Instruct`; RU: `meno-lite-0.2`. Context 16 384, completion 512, overlap 10%, N=1 at every level, temperature 0. Record native task settings separately ([E5](E5-lm-eval.md)); never combine results from different limits into a pair.
 
-- **Baseline = truncated single pass.** The baseline arm is `summarize(truncate_first_tokens(text, usable), config)` with the *same* config (same temperatures, N, scoring). `usable = config.payload_usable()` — the very number the engine computes. Truncation is token-based with the config's `TokenCounter`, never character-based, and always keeps a prefix.
-- **One config, two arms.** No setting differs between arms; `max_completion_tokens` is identical, so length and cost comparisons are fair by construction.
-- **References out of generation.** A document is `PairedDocument(id, text, reference)`; the reference is consumed only by E2 after both arms finished. A test-level guard asserts no prompt sent to the client contains the reference string.
-- **Per-ID error containment.** Each (id, method) pair runs in its own try/except; a failure becomes a row with `error` and empty metrics, and the run continues. Deltas (and E9 thresholds) use only IDs where both arms succeeded; excluded IDs are listed.
-- **Report schema.** `PairedRow(id, method, summary, length_tokens, requests, input_tokens, output_tokens, cache_hits, wall_time_s, error)`. `run_paired(documents, config) -> tuple[PairedRow, ...]`; `compute_deltas(rows, lang, metrics=...) -> PairedReport` joins rows per ID and adds per-metric deltas (itersum − baseline) from E2. The report header pins: model, tokenizer backend/name, config JSON via `to_json()` (credentials excluded by B1), git revision, platform/hardware, date.
-- **Async and wall time.** Both arms run through `summarize_async` in one event loop; wall time is measured per (id, method) around the call; totals per method go into the report.
-- **File layout.** Runnable logic in `src/itersum/evaluation/paired.py`; CLI runner `scripts/run_paired.py` reads a JSONL of `{id, text, reference}` and writes `paired_results.jsonl` plus a Markdown report (E9 consumes it).
+## E1-D5, E1-D6. Rows and metrics
 
-## Testable examples
+`paired_results.jsonl`: one `PairedRow` per `(id, method)`. Keep `summary`, output `length_tokens`, `requests`, `input_tokens`, `output_tokens`, `cache_hits`, `wall_time_s`, `error`. Add:
 
-1. Token truncation: a fake tokenizer (1 token per word) truncates a 1000-word text to exactly `usable` words; the result is a prefix and never exceeds `usable`.
-2. Identical limits: a spy client records every prompt of both arms; each prompt respects I1 (`prompt_tokens + max_completion_tokens <= max_input_tokens`), and both arms share the same `max_completion_tokens`.
-3. Per-ID rows: two documents, the baseline of #2 fails with a scripted error → four rows, error text on the failed pair, the run completes.
-4. Reference guard: a document whose reference is a distinctive string → the spy client asserts it never appears in any prompt of either arm.
-5. Deltas: an E2 scorer scripted with fixed per-pair F1 → `compute_deltas` returns per-ID per-metric deltas only over IDs where both arms succeeded; the half-failed ID is reported as excluded.
-6. Determinism: two `run_paired` calls with a scripted client → identical rows (the second run is cache hits; B4 semantics keep usage identical).
+- `source_tokens`, `usable_tokens`, `length_ratio` ([E9](E9-thresholds.md)), `processed_source_tokens` (unique source coverage, excluding overlap);
+- `chunk_count` (initial fragments), `depth` (fold levels including final, one for single pass), `warnings`, `forced_final`, `input_truncated` (forced reduction only; distinguish baseline prefix);
+- `accepted_candidates`, `rejected_candidates` from usage over all levels, including recovery. Unknown counts stay null. Record cached and live time separately.
 
-## Acceptance (PLAN E1)
+`compute_deltas(rows, documents, lang, metrics)` joins by ID. Write full-precision scores for both arms and `itersum − baseline` per metric to machine-readable output for [E9](E9-thresholds.md). Preserve errors and excluded IDs; continue with other documents. Respect [E8](E8-medical.md) restrictions on storage and publication.
 
-Both methods use identical documents and limits. Report length, cost, time, errors and metric deltas per ID. References stay out of generation.
+## E1-D7. Reproducibility
+
+Use `reports/runs/<run_id>/` locally for unrestricted data. Declare `pilot` or `acceptance`, task, language, expected IDs and source grouping keys before generation. Each arm row carries the run ID, task, ID and method. Store full-precision metrics per key in `metrics.jsonl` with the E2 configuration hash. Seal the manifest with file hashes after both arms finish. Pilot output cannot supply release metrics. Record the actual splitting algorithm and version; use a fresh cache namespace when provenance is missing.
+
+Each run has a `manifest.json`: ID, time, Git revision and working tree state, harness and library versions, model and tokenizer revisions, settings without credentials, prompt hashes, actual dataset revisions, splits, seeds and IDs, metric settings and hashes, hardware and cache state. Isolate generation caches by model revision and generation configuration. Flush phase and document progress; checkpoint each arm. Resume only matching runs and skip completed keys.
+
+## Acceptance
+
+1. At 1 000 source tokens and `usable=800`, coverage is 800/1 000. A spy sees identical limits, no reference marker and no I1 overflow.
+2. Two IDs, one failed arm → four rows, one paired delta. A restart produces no duplicates. Changing the model revision causes a cache miss.
+3. Two accepted leaves, one rejected final and successful recovery → three accepted, one rejected, even with no candidate scores.
