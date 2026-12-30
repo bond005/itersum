@@ -1,23 +1,16 @@
-# E9. Controlled evaluation: pending
+# E9: §9.2 acceptance thresholds — controlled evaluation, 2026-12-30/31
 
-[Русский](E9-thresholds_ru.md)
+[Русский](E9-thresholds_ru.md) · [Protocol](../../specifications/E9-thresholds.md) · [Statistics](../E9-statistics.md) · [Readiness](../E-stage.md)
 
-[Current inputs](thresholds.json) · [Protocol](../../specifications/E9-thresholds.md) · [Readiness](../E-stage.md)
+Runs: EN `full-en-cnn_dailymail`, `full-en-longbench_gov_report`, `full-en-longbench_multi_news`, `full-en-longbench_qmsum`, `full-en-longbook_sum_eng`; RU `full-ru-ru-rest`, `full-ru-ru-fiction`; medical `mimic_repsum_local` (500 examples) with standalone F1-RadGraph in the med-env. Population: documents with R > 1 selected before generation; 203 EN and 100 RU IDs, all succeeded.
 
-`NOT-RUN` means no usable measurement under this protocol. No controlled manifests have been accepted. Required checks remain open.
+| check | status | measured | threshold |
+|---|---|---|---|
+| ru.rouge-2 | NOT-RUN | - | info: reference >= 0.12 |
+| en.rouge-2 | INFO | 0.1472 | info: reference >= 0.15 (GovReport) |
+| ru.bertscore-delta | FAIL | 0.0080 | >= baseline + 0.01 |
+| en.bertscore-delta | FAIL | 0.0086 | >= baseline + 0.01 |
+| rejection | PASS | 0.0000 | <= 0.05 |
+| radgraph | PASS | 0.0803 | >= baseline |
 
-| Check | Status | Reason / target |
-|---|---|---|
-| ru.rouge-2 | NOT-RUN | Full RU comparison pending; informational 0.12 |
-| en.rouge-2 | NOT-RUN | Controlled GovReport pending; informational 0.15 |
-| ru.bertscore-delta | NOT-RUN | E7: 80/100 IDs sampled; require ≥ +0.01 on R > 1 |
-| en.bertscore-delta | NOT-RUN | E6: 150/203 IDs sampled, QMSum pending; require ≥ +0.01 on R > 1 |
-| rejection | NOT-RUN | Missing generation counters; maximum 5% |
-| radgraph | NOT-RUN | [E8](../E8-medical.md) review and both arms pending; require ≥ baseline |
-
-## Archived inputs, excluded from acceptance
-
-- [December 25](archive/2026-12-25.json): EN +0.0112 on 59 pairs from `paired-en`, RU +0.0027 on 20 legal texts. The snapshot used selected subsets. The medical task was skipped (`BLOCKED`).
-- [December 29](archive/2026-12-29.json): EN +0.0035 across all 150 `paired` IDs; only the 50 books average +0.0112. RU omitted. The 150 accepted and zero rejected counts are unverified; discard the rejection verdict. `medical_blocked=false` does not establish access or an observed score.
-
-The runs differ in population and configuration. Neither supplies the pre-generation lengths and complete counters required by E9-D3/D4. Never infer membership from unequal summaries.
+Notes. RU ROUGE-2 is NOT-RUN: the RU track has no GovReport task (E9-D1, the row is informational by E9-D2). The BERTScore deltas use the E2 default (`FacebookAI/roberta-large-mnli` L19 EN, `ai-forever/ru-en-RoSBERTa` L20 RU), raw F1, chunked matching (E3-D5), no rescale. Both deltas are positive with CIs that include the +0.01 threshold (EN [+0.0048; +0.0122], RU [+0.0010; +0.0152]) but fail the mean criterion. All 500 MIMIC examples fit the window (max R 0.196), the arms are byte-identical, and the shared F1-RadGraph is 0.0803 — within the published table 19 range (0.059–0.093).

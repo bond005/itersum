@@ -2,7 +2,7 @@
 
 [Русский](E8-medical_ru.md) · [Plan](PLAN.md)
 
-**Partial.** [Results](../reports/E8-medical.md) cover `mts_dialog`, `meqsum`, `mediqa_qa2019` and `meddialog_qsumm`. Retain them unless validation reveals a material error. `mimic_repsum` and its paired F1-RadGraph are pending.
+**Measured.** All five tasks have results, including `mimic_repsum_local` (500 examples) with a standalone F1-RadGraph 0.0803 in the med-env ([report](../reports/E8-medical.md)). Every MIMIC example fits the window (max R 0.196); the arms are byte-identical.
 
 ## E8-D1. Access and outputs
 

@@ -2,7 +2,7 @@
 
 [Русский](E9-thresholds_ru.md) · [Plan](PLAN.md)
 
-**Partial.** `evaluation/statistics.py` selects the primary population, computes paired deltas, bootstrap intervals with source grouping, win/tie/loss shares and the rejection share. `evaluation/e9_assembly.py` and `scripts/make_e9_reports.py` validate run inventories and build the bilingual statistics and the threshold matrix. E9-D5 (error analysis, verdicts) remains.
+**Measured and reported.** [Statistics](../reports/E9-statistics.md), the [threshold matrix](../reports/thresholds/E9-thresholds.md) and the [error analysis](../reports/E-error-analysis.md) are published. EN Δ +0.0086, RU Δ +0.0080 (both FAIL the +0.01 mean); rejection 0%; RadGraph PASS.
 
 ## Authoritative results
 

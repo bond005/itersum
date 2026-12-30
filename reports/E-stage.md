@@ -1,22 +1,33 @@
-# Stage E. Readiness for controlled evaluation
+# Stage E. Controlled evaluation results
 
 [Русский](E-stage_ru.md)
 
-[Work sequence](../specifications/PLAN.md) · [Current matrix](thresholds/E9-thresholds.md)
+[Work sequence](../specifications/PLAN.md) · [Threshold matrix](thresholds/E9-thresholds.md) · [Statistics](E9-statistics.md) · [Error analysis](E-error-analysis.md)
 
-**In progress.** Begin E1-D6 and E5-D6 offline. Full runs await steps 1–4 of the plan. No pilot manifest, resume proof or controlled acceptance results yet.
+**The experimental stage closed 2026-12-30/31.** All mandatory runs completed, measurements are reproducible, verdicts are recorded. Two §9.2 semantic criteria are unmet (a measured FAIL remains a 1.0.0 requirement; G3 checks release readiness separately).
 
-## Evidence and gaps
+## §9.2 verdicts
 
-- [E1](E1-paired.md) and [E6](E6-en-ladder.md): five tasks including QMSum, 150 IDs, 300 paired rows. E1-D6 and E1-D7 are implemented: length, budget, coverage, depth, forced-reduction markers and candidate counters are recorded; the question reaches both arms; manifests, cache isolation and resume work (end-to-end test with a fake server). Question delivery on real inputs and the 103-book split remain unverified. Preserve the [task aggregates](ladder/summary.json) for diagnostics only.
-- E2–E5: [E4 controls](E4-ru-rescale.md) available. E5-D6 is implemented: `parse_qmsum_context` extracts the QMSum query and `payload_usable` accounts for the effective question. Verify metric hashes, live short-pair equivalence and loop cleanup. The engine cache separates loops but retains strong references.
-- E7: [Gazeta and legal](ru/ru_deltas.json) 50+20 IDs, [fiction](ru-fiction.md) 10/30. Verify sources, additional works, calibration separation and paired reporting.
-- [E8](E8-medical.md): four tasks measured; controlled MIMIC-III comparison pending. E9-D4/D5: `make_reports.py` only checks aggregates and writes English Markdown. `E9-statistics` and `E-error-analysis` are pending.
-- [E10](../specifications/E10-longqa.md): API support only. No validated LIBRA inventory, populated registry, QA configs, pilot or `E10-longqa` report. Check native answer caps against the 64-token configuration floor before generation.
+| Check | Status | Value |
+|---|---|---|
+| Δ BERTScore EN (R > 1) | **FAIL** | +0.0086 (threshold +0.01; CI [+0.0048; +0.0122]) |
+| Δ BERTScore RU (R > 1) | **FAIL** | +0.0080 (threshold +0.01; CI [+0.0010; +0.0152]) |
+| Rejection share | **PASS** | 0 / (0+2416) |
+| F1-RadGraph ≥ baseline | **PASS** | 0.0803 = 0.0803 (all 500 MIMIC examples fit the window; the arms are byte-identical) |
+| ROUGE-2 | INFO | EN GovReport 0.1472; RU NOT-RUN (no GovReport task in the RU track) |
 
-## Local checks, 2026-12-30
+## Results and gaps
 
-Python 3.12.3, `HF_HUB_OFFLINE=1 pytest -q -m 'not model'`: **570 passed**, 1 skipped, 6 deselected. The default coverage configuration excludes `evaluation/`. Live checks and mutation testing for the planned work are pending.
+- [E1](E1-paired.md)/[E6](E6-en-ladder.md): controlled runs complete — 203 EN IDs (cnn 50, gov 20, multi 15, qmsum 15, all 103 books), 0 failures. E1-D6/D7 are implemented and covered by an end-to-end test.
+- E2–E5: [E4 controls](E4-ru-rescale.md) retained; E5-D6 works (QMSum query and question budget); per-loop resources are separated. The engine cache separates loops but keeps strong references — noted for G1/G2.
+- E7: [Gazeta and legal](ru/ru_deltas.json) 50+20 IDs and [fiction](ru-fiction.md) 30 works ran in acceptance mode — 100 RU IDs, 0 failures.
+- [E8](E8-medical.md): five tasks measured; MIMIC 500 examples with F1-RadGraph 0.0803 in the med-env (every example fits the window — arms identical).
+- [E9](E9-statistics.md): assembly, bootstrap, rejection and the threshold matrix are automated; the [error analysis](E-error-analysis.md) is written.
+- [E10](E10-longqa.md): full runs on both languages and all windows; the main finding is that the hierarchy does not yet recover multihop QA evidence (a G1 hypothesis).
+
+## Local checks, 2026-12-31
+
+Python 3.12.3, `HF_HUB_OFFLINE=1 pytest -q -m 'not model'`: **594 passed**, 1 skipped, 6 deselected. The default coverage configuration excludes `evaluation/`. Live checks and mutation testing for the planned work are pending.
 
 ## Pilot (plan step 4), 2026-12-30
 

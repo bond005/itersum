@@ -2,7 +2,7 @@
 
 [Русский](E6-en-ladder_ru.md) · [Plan](PLAN.md)
 
-**Partial.** Five tasks have [sample results](../reports/ladder/summary.json). Full InfiniteBench, [E5](E5-lm-eval.md) QMSum and a controlled [E1](E1-paired.md) comparison are pending.
+**Measured.** Controlled runs complete: 203 IDs (50/20/15/15 plus all 103 books), 0 failures; the results feed [E9](../reports/E9-statistics.md). QMSum question delivery verified on real inputs.
 
 ## E6-D1, E6-D2. Allocation
 

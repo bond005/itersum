@@ -46,7 +46,7 @@ Specifications define current requirements, rationale, interfaces, acceptance ex
 | D3 | Score readability | `readability.py`: invert EN DeBERTa's 1–20 scale. In `proxy_ru.py` specify and validate coefficients for sentence length, long-word share and lexical diversity | Hand-check endpoints. Measure correlation with held-out human RU ratings and verify no EN model calls |
 | D4 | Select a winner | `composite.py`: normalize within each chunk, define zero-range behavior and apply weights. Lazy-load `[scoring]` and offload computation from the asyncio loop | I4: lower temperature index wins ties regardless of completion order. N=1 skips scoring. Repeated inputs hit cache |
 
-## E. Evaluation, 0.9.0 — in progress
+## E. Evaluation, 0.9.0 — experiments complete
 
 **At what lengths and for which documents does a small, context-limited LLM capture more content by summarizing the entire document hierarchically, and at what cost compared with a single pass over the beginning?** Hold the model, context, task and answer budget fixed within each pair. Use N=1 and temperature 0 in E1. Check equivalence on short inputs; measure gains, losses and additional costs on long ones. Candidate selection experiments belong to F2/G1.
 
@@ -67,7 +67,7 @@ Give users recommendations by length and genre: where gains are robust or uncert
 
 ### Where to start
 
-**Full runs are on hold.** [Readiness report](../reports/E-stage.md) · [Current E9 matrix](../reports/thresholds/E9-thresholds.md). The plan controls task status; the linked contracts define acceptance. Historical samples are diagnostic only. Update both translations and the report together when a requirement is verified.
+**Experiments completed 2026-12-30/31; verdicts in the [stage report](../reports/E-stage.md).** [Readiness report](../reports/E-stage.md) · [Current E9 matrix](../reports/thresholds/E9-thresholds.md). The plan controls task status; the linked contracts define acceptance. Historical samples are diagnostic only. Update both translations and the report together when a requirement is verified.
 
 **First task, CPU only:** in `tests/evaluation/test_paired.py`, use a fake client to exercise `usable` and `usable + 1`. Two documents produce four rows; only the second enters the primary population, even if outputs match. Implement E1-D6 in `evaluation/paired.py`. Corpus preparation for E6/E7, E8 access review and the E10 source inventory can proceed concurrently.
 

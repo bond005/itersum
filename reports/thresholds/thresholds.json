@@ -1,13 +1,13 @@
 {
-  "ru_rouge2": null,
-  "en_rouge2": null,
-  "ru_bertscore": null,
-  "ru_bertscore_baseline": null,
-  "en_bertscore": null,
-  "en_bertscore_baseline": null,
-  "rejected": null,
-  "accepted": null,
-  "radgraph": null,
-  "radgraph_baseline": null,
-  "medical_blocked": false
+  "accepted": 1692,
+  "en_bertscore": 0.748096657118627,
+  "en_bertscore_baseline": 0.7395140879920551,
+  "en_rouge2": 0.1472314364552013,
+  "medical_blocked": false,
+  "radgraph": 0.0802805539549638,
+  "radgraph_baseline": 0.0802805539549638,
+  "rejected": 0,
+  "ru_bertscore": 0.7316623986983786,
+  "ru_bertscore_baseline": 0.7237065519605365,
+  "ru_rouge2": null
 }

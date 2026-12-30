@@ -2,7 +2,7 @@
 
 [Русский](E7-ru-corpus_ru.md) · [Plan](PLAN.md)
 
-**Partial.** Gazeta (50), legal documents (20) and [fiction](../reports/ru-fiction.md) (10) have paired results. Pending: 20 additional works, corpus checks and E7-D6.
+**Measured.** Controlled runs complete: 100 IDs (Gazeta 50, legal 20, [fiction](../reports/ru-fiction.md) 30), 0 failures; results feed [E9](../reports/E9-statistics.md).
 
 ## E7-D1. Selection
 
