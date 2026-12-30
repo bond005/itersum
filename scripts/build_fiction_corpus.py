@@ -33,17 +33,42 @@ USER_AGENT = "itersum-fiction-build/0.1 (research evaluation corpus)"
 OUTPUT_DIR = Path("data/ru-corpus/fiction")
 
 WORKS = [
-    ("voyna-i-mir", "Война и мир (Толстой)", "Война и мир"),
-    ("anna-karenina", "Анна Каренина (Толстой)", "Анна Каренина"),
+    ("voyna-i-mir", "Война и мир (Толстой)", "Война и мир", "роман"),
+    ("anna-karenina", "Анна Каренина (Толстой)", "Анна Каренина", "роман"),
     ("prestuplenie-i-nakazanie", "Преступление и наказание (Достоевский)",
-     "Преступление и наказание"),
-    ("bratya-karamazovy", "Братья Карамазовы (Достоевский)", "Братья Карамазовы"),
-    ("myortvye-dushi", "Мёртвые души (Гоголь)", "Мёртвые души"),
-    ("otcy-i-deti", "Отцы и дети (Тургенев)", "Отцы и дети"),
-    ("oblomov", "Обломов (Гончаров)", "Обломов"),
-    ("soboryane", "Соборяне (Лесков)", "Соборяне"),
-    ("gospoda-golovlyovy", "Господа Головлёвы (Салтыков-Щедрин)", "Господа Головлёвы"),
-    ("geroi-nashego-vremeni", "Герой нашего времени (Лермонтов)", "Герой нашего времени"),
+     "Преступление и наказание", "роман"),
+    ("bratya-karamazovy", "Братья Карамазовы (Достоевский)", "Братья Карамазовы", "роман"),
+    ("myortvye-dushi", "Мёртвые души (Гоголь)", "Мёртвые души", "поэма"),
+    ("otcy-i-deti", "Отцы и дети (Тургенев)", "Отцы и дети", "роман"),
+    ("oblomov", "Обломов (Гончаров)", "Обломов", "роман"),
+    ("soboryane", "Соборяне (Лесков)", "Соборяне", "роман-хроника"),
+    ("gospoda-golovlyovy", "Господа Головлёвы (Салтыков-Щедрин)", "Господа Головлёвы", "роман"),
+    ("geroi-nashego-vremeni", "Герой нашего времени (Лермонтов)", "Герой нашего времени", "роман"),
+    # E7-D4: расширение до 30 произведений (подтверждено зондом 30.12.2026).
+    ("idiot", "Идиот (Достоевский)", "Идиот (роман)", "роман"),
+    ("unizhennye-i-oskorblennye", "Униженные и оскорблённые (Достоевский)",
+     "Униженные и оскорблённые", "роман"),
+    ("voskresenie", "Воскресение (Толстой)", "Воскресение (роман)", "роман"),
+    ("kazaki", "Казаки (Толстой)", "Казаки (повесть)", "повесть"),
+    ("rudin", "Рудин (Тургенев)", "Рудин (роман)", "роман"),
+    ("dvoryanskoe-gnezdo", "Дворянское гнездо (Тургенев)", "Дворянское гнездо", "роман"),
+    ("nakanune", "Накануне (Тургенев)", "Накануне (роман)", "роман"),
+    ("dym", "Дым (Тургенев)", "Дым (роман)", "роман"),
+    ("obryv", "Обрыв (Гончаров)", "Обрыв (роман)", "роман"),
+    ("obyknovennaya-istoriya", "Обыкновенная история (Гончаров)", "Обыкновенная история", "роман"),
+    ("taras-bulba", "Тарас Бульба (Гоголь)", "Тарас Бульба", "повесть"),
+    ("istoriya-odnogo-goroda", "История одного города (Салтыков-Щедрин)",
+     "История одного города", "сатирическая хроника"),
+    ("ocharovannyj-strannik", "Очарованный странник (Лесков)", "Очарованный странник", "повесть"),
+    ("kapitanskaya-dochka", "Капитанская дочка (Пушкин)", "Капитанская дочка",
+     "исторический роман"),
+    ("smert-ivana-ilicha", "Смерть Ивана Ильича (Толстой)", "Смерть Ивана Ильича", "повесть"),
+    ("my", "Мы (Замятин)", "Мы (роман)", "роман-антиутопия"),
+    ("dvenadcat-stulev", "Двенадцать стульев (Ильф и Петров)", "Двенадцать стульев",
+     "сатирический роман"),
+    ("belaya-gvardiya", "Белая гвардия (Булгаков)", "Белая гвардия (роман)", "роман"),
+    ("mat", "Мать (Горький)", "Мать (роман)", "роман"),
+    ("zheleznyj-potok", "Железный поток (Серафимович)", "Железный поток (роман)", "роман"),
 ]
 
 RIGHTS_NOTE = (
@@ -204,6 +229,7 @@ def _manifest_entry(
     source_timestamp: str,
     ref_revid: str,
     ref_timestamp: str,
+    work_kind: str = "роман",
 ) -> dict[str, str]:
     return {
         "id": work_id,
@@ -224,7 +250,7 @@ def _manifest_entry(
         "source_timestamp": source_timestamp,
         "reference_revision": ref_revid,
         "reference_timestamp": ref_timestamp,
-        "kind": "художественный роман",
+        "kind": work_kind,
         "rights_note": RIGHTS_NOTE,
     }
 
@@ -236,7 +262,7 @@ def build() -> None:
     references_dir.mkdir(parents=True, exist_ok=True)
     retrieved = date.today().isoformat()
     documents = []
-    for work_id, wikisource_main, wikipedia_article in WORKS:
+    for work_id, wikisource_main, wikipedia_article, work_kind in WORKS:
         text_path = texts_dir / f"{work_id}.txt"
         reference_path = references_dir / f"{work_id}.txt"
         if text_path.exists() and reference_path.exists() and text_path.stat().st_size > 50_000:
@@ -247,6 +273,7 @@ def build() -> None:
                 _manifest_entry(
                     work_id, text_path, reference_path, wikisource_main, wikipedia_article,
                     retrieved, source_revid, source_timestamp, ref_revid, ref_timestamp,
+                    work_kind,
                 )
             )
             continue
@@ -266,6 +293,7 @@ def build() -> None:
             _manifest_entry(
                 work_id, text_path, reference_path, wikisource_main, wikipedia_article,
                 retrieved, source_revid, source_timestamp, ref_revid, ref_timestamp,
+                work_kind,
             )
         )
     manifest = {
