@@ -12,6 +12,7 @@ import json
 import os
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any, cast
 
 from itersum.exceptions import InvalidConfigError
 
@@ -70,3 +71,17 @@ def load_ladder_config(path: str | os.PathLike[str]) -> LadderConfig:
 def assert_ladder_allocation() -> dict[str, int]:
     """Распределение документов по задачам — печатается в отчёт (приёмка E6)."""
     return dict(LADDER_ALLOCATION)
+
+
+def serializable_samples(samples: dict[str, object]) -> dict[str, object]:
+    """Оставить только сериализуемые поля выборок harness (PostProcess-объекты
+    не проходят json.dumps): doc_id, target, arguments, resps (E6, E8)."""
+    keep = ("doc_id", "target", "arguments", "resps")
+    cleaned: dict[str, object] = {}
+    for task, task_samples in samples.items():
+        rows: list[object] = []
+        for sample in cast(Any, task_samples):
+            if isinstance(sample, dict):
+                rows.append({key: sample[key] for key in keep if key in sample})
+        cleaned[task] = rows
+    return cleaned

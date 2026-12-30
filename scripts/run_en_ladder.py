@@ -17,7 +17,7 @@ import json
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
 from itersum.config import SummarizerConfig
 from itersum.evaluation import TASKS_DIR
@@ -26,26 +26,13 @@ from itersum.evaluation.ladder import (
     ULTRA_TASK,
     assert_ladder_allocation,
     load_ladder_config,
+    serializable_samples,
 )
 from itersum.evaluation.lm_eval_backend import (
     ItersumLM,
     _load_lm_eval,
     postprocess_samples,
 )
-
-
-def serializable_samples(samples: dict[str, object]) -> dict[str, object]:
-    """Оставить только сериализуемые поля выборок (PostProcess-объекты
-    harness не проходят json.dumps)."""
-    keep = ("doc_id", "target", "arguments", "resps")
-    cleaned: dict[str, object] = {}
-    for task, task_samples in samples.items():
-        rows: list[object] = []
-        for sample in cast(Any, task_samples):
-            if isinstance(sample, dict):
-                rows.append({key: sample[key] for key in keep if key in sample})
-        cleaned[task] = rows
-    return cleaned
 
 
 def run_task(

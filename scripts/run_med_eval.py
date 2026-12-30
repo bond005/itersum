@@ -20,6 +20,7 @@ from typing import Any, cast
 
 from itersum.config import SummarizerConfig
 from itersum.evaluation import TASKS_DIR, medical
+from itersum.evaluation.ladder import serializable_samples
 from itersum.evaluation.lm_eval_backend import (
     ItersumLM,
     _load_lm_eval,
@@ -84,6 +85,14 @@ def main() -> int:
         all_samples.update(outcome.get("samples", {}))
     samples = all_samples
     post = postprocess_samples(cast(Any, samples), lang=args.lang, cache_dir=args.cache_dir)
+    output_dir = Path(args.output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    # Сериализуемые выборки сохраняются для отдельного скорера RadGraph и
+    # построения парных документов (E8-D2).
+    (output_dir / "samples.json").write_text(
+        json.dumps(serializable_samples(cast(Any, samples)), ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
     # F1-RadGraph вычисляется отдельно (med-env, transformers 4.49) скриптом
     # scripts/score_radgraph.py: локальная задача его не считает (E8-D2).
     radgraph: float | None = None
@@ -92,8 +101,6 @@ def main() -> int:
         value = payload_radgraph.get("f1_radgraph")
         radgraph = float(value) if isinstance(value, (int, float)) else None
 
-    output_dir = Path(args.output_dir)
-    output_dir.mkdir(parents=True, exist_ok=True)
     payload = {
         "generated": datetime.now(timezone.utc).isoformat(),  # noqa: UP017
         "gate": gate.status(),
