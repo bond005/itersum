@@ -1095,6 +1095,16 @@ A3 (packaging), F2 (the comparison that decides publication).
   `trust_remote_code`): the previous summary-instruction revision stays
   in the repo history. The card describes arbitrary-text comparison,
   the corrected holdout numbers and the input-format contract.
+- **Base-model baseline.** The unfine-tuned
+  `gte-multilingual-reranker-base`, scored with the same harness and
+  input format: BT-ρ 0.018 (RU) / 0.006 (EN) — chance level; tournaments
+  top-1 0.253/0.273 (chance is 0.25 at K=4), worst-pick 0.217/0.212.
+  RuCoLA holdout: 1.000 (all 272 pairs, mean logits −2.4…−3.1). The base
+  head is a relevance judge: it separates corrupted sentences from clean
+  ones perfectly but does not rank texts by the teacher's grammar scores;
+  the fine-tuning creates the ranking ability (BT-ρ → 0.569/0.736,
+  tournaments above chance) and pays for it with part of the holdout
+  margin (0.743). The tournament chance level is noted in the card.
 
 ## Module contracts (scorers/train/)
 
