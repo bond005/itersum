@@ -44,7 +44,8 @@ eval = [
     "snowballstemmer>=2.2",
 ]
 med-eval = [
-    "radgraph>=0.2.1",
+    # 0.2.x не существует на PyPI (последний релиз 0.1.18; проверено 30.12.2026).
+    "radgraph>=0.1.18",
     "bleurt @ git+https://github.com/google-research/bleurt.git",
 ]
 dev = [

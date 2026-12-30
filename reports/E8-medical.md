@@ -11,6 +11,10 @@ The maintainer considers it lawful to use the [lm-eval task `mimic_repsum`](http
 
 The dataset card lists no separate license. [PhysioNet](https://physionet.org/content/mimiciii/1.4/) specifies access terms for the original MIMIC-III database.
 
+### Run conditions for the controlled evaluation (E8-D1, 2026-12-30)
+
+The operator records: data channel — the public mirror `dmacres/mimiciii-hospitalcourse-meta` (position above); environment — the project’s own vLLM instances inside job 140648 on ngpu09 (no third-party APIs), data stays on the developer machine; publication — aggregate metrics only; note texts, responses and personal IDs never enter the repository (primary rows stay in the gitignored `reports/runs`). `--allow-mimic` attests this review.
+
 For the December 25 run, the [E8-D1 check](../specifications/E8-medical.md) was inconclusive. The team recorded `BLOCKED` and skipped `mimic_repsum`. The runner requires `--allow-mimic` to include it.
 
 ## 2. Unrestricted tasks
