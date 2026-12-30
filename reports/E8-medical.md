@@ -25,6 +25,10 @@ For the December 25 run, the [E8-D1 check](../specifications/E8-medical.md) was 
 
 The controlled evaluation includes `mimic_repsum`. The run-specific environment and publication conditions still need recording under E8-D1. The CLI uses `--allow-mimic` as the operator’s attestation. Neither arm has a RadGraph measurement, so the [current E9 matrix](thresholds/E9-thresholds.md) shows `NOT-RUN`. Run the pilot after review; if access is restricted, record the specific reason here.
 
+### Frozen sample (E8-D2, 2026-12-30)
+
+The controlled run uses the **first 500 rows of the test split** of the pinned `dmacres/mimiciii-hospitalcourse-meta` revision (row order defined by the dataset's parquet export; no random sampling). Example IDs stay in the gitignored primary rows under `reports/runs` and are listed in the report after the run. The 10-example pilot produced 5 pairs with non-empty answers, F1-RadGraph 0.0544 — in the range of the published table 19 values (0.059–0.093).
+
 ## 4. Tooling and runner fixes (2026-12-25)
 
 The first run attempt surfaced three environment defects; all fixed and recorded here so the track reproduces.
