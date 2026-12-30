@@ -66,3 +66,15 @@ def test_main_writes_radgraph_json(monkeypatch: pytest.MonkeyPatch, tmp_path: Pa
     assert module.main() == 0
     payload = json.loads(out.read_text(encoding="utf-8"))
     assert payload == {"f1_radgraph": 0.42, "scored_pairs": 1, "total_pairs": 1}
+
+
+def test_load_pairs_jsonl(tmp_path: Path) -> None:
+    pairs_path = tmp_path / "pairs.jsonl"
+    pairs_path.write_text(
+        "".join(json.dumps({"prediction": f"p{i}", "reference": f"r{i}"}) + "\n" for i in range(2)),
+        encoding="utf-8",
+    )
+    assert module.load_pairs_jsonl(pairs_path) == [("p0", "r0"), ("p1", "r1")]
+    empty = tmp_path / "empty.jsonl"
+    empty.write_text('{"prediction": "", "reference": "r"}\n', encoding="utf-8")
+    assert module.load_pairs_jsonl(empty) == []

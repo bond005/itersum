@@ -37,6 +37,21 @@ def load_pairs(samples: Path) -> list[tuple[str, str]]:
     return pairs
 
 
+def load_pairs_jsonl(path: Path) -> list[tuple[str, str]]:
+    """Пары из JSONL ``{"prediction": ..., "reference": ...}`` (E8-D2,
+    бейзлайн парного прогона)."""
+    pairs: list[tuple[str, str]] = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        data = json.loads(line)
+        prediction = str(data.get("prediction", ""))
+        reference = str(data.get("reference", ""))
+        if prediction and reference:
+            pairs.append((prediction, reference))
+    return pairs
+
+
 def score_radgraph(pairs: list[tuple[str, str]]) -> tuple[float, int]:
     """Средний F1-RadGraph по парам (E8-D2); пустой ввод — (nan, 0)."""
     if not pairs:
@@ -54,10 +69,16 @@ def score_radgraph(pairs: list[tuple[str, str]]) -> tuple[float, int]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--samples", required=True, help="harness samples.json")
+    parser.add_argument("--samples", default=None, help="harness samples.json")
+    parser.add_argument("--pairs", default=None, help="JSONL of {prediction, reference}")
     parser.add_argument("--out", required=True, help="output JSON")
     args = parser.parse_args()
-    pairs = load_pairs(Path(args.samples))
+    if args.samples:
+        pairs = load_pairs(Path(args.samples))
+    elif args.pairs:
+        pairs = load_pairs_jsonl(Path(args.pairs))
+    else:
+        raise SystemExit("--samples or --pairs is required")
     mean, counted = score_radgraph(pairs)
     payload = {
         "f1_radgraph": None if not np.isfinite(mean) else mean,
