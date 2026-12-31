@@ -1,0 +1,12 @@
+{
+  "attempts": 0,
+  "cached": 415,
+  "completion_tokens": 0,
+  "elapsed_seconds": 0.0,
+  "errors": 0,
+  "judge": "mistral",
+  "missing": 0,
+  "model": "mistral-small-4",
+  "pairs": 415,
+  "prompt_tokens": 0
+}
