@@ -1,0 +1,39 @@
+{
+  "builder": "scripts/h9_build_pilot.py",
+  "builders": [
+    "drop_fact",
+    "empty",
+    "fabricated",
+    "lead510",
+    "negate",
+    "r",
+    "rand3",
+    "swap_name",
+    "swap_number",
+    "tail_swap"
+  ],
+  "en": {
+    "cache_dir": "data/h9-pilot",
+    "indices": [
+      1,
+      7,
+      23,
+      41
+    ],
+    "permission": "research use only; texts are not redistributed",
+    "source": "alexfabbri/multi_news (license 'other', research use only)"
+  },
+  "pairs": 80,
+  "random_seed": 42,
+  "ru": {
+    "indices": [
+      19,
+      21,
+      44,
+      53
+    ],
+    "permission": "MIT; sending texts to the judge is inference, not redistribution",
+    "source": "IlyaGusev/gazeta (MIT), data/gazeta_sample.jsonl"
+  },
+  "seed": 42
+}
