@@ -1,0 +1,36 @@
+{
+  "en": {
+    "bootstrap_95_interval": [
+      0.0159,
+      2.0
+    ],
+    "bucket": "513-8192",
+    "docs": 4,
+    "min_gain": 0.05,
+    "observed_median_difference": 0.1382,
+    "replicates_above_gain": 0.901,
+    "required_docs_estimate": 4,
+    "rows": 6,
+    "variants": [
+      "legacy",
+      "gte-8192"
+    ]
+  },
+  "ru": {
+    "bootstrap_95_interval": [
+      -0.0,
+      2.0
+    ],
+    "bucket": "513-8192",
+    "docs": 4,
+    "min_gain": 0.05,
+    "observed_median_difference": 0.4274,
+    "replicates_above_gain": 0.718,
+    "required_docs_estimate": 4,
+    "rows": 4,
+    "variants": [
+      "legacy",
+      "gte-8192"
+    ]
+  }
+}

@@ -249,3 +249,13 @@ data/f1-corpora/
 # F1-D22 pairwise reranker checkpoints (training artifacts of
 # scripts/f1_train_reranker_d22.py; copied here after cluster runs).
 data/f1-corpora/reranker_d22_stream/
+
+# H9 pilot: raw pair texts are research-use-only (Multi-News) and/or
+# reproducible from data/gazeta_sample.jsonl + network; the manifest
+# (pairs.meta.json) with hashes and provenance stays in Git. Caches and
+# logs under reports/h9-pilot are local run artifacts.
+data/h9-pilot/pairs.jsonl
+data/h9-pilot/multi_news_test.*
+reports/h9-pilot/cache/
+reports/h9-pilot/berts-cache/
+reports/h9-pilot/*.log

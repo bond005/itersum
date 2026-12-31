@@ -5,6 +5,7 @@
     "empty",
     "fabricated",
     "lead510",
+    "lead8190",
     "negate",
     "r",
     "rand3",
@@ -23,7 +24,7 @@
     "permission": "research use only; texts are not redistributed",
     "source": "alexfabbri/multi_news (license 'other', research use only)"
   },
-  "pairs": 80,
+  "pairs": 88,
   "random_seed": 42,
   "ru": {
     "indices": [

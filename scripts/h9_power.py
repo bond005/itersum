@@ -37,9 +37,17 @@ def pearson(xs: list[float], ys: list[float]) -> float | None:
     return cov / math.sqrt(var_x * var_y)
 
 
-def rows_by_doc(rows: list[dict[str, Any]], variant: str) -> dict[str, list[dict[str, Any]]]:
+def rows_by_doc(
+    rows: list[dict[str, Any]], variant: str, layer: int | None = None
+) -> dict[str, list[dict[str, Any]]]:
     return {
-        doc_id: [row for row in rows if row["variant"] == variant]
+        doc_id: [
+            row
+            for row in rows
+            if row["doc_id"] == doc_id
+            and row["variant"] == variant
+            and (layer is None or row["layer"] == layer)
+        ]
         for doc_id in sorted({row["doc_id"] for row in rows})
     }
 
@@ -50,6 +58,11 @@ def main() -> None:
     parser.add_argument("--min-gain", type=float, default=0.05)
     parser.add_argument("--replicates", type=int, default=2000)
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument(
+        "--bucket",
+        default="513-8192",
+        help="основная группа H9-D1: <=512 | 513-8192 | >8192 | all",
+    )
     args = parser.parse_args()
 
     workdir = Path(args.workdir)
@@ -58,6 +71,8 @@ def main() -> None:
         for line in (workdir / "analysis-rows.jsonl").read_text(encoding="utf-8").splitlines()
         if line.strip()
     ]
+    if args.bucket != "all":
+        rows = [row for row in rows if row.get("bucket") == args.bucket]
     rng = random.Random(args.seed)
     output: dict[str, Any] = {}
 
@@ -86,11 +101,20 @@ def main() -> None:
 
     for language in ("ru", "en"):
         language_rows = [row for row in rows if row["lang"] == language]
-        if not language_rows:
+        if not language_rows or language not in gte_best:
+            output[language] = {
+                "variants": ["legacy"],
+                "docs": len({row["doc_id"] for row in language_rows}),
+                "rows": len(language_rows),
+                "bucket": args.bucket,
+                "note": "insufficient rows for a defined correlation (H9-D1)",
+            }
             continue
         variants = ["legacy", gte_best[language][0]]
         legacy_docs = rows_by_doc(language_rows, "legacy")
-        gte_docs = rows_by_doc(language_rows, gte_best[language][0])
+        gte_docs = rows_by_doc(
+            language_rows, gte_best[language][0], gte_best[language][1]
+        )
         doc_ids = sorted(legacy_docs)
         differences: list[float] = []
         for _ in range(args.replicates):
@@ -133,6 +157,8 @@ def main() -> None:
         output[language] = {
             "variants": variants,
             "docs": len(doc_ids),
+            "rows": sum(len(rows) for rows in legacy_docs.values()),
+            "bucket": args.bucket,
             "observed_median_difference": round(observed, 4),
             "bootstrap_95_interval": [round(lower, 4), round(upper, 4)],
             "replicates_above_gain": round(

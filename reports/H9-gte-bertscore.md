@@ -2,7 +2,7 @@
 
 [Русский](H9-gte-bertscore_ru.md) · [Spec](specifications/H9-gte-bertscore.md) · [E2](specifications/E2-metrics.md) · [E3](specifications/E3-windows.md) · [E4](specifications/E4-ru-rescale.md) · [Plan](specifications/PLAN.md)
 
-**Status: pilot.** H9-D2 (encoder and computation) is implemented and verified against the real model. H9-D1a pilot labelling with GLM-5.3-Flash is in progress on 8 documents × 10 candidates (RU Gazeta, EN Multi-News). Layer selection and the holdout remain open: the pilot cannot freeze a layer by itself (H9-D1: “defer optimality claims if evidence is insufficient”). H9-D1b (Mistral-Small-4 on Cascade) infrastructure is prepared; the compute queue is occupied. Conclusions are limited to agreement with model judges; no human ratings are used.
+**Status: pilot complete.** H9-D2 (encoder and computation) is implemented and verified against the real model. The H9-D1a pilot labelling with GLM-5.3-Flash is finished: 8 documents × 11 candidates (RU Gazeta, EN Multi-News), 73/88 valid labels, ≈ $0.19 total cost, judge variability |ΔH| ≈ 0.006. Layer selection and the holdout remain open: the pilot cannot freeze a layer by itself (H9-D1: “defer optimality claims if evidence is insufficient”). H9-D1b (Mistral-Small-4 on Cascade) infrastructure is prepared; the compute queue is occupied. Conclusions are limited to agreement with model judges; no human ratings are used.
 
 ## H9-D1. Protocol freeze (pilot scope)
 
@@ -34,16 +34,36 @@
 
 ## H9-D3. Layer selection and context effects — pilot measurements
 
-(to be filled by `scripts/h9_analyze_pilot.py` after the labelling run)
+Pilot data: 8 documents (RU Gazeta indices 19/21/44/53, EN Multi-News lines 1/7/23/41) × 11 candidates = 88 pairs. Labels: 73 `ok`, 15 `missing` (9 × “no verifiable claims” — the designed `empty`/`drop_fact` cases; 6 × judge truncation on the longest candidates: `lead510`×1, `lead8190`×5). Missing rate by length: 0% for pairs ≤512, 40% (6/15) for the long extractives — the bottleneck is claim decomposition of long candidates at `max_tokens=4096`. **Protocol adjustment for the full run:** raise the claim-decomposition budget (e.g. 8192) while keeping S/NLI at 4096; record per-step limits.
+
+Length shares by maximum GTE side (tokens incl. specials): RU 36/8/0, EN 36/8/0 for ≤512 / 513–8 192 / >8 192. The pilot documents do not reach 8 192 tokens, so the >8 192 bucket has no pilot pairs; the windowed path itself is covered by model tests (8 200 tokens, no truncation).
+
+Correlation of raw F1 with H_GLM (Pearson; pilot, n=35 RU / 38 EN over all pairs — between-document variation dominates, so within-document rankings are reported separately):
+
+| Series | RU r | EN r |
+|---|---|---|
+| legacy (RoSBERTa L20 / RoBERTa-MNLI L19) | −0.277 | +0.163 |
+| gte-512, best layer | +0.634 (L12) | +0.306 (L12) |
+| gte-8192, best layer | +0.634 (L12) | +0.270 (L11) |
+
+Short pairs (≤512, n=31–32): RU legacy 0.474 → GTE-512 0.634 (L12); EN legacy 0.622 → GTE 0.62 (L0–L2), gte-512 = gte-8192 (by construction, no windows needed). **No short-pair regression observed.**
+
+Primary group (513–8 192): only 4–6 pairs per language — far too small to select a layer or claim a long-context benefit (H9-D1: defer optimality claims). EN hints (legacy 0.640, GTE-512 up to 0.780 at L2, GTE-8192 L12 drops to 0.221) are noise at this n.
+
+Within-document Pearson (mean over documents, ≥3 candidates): EN legacy 0.215 → GTE 0.31–0.36 (best L11/L12 at 512, L11 at 8192); RU legacy −0.28, GTE −0.15…−0.69. The RU negative association is a pilot finding worth recording: lexical F1 and the judge disagree within RU documents, plausibly because the perturbation candidates (`swap_number`, `negate`, `tail_swap`) keep near-1 F1 while losing judge points — exactly the failure modes BERTScore cannot catch (H9-D3). Whether this holds for real system outputs needs the full selection set.
+
+Relabel variability (16 pairs, same settings): mean |ΔS| = 0.005, |ΔF| = 0.049, |ΔH| = 0.006 — the judge is stable; variability is dominated by documents, not by the judge. Power bootstrap on the primary group is degenerate at n=4–6 documents (95% intervals reach the ±2 bounds of a correlation difference), so the required document count cannot be set from the pilot — it is a gate for the full selection run.
+
+Layer freeze: **not performed**. Selection data must be labelled first; the pilot layer sweeps serve only as sanity checks of the pipeline.
 
 ## H9-D4. Acceptance and decision — pending
 
 Layer freezing, short-pair noninferiority margins and resource limits are set before any holdout evaluation; the pilot alone cannot support a replacement recommendation. Gates still open:
 
-- budget approval for the full selection labelling (estimate from the pilot: see below);
+- budget approval for the full selection labelling: pilot measured ≈ $0.0022 per labelled candidate (GLM-5.3-Flash) → ≈ $1.5–3 for ~600 selection candidates + questions, ≈ the same for the holdout;
 - sealed holdout preparation;
 - Mistral-Small-4 validation run (queue);
-- paired 95% correlation-difference intervals per E9.
+- paired 95% correlation-difference intervals per E9 on the primary group.
 
 ## Commands
 
@@ -59,8 +79,13 @@ python scripts/h9_label.py --pairs data/h9-pilot/pairs.jsonl \
 # lengths, layer sweep, correlations
 python scripts/h9_analyze_pilot.py --pairs data/h9-pilot/pairs.jsonl \
     --workdir reports/h9-pilot --judge glm --relabel-judge glm-relabel
+# document-count power estimate (primary group)
+python scripts/h9_power.py --workdir reports/h9-pilot
 ```
 
 ## Results
 
-(pilot numbers — filled after the runs complete)
+- Labelling: 88 pairs, 73 ok / 15 missing with reasons; GLM cost ≈ $0.19 total (main $0.150, relabel $0.035, smoke $0.003); zero unclassified errors; resumption verified across three interrupted runs.
+- Encoder verified: direct FP32 hidden-state agreement ≤ 1e-4; identical non-empty F1 ≈ 1; no silent truncation; legacy E3 re-checked.
+- Judge is stable (|ΔH| ≈ 0.006); short pairs show no GTE regression; primary group too small to select a layer — the decision is deferred to the full selection set.
+- `reports/h9-pilot/` holds labels, accounting, per-pair scores and the analysis JSON/rows.
