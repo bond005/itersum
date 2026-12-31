@@ -1,0 +1,13 @@
+{
+  "procedure": "mean raw F1 over random same-language sentence pairs",
+  "pairs": 100000,
+  "max_sentence_tokens": 40,
+  "seed": 42,
+  "mean_f1": [
+    0.23438985515852692,
+    0.7669230360782147
+  ],
+  "weights": "uniform",
+  "lang": "ru",
+  "layer": 1
+}
