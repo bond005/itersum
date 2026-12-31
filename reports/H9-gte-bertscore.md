@@ -2,7 +2,7 @@
 
 [Русский](H9-gte-bertscore_ru.md) · [Spec](specifications/H9-gte-bertscore.md) · [E2](specifications/E2-metrics.md) · [E3](specifications/E3-windows.md) · [E4](specifications/E4-ru-rescale.md) · [Plan](specifications/PLAN.md)
 
-**Status: study complete — negative result.** H9-D2 implemented and verified against the real model. Full protocol executed: selection (2 300 pairs, 2 145 valid labels, GLM-5.3-Flash), sealed holdout (1 180 pairs, labelled by both GLM-5.3-Flash and Mistral-Small-4), layer frozen at **L1** before the holdout evaluation (H9-D3 criterion, confirmed on the extended data), acceptance criteria applied per judge. **Verdict: GTE-L1 is not adopted; E2/E3 (RoSBERTa-L20 / RoBERTa-MNLI-L19) stay the default.** The result is negative with sufficient evidence (H9-D4). H9-D5 (dataset `bond005/bertscore-text-pairs`) and H9-D6 (idf/rescale) are implemented; the idf-variant evaluation on the frozen protocol is the remaining follow-up. Conclusions are limited to agreement with model judges; no human ratings are used.
+**Status: study complete — negative result for GTE; BGE-M3 is the new candidate.** H9-D2 implemented and verified. Full v3 protocol (H9-D8) executed: 1 917 structurally comparable pairs (1 080 sentence, 518 short summary, 319 long–long), labelled by Mistral-Small-4 (Simple Criteria Scoring, reference-based pseudo-human labels). **Verdict: BGE-M3 at layer 24 beats legacy on every domain and language** (holdout: EN long–long 0.869 vs 0.580; RU 0.686 vs 0.650; short summary EN 0.850 vs 0.592). GTE-L1 not adopted (v2 verdict unchanged). The v2 pooled negative result and the v3 reference-based result are reported separately. H9-D5 (dataset `bond005/bertscore-text-pairs`) and H9-D6 (idf: negative, uniform stays) are complete. Conclusions are limited to agreement with model judges; no human ratings are used.
 
 ## H9-D1. Protocol freeze (pilot scope)
 
@@ -38,6 +38,28 @@
 Selection set (2 300 pairs after the coverage extension; 2 145 valid GLM labels): primary-group (513–8 192) Pearson with H_GLM — RU: legacy 0.235, GTE-8192 L1 0.290, L2 0.298; EN: legacy 0.157, GTE-8192 L1 0.069, L11 0.327, L12 0.231 (GTE-512 L12 0.441). **Layer frozen: L1** (common layer, mean primary-group Pearson across languages 0.179 — maximum; ties unused), confirmed on the extended data and recorded before the holdout evaluation.
 
 F1 coverage: the judge H spans [0, 1] (RU 71% / EN 51% of pairs below 0.2; 12–13% above 0.8), while raw GTE-L1 F1 stays within [0.71, 1.0] — the metric compresses the scale even on adversarial non-paraphrases. Legacy models spread wider (RU RoSBERTa down to ≈0.62). This asymmetry is a finding about the metric configuration, not a sampling defect.
+
+## H9-D8. Results (v3, reference-based protocol)
+
+Selection (Pearson r with Q, best layer per language, domain `long–long`):
+
+| Language | GTE-8192 | BGE-M3-8192 | Legacy |
+|---|---|---|---|
+| RU | 0.812 (L4) | **0.846** (L24) | 0.789 |
+| EN | 0.804 (L0) | **0.906** (L24) | 0.632 |
+
+Holdout (frozen layers, per H9-D7):
+
+| Domain | Language | GTE-8192 | BGE-M3-8192 | Legacy |
+|---|---|---|---|---|
+| long–long | RU | 0.673 | **0.686** | 0.650 |
+| long–long | EN | 0.763 | **0.869** | 0.580 |
+| short summary | RU | 0.735 | **0.781** | 0.700 |
+| short summary | EN | 0.762 | **0.850** | 0.592 |
+| sentence | RU | 0.761 | **0.799** | 0.790 |
+| sentence | EN | 0.590 | **0.648** | 0.629 |
+
+**Verdict:** BGE-M3 at layer 24 is the strongest encoder across every domain and language. The F1 range of BGE-M3 on sentence pairs spans [0.44, 1.00] — much wider than GTE's [0.71, 1.00], resolving the scale-compression problem. Both the long-context and the encoder hypotheses are confirmed for BGE-M3; GTE remains non-competitive.
 
 ## H9-D4. Acceptance and decision — verdict: keep E2/E3
 
