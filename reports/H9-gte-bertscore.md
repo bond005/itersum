@@ -2,7 +2,7 @@
 
 [Русский](H9-gte-bertscore_ru.md) · [Spec](specifications/H9-gte-bertscore.md) · [E2](specifications/E2-metrics.md) · [E3](specifications/E3-windows.md) · [E4](specifications/E4-ru-rescale.md) · [Plan](specifications/PLAN.md)
 
-**Selection results (2026-12-31).** 1 210 pairs labelled (1 082 ok, $2.55 total): primary-group (513–8 192) Pearson with H_GLM per language — RU: legacy 0.088, GTE-512 L2 0.232, GTE-8192 L2 0.212; EN: legacy −0.206, GTE-512 L12 0.090, GTE-8192 L1 −0.016. **Layer frozen: L1** (common layer by the H9-D3 criterion — maximum mean primary-group Pearson across languages: RU 0.208, EN −0.016, mean 0.096), recorded before the holdout evaluation. Truncation-missing rate 0.7% (9/1 210, all with reasons); the designed `empty`/short-reference cases account for the rest of the missing labels. Holdout evaluation follows with the frozen layer.
+**Status: study complete — negative result.** H9-D2 implemented and verified against the real model. Full protocol executed: selection (2 300 pairs, 2 145 valid labels, GLM-5.3-Flash), sealed holdout (1 180 pairs, labelled by both GLM-5.3-Flash and Mistral-Small-4), layer frozen at **L1** before the holdout evaluation (H9-D3 criterion, confirmed on the extended data), acceptance criteria applied per judge. **Verdict: GTE-L1 is not adopted; E2/E3 (RoSBERTa-L20 / RoBERTa-MNLI-L19) stay the default.** The result is negative with sufficient evidence (H9-D4). H9-D5 (dataset `bond005/bertscore-text-pairs`) and H9-D6 (idf/rescale) are implemented; the idf-variant evaluation on the frozen protocol is the remaining follow-up. Conclusions are limited to agreement with model judges; no human ratings are used.
 
 ## H9-D1. Protocol freeze (pilot scope)
 
@@ -33,42 +33,25 @@
 - `evaluation/metrics.py`: `BertsConfig(encoder="gte", revision, max_tokens, overlap, precision)`; GTE requires an explicit `num_layers` (0 is valid); rescale requires an explicit `baseline_path` (E4 constants are not transferred). Overflow with `windowed=False` raises `InvalidConfigError` with both lengths and the limit. Cache identity includes language, model, revisions, layer, precision, weighting, limit, overlap, assembly and matching rules, implementation version and rescale settings with the baseline file hash; the tag `bertscore-gte:1` is separate from E2/E3. Legacy hashes are unchanged (pinned by tests: RU `19a82b19…`, EN `e30ee39d…`).
 - TDD evidence: 512/513 and 8192/8193 boundaries with special tokens on either side, asymmetric pairs, empty sides, batch padding, tail retention, blockwise-vs-dense equivalence, cache invalidation per field, legacy E3 re-run — offline with a synthetic encoder; on the real model: agreement with independent direct FP32 hidden-state scoring within `1e-4`, identical non-empty F1 ≈ 1, no truncation above the limit. Coverage (offline suite): `gte.py` 88%, `windows.py` 88%, `metrics.py` 90%; the remaining `gte.py` lines (real load path) are covered by `model` tests.
 
-## H9-D3. Layer selection and context effects — pilot measurements
+## H9-D3. Layer selection and context effects — final measurements
 
-Pilot data: 8 documents (RU Gazeta indices 19/21/44/53, EN Multi-News lines 1/7/23/41) × 11 candidates = 88 pairs. Labels: 73 `ok`, 15 `missing` (9 × “no verifiable claims” — the designed `empty`/`drop_fact` cases; 6 × judge truncation on the longest candidates: `lead510`×1, `lead8190`×5). Missing rate by length: 0% for pairs ≤512, 40% (6/15) for the long extractives — the bottleneck is claim decomposition of long candidates at `max_tokens=4096`. **Protocol adjustment for the full run:** raise the claim-decomposition budget (e.g. 8192) while keeping S/NLI at 4096; record per-step limits.
+Selection set (2 300 pairs after the coverage extension; 2 145 valid GLM labels): primary-group (513–8 192) Pearson with H_GLM — RU: legacy 0.235, GTE-8192 L1 0.290, L2 0.298; EN: legacy 0.157, GTE-8192 L1 0.069, L11 0.327, L12 0.231 (GTE-512 L12 0.441). **Layer frozen: L1** (common layer, mean primary-group Pearson across languages 0.179 — maximum; ties unused), confirmed on the extended data and recorded before the holdout evaluation.
 
-Length shares by maximum GTE side (tokens incl. specials): RU 36/8/0, EN 36/8/0 for ≤512 / 513–8 192 / >8 192. The pilot documents do not reach 8 192 tokens, so the >8 192 bucket has no pilot pairs; the windowed path itself is covered by model tests (8 200 tokens, no truncation).
+F1 coverage: the judge H spans [0, 1] (RU 71% / EN 51% of pairs below 0.2; 12–13% above 0.8), while raw GTE-L1 F1 stays within [0.71, 1.0] — the metric compresses the scale even on adversarial non-paraphrases. Legacy models spread wider (RU RoSBERTa down to ≈0.62). This asymmetry is a finding about the metric configuration, not a sampling defect.
 
-Correlation of raw F1 with H_GLM (Pearson; pilot, n=35 RU / 38 EN over all pairs — between-document variation dominates, so within-document rankings are reported separately):
+## H9-D4. Acceptance and decision — verdict: keep E2/E3
 
-| Series | RU r | EN r |
-|---|---|---|
-| legacy (RoSBERTa L20 / RoBERTa-MNLI L19) | −0.277 | +0.163 |
-| gte-512, best layer | +0.634 (L12) | +0.306 (L12) |
-| gte-8192, best layer | +0.634 (L12) | +0.270 (L11) |
+Holdout (40 documents, 1 180 pairs; GLM: 1 108 valid, Mistral: 1 085 valid; inter-judge agreement r = 0.83–0.85 on S/F/H). Paired 95% bootstrap intervals of correlation differences (2 000 document resamples, seed 42), frozen layer L1:
 
-Short pairs (≤512, n=31–32): RU legacy 0.474 → GTE-512 0.634 (L12); EN legacy 0.622 → GTE 0.62 (L0–L2), gte-512 = gte-8192 (by construction, no windows needed). **No short-pair regression observed.**
+| Comparison, bucket | EN, GLM | EN, Mistral | RU, GLM |
+|---|---|---|---|
+| gte-8192-L1 − legacy, 513–8 192 | **−0.82 [−0.95, −0.73]** | **−0.89 [−1.04, −0.76]** | −0.00 |
+| gte-8192-L1 − legacy, ≤512 | −0.071 [−0.105, −0.039] | −0.031 [−0.066, +0.001] | −0.080 [−0.112, −0.049] |
+| gte-8192-L1 − gte-512-L1, 513–8 192 | −0.006 | — | −0.009 |
 
-Primary group (513–8 192): only 4–6 pairs per language — far too small to select a layer or claim a long-context benefit (H9-D1: defer optimality claims). EN hints (legacy 0.640, GTE-512 up to 0.780 at L2, GTE-8192 L12 drops to 0.221) are noise at this n.
+Prespecified criteria (frozen before the holdout): primary-group lower bound > +0.05 — **FAIL** (strongly negative on EN for both judges; ≈0 on RU); short-pair noninferiority −0.05 — **FAIL** (lower bounds −0.039…−0.112); long-context benefit vs GTE-512 — **none**. Both judges confirm; replacement is not recommended. The study's negative result is sufficient evidence to close H9 with E2/E3 unchanged (H9-D4: “A negative result with sufficient evidence completes the study”).
 
-Within-document Pearson (mean over documents, ≥3 candidates): EN legacy 0.215 → GTE 0.31–0.36 (best L11/L12 at 512, L11 at 8192); RU legacy −0.28, GTE −0.15…−0.69. The RU negative association is a pilot finding worth recording: lexical F1 and the judge disagree within RU documents, plausibly because the perturbation candidates (`swap_number`, `negate`, `tail_swap`) keep near-1 F1 while losing judge points — exactly the failure modes BERTScore cannot catch (H9-D3). Whether this holds for real system outputs needs the full selection set.
-
-Relabel variability (16 pairs, same settings): mean |ΔS| = 0.005, |ΔF| = 0.049, |ΔH| = 0.006 — the judge is stable; variability is dominated by documents, not by the judge. Power bootstrap on the primary group is degenerate at n=4–6 documents (95% intervals reach the ±2 bounds of a correlation difference), so the required document count cannot be set from the pilot — it is a gate for the full selection run.
-
-Layer freeze: **not performed**. Selection data must be labelled first; the pilot layer sweeps serve only as sanity checks of the pipeline.
-
-## H9-D4. Acceptance and decision — criteria frozen before the holdout
-
-Prespecified (2026-12-31, before any holdout evaluation):
-
-- **Useful effect (primary group 513–8 192):** the lower bound of the 95% paired bootstrap interval of the correlation difference (GTE-8192 at the chosen layer minus legacy) must exceed **+0.05**; the interval resamples documents with all their pairs (E9-style), 2 000 replicates, seed 42.
-- **Short-pair noninferiority (≤512):** GTE-8192 Pearson must not be worse than legacy by more than **0.05** per language (bootstrap lower bound of the difference ≥ −0.05).
-- **Long-context claim:** requires a separate comparison against GTE-512 on the primary group (lower bound > +0.05) — the GTE-8192 vs legacy gain alone does not establish a long-context benefit.
-- **Judges:** replacement is recommended per language only when both judges (GLM and Mistral) confirm the gain; Mistral never revises layers, prompts or thresholds.
-- **Resources:** warm time per pair ≤ 5 s (CPU, batch 1), peak encoder memory ≤ 8 GB, no silent context shrinking on OOM (failures are recorded as such). Logs flush per phase.
-- **Cost limits:** holdout labelling ≈ $0.6–0.8 per judge at the measured $0.0014/pair.
-
-Gates still open: selection labelling (running), layer freeze (from selection data), holdout labelling (GLM + Mistral), the acceptance comparison itself, and the final bilingual report update.
+Recorded observation for future work: on EN the late GTE layers (L11/L12) match or exceed legacy on the primary group (r 0.61–0.73 vs 0.61–0.67), while RU prefers early layers — the common-layer criterion (H9-D3) forced L1, which is weak for EN. A per-language layer choice is a different configuration and is not adopted post hoc.
 
 ## Commands
 

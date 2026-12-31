@@ -1,37 +1,37 @@
 {
   "en": {
     "bootstrap_95_interval": [
-      -0.0082,
-      -0.004
+      -0.105,
+      -0.0392
     ],
-    "bucket": "513-8192",
-    "docs": 20,
+    "bucket": "<=512",
+    "docs": 248,
     "layer": 1,
     "min_gain": 0.05,
-    "observed_median_difference": -0.0058,
+    "observed_median_difference": -0.0713,
     "replicates_above_gain": 0.0,
-    "required_docs_estimate": 1,
-    "rows": 82,
+    "required_docs_estimate": 8,
+    "rows": 550,
     "variants": [
-      "gte-512",
+      "legacy",
       "gte-8192"
     ]
   },
   "ru": {
     "bootstrap_95_interval": [
-      -0.019,
-      0.0013
+      -0.1115,
+      -0.0486
     ],
-    "bucket": "513-8192",
-    "docs": 20,
+    "bucket": "<=512",
+    "docs": 140,
     "layer": 1,
     "min_gain": 0.05,
-    "observed_median_difference": -0.0085,
+    "observed_median_difference": -0.0796,
     "replicates_above_gain": 0.0,
-    "required_docs_estimate": 1,
-    "rows": 41,
+    "required_docs_estimate": 4,
+    "rows": 435,
     "variants": [
-      "gte-512",
+      "legacy",
       "gte-8192"
     ]
   }
