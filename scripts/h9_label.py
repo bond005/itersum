@@ -30,6 +30,12 @@ RATE_CACHED = 0.03 / 1_000_000
 RATE_OUTPUT = 0.50 / 1_000_000
 
 
+def _doc_bucket(doc_id: str, workers: int) -> int:
+    """Номер воркера по хешу идентификатора документа (стабильный)."""
+    digest = hashlib.sha256(doc_id.encode("utf-8")).digest()
+    return int(digest[0]) % workers
+
+
 def load_pairs(path: Path) -> list[dict[str, Any]]:
     return [
         json.loads(line)
@@ -84,11 +90,11 @@ def main() -> None:
     if args.workers > 1:
         # Партиционирование по документам: набор вопросов документа генерирует
         # ровно один воркер (кэш вопросов общий), результаты — пофайлово.
-        def doc_bucket(row: dict[str, Any]) -> int:
-            digest = hashlib.sha256(str(row["doc_id"]).encode("utf-8")).digest()
-            return int(digest[0]) % args.workers
-
-        pairs = [row for row in pairs if doc_bucket(row) == args.worker_index]
+        pairs = [
+            row
+            for row in pairs
+            if _doc_bucket(str(row["doc_id"]), args.workers) == args.worker_index
+        ]
     if args.limit:
         pairs = pairs[: args.limit]
 

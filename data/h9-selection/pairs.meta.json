@@ -1,0 +1,259 @@
+{
+  "builder": "scripts/h9_build_selection.py",
+  "en": {
+    "docs": 60,
+    "lines": [
+      {
+        "doc_tokens": 5088,
+        "line": 54
+      },
+      {
+        "doc_tokens": 1699,
+        "line": 181
+      },
+      {
+        "doc_tokens": 2065,
+        "line": 189
+      },
+      {
+        "doc_tokens": 1744,
+        "line": 207
+      },
+      {
+        "doc_tokens": 4758,
+        "line": 219
+      },
+      {
+        "doc_tokens": 3269,
+        "line": 294
+      },
+      {
+        "doc_tokens": 1677,
+        "line": 591
+      },
+      {
+        "doc_tokens": 2489,
+        "line": 623
+      },
+      {
+        "doc_tokens": 2027,
+        "line": 628
+      },
+      {
+        "doc_tokens": 4832,
+        "line": 643
+      },
+      {
+        "doc_tokens": 2675,
+        "line": 680
+      },
+      {
+        "doc_tokens": 2716,
+        "line": 682
+      },
+      {
+        "doc_tokens": 1668,
+        "line": 758
+      },
+      {
+        "doc_tokens": 2559,
+        "line": 941
+      },
+      {
+        "doc_tokens": 1542,
+        "line": 1052
+      },
+      {
+        "doc_tokens": 2610,
+        "line": 1070
+      },
+      {
+        "doc_tokens": 1872,
+        "line": 1331
+      },
+      {
+        "doc_tokens": 2927,
+        "line": 1429
+      },
+      {
+        "doc_tokens": 3735,
+        "line": 1452
+      },
+      {
+        "doc_tokens": 78422,
+        "line": 1463
+      },
+      {
+        "doc_tokens": 2110,
+        "line": 1485
+      },
+      {
+        "doc_tokens": 3621,
+        "line": 1537
+      },
+      {
+        "doc_tokens": 5226,
+        "line": 1601
+      },
+      {
+        "doc_tokens": 2645,
+        "line": 1729
+      },
+      {
+        "doc_tokens": 2570,
+        "line": 1792
+      },
+      {
+        "doc_tokens": 6483,
+        "line": 1807
+      },
+      {
+        "doc_tokens": 3758,
+        "line": 1809
+      },
+      {
+        "doc_tokens": 1845,
+        "line": 2187
+      },
+      {
+        "doc_tokens": 2168,
+        "line": 2211
+      },
+      {
+        "doc_tokens": 2770,
+        "line": 2236
+      },
+      {
+        "doc_tokens": 1883,
+        "line": 2329
+      },
+      {
+        "doc_tokens": 14947,
+        "line": 2479
+      },
+      {
+        "doc_tokens": 7023,
+        "line": 2736
+      },
+      {
+        "doc_tokens": 2753,
+        "line": 2751
+      },
+      {
+        "doc_tokens": 2759,
+        "line": 2755
+      },
+      {
+        "doc_tokens": 1881,
+        "line": 2926
+      },
+      {
+        "doc_tokens": 3060,
+        "line": 3281
+      },
+      {
+        "doc_tokens": 3337,
+        "line": 3550
+      },
+      {
+        "doc_tokens": 3875,
+        "line": 3551
+      },
+      {
+        "doc_tokens": 4444,
+        "line": 3662
+      },
+      {
+        "doc_tokens": 2223,
+        "line": 3837
+      },
+      {
+        "doc_tokens": 1532,
+        "line": 3842
+      },
+      {
+        "doc_tokens": 1614,
+        "line": 3914
+      },
+      {
+        "doc_tokens": 10049,
+        "line": 3929
+      },
+      {
+        "doc_tokens": 1707,
+        "line": 4174
+      },
+      {
+        "doc_tokens": 1801,
+        "line": 4246
+      },
+      {
+        "doc_tokens": 1688,
+        "line": 4414
+      },
+      {
+        "doc_tokens": 3935,
+        "line": 4567
+      },
+      {
+        "doc_tokens": 3434,
+        "line": 4588
+      },
+      {
+        "doc_tokens": 1562,
+        "line": 4688
+      },
+      {
+        "doc_tokens": 8434,
+        "line": 4761
+      },
+      {
+        "doc_tokens": 6827,
+        "line": 4811
+      },
+      {
+        "doc_tokens": 2161,
+        "line": 4836
+      },
+      {
+        "doc_tokens": 1918,
+        "line": 4840
+      },
+      {
+        "doc_tokens": 6258,
+        "line": 4949
+      },
+      {
+        "doc_tokens": 1986,
+        "line": 4977
+      },
+      {
+        "doc_tokens": 1980,
+        "line": 5252
+      },
+      {
+        "doc_tokens": 2133,
+        "line": 5258
+      },
+      {
+        "doc_tokens": 2915,
+        "line": 5271
+      },
+      {
+        "doc_tokens": 8827,
+        "line": 5540
+      }
+    ],
+    "min_doc_tokens": 1500,
+    "permission": "research use only; texts are not redistributed",
+    "source": "alexfabbri/multi_news (license 'other', research use only)"
+  },
+  "pairs": 1210,
+  "protocol": "pilot documents join the selection set: the pilot froze no decisions (H9-D1); selection/calibration/holdout stay disjoint",
+  "ru": {
+    "docs": 50,
+    "permission": "MIT; judge sees texts for inference only",
+    "source": "IlyaGusev/gazeta (MIT), data/gazeta_sample.jsonl"
+  },
+  "seed": 42
+}

@@ -1,0 +1,287 @@
+{
+  "count": 40,
+  "documents": [
+    {
+      "doc_id": "gazeta-h1999",
+      "doc_sha256": "14ffa2be283ea5ff9ea20abfa9a29c0180c53325b01fab09f034af1505f4d759",
+      "lang": "ru",
+      "ref_sha256": "789ef0a6285a36d217e292e7344d9f64775fe78bb1d1e672664f81b0dd285a37",
+      "source": "IlyaGusev/gazeta (MIT), row position 1999, beyond the selection sample (max index 1997)"
+    },
+    {
+      "doc_id": "gazeta-h2001",
+      "doc_sha256": "847312ea7b69d8e2e0eeeeaf75e1183e8cc28b9a73e26cbcc0bb88f16a5edee8",
+      "lang": "ru",
+      "ref_sha256": "81b199c931087512b7abc8826028853cd96761e3606e75ab6955848c9d2d979e",
+      "source": "IlyaGusev/gazeta (MIT), row position 2001, beyond the selection sample (max index 1997)"
+    },
+    {
+      "doc_id": "gazeta-h2002",
+      "doc_sha256": "b3180068c4e0219459b6053af6e07ed951c58c0b4915f3a68541fe8655aa06aa",
+      "lang": "ru",
+      "ref_sha256": "bd3b2ca97b65f070cc06f0bd02df8ba58fc2de53442aba5681afee21cf804cb3",
+      "source": "IlyaGusev/gazeta (MIT), row position 2002, beyond the selection sample (max index 1997)"
+    },
+    {
+      "doc_id": "gazeta-h2011",
+      "doc_sha256": "6dcf1180e0b7d1fb552c5880a01aa3b0496a66ec1f9133e46189849fc8f61f68",
+      "lang": "ru",
+      "ref_sha256": "d99db2c008f29bf59b84b73a3f2b6df4490b8cbf019a20d9c9d7071fa6a8066d",
+      "source": "IlyaGusev/gazeta (MIT), row position 2011, beyond the selection sample (max index 1997)"
+    },
+    {
+      "doc_id": "gazeta-h2014",
+      "doc_sha256": "b7e43a77a84cb0c397086a269af4b11a000cebf8c2d9bbbf2e5cdf2e9a3568e2",
+      "lang": "ru",
+      "ref_sha256": "049f79a6a0299035815d7f516ba0304f5b914eceae75aa7953b44e93c8f8bd37",
+      "source": "IlyaGusev/gazeta (MIT), row position 2014, beyond the selection sample (max index 1997)"
+    },
+    {
+      "doc_id": "gazeta-h2015",
+      "doc_sha256": "e902619b74c20990c6649eb62158abe35d5684f011f25d909645f222ee81402d",
+      "lang": "ru",
+      "ref_sha256": "0c9340c436aa35492ff81170bffde93e61a7f4cce927c60715770984f29093f6",
+      "source": "IlyaGusev/gazeta (MIT), row position 2015, beyond the selection sample (max index 1997)"
+    },
+    {
+      "doc_id": "gazeta-h2017",
+      "doc_sha256": "776d08eecedaba5a9eb76e8a28460e0543c55e959adfe6e960d43c7ab2af738e",
+      "lang": "ru",
+      "ref_sha256": "6564632a2b4231395d836932c9d01d576f642e8a4c77944eedaaa0eeec79b2a0",
+      "source": "IlyaGusev/gazeta (MIT), row position 2017, beyond the selection sample (max index 1997)"
+    },
+    {
+      "doc_id": "gazeta-h2021",
+      "doc_sha256": "c00d39b1538ac555941d7e9c697945eb67da2530fc6c11e85e9c764d27338a90",
+      "lang": "ru",
+      "ref_sha256": "ed40215d27748487624a6231b9b8472f9b6ff4e83723bcf0128242f2f6ffa9b6",
+      "source": "IlyaGusev/gazeta (MIT), row position 2021, beyond the selection sample (max index 1997)"
+    },
+    {
+      "doc_id": "gazeta-h2027",
+      "doc_sha256": "4034f1103be66661074974d7fd6f96377e1efbe2d0f7e169d4fef3a58da2203a",
+      "lang": "ru",
+      "ref_sha256": "47b5785812cb842bea611c73e56199c60c58dea65c80b1e9afdd87c7abcd05d2",
+      "source": "IlyaGusev/gazeta (MIT), row position 2027, beyond the selection sample (max index 1997)"
+    },
+    {
+      "doc_id": "gazeta-h2030",
+      "doc_sha256": "80f0b65db291ee2885240f5aee6c425744ca1aa8e9b2411c34dd838ebdb5f230",
+      "lang": "ru",
+      "ref_sha256": "54b8deb2f9f5592c4e0a1e50c9650dfe07f03db2ef5e87fe4b2cb657c85d483f",
+      "source": "IlyaGusev/gazeta (MIT), row position 2030, beyond the selection sample (max index 1997)"
+    },
+    {
+      "doc_id": "gazeta-h2031",
+      "doc_sha256": "f307eae38fcf2b873c78ff54d8fc95d3f8991bda21cf01a8a995ef0b522c2f00",
+      "lang": "ru",
+      "ref_sha256": "226eadd6f7db862b713b526a1a5149412043f075466fb4bb90dde2d710e3d079",
+      "source": "IlyaGusev/gazeta (MIT), row position 2031, beyond the selection sample (max index 1997)"
+    },
+    {
+      "doc_id": "gazeta-h2032",
+      "doc_sha256": "74156306b212bd514748b0c2dc1379e4b1f8ee6a1c9d14f2d798bc9702b3aa03",
+      "lang": "ru",
+      "ref_sha256": "27b5953b74bb634e808443256f59a523384e987252bcde5733c3824ddc8747a0",
+      "source": "IlyaGusev/gazeta (MIT), row position 2032, beyond the selection sample (max index 1997)"
+    },
+    {
+      "doc_id": "gazeta-h2035",
+      "doc_sha256": "f00c6f27df21e472303ceae5185f0281b60023f092926b6fa2091e397fbd4850",
+      "lang": "ru",
+      "ref_sha256": "abbea5b1376be401c55fe73ce126f0af13840514e4ab53e96ec73a7520ebf745",
+      "source": "IlyaGusev/gazeta (MIT), row position 2035, beyond the selection sample (max index 1997)"
+    },
+    {
+      "doc_id": "gazeta-h2036",
+      "doc_sha256": "2059d9a37e80a611dfaa33706b28fc1f2d25086938e4ba747b371f4373c768fe",
+      "lang": "ru",
+      "ref_sha256": "abbea5b1376be401c55fe73ce126f0af13840514e4ab53e96ec73a7520ebf745",
+      "source": "IlyaGusev/gazeta (MIT), row position 2036, beyond the selection sample (max index 1997)"
+    },
+    {
+      "doc_id": "gazeta-h2039",
+      "doc_sha256": "37901a84eb4fc633d43779001b2a95efc72b9e76bbf6ca3e55cb92bfd9732a57",
+      "lang": "ru",
+      "ref_sha256": "57951d54f89a69dd48d4641e38bd9bddc0b7b48b602a3ce476577d6679da4a58",
+      "source": "IlyaGusev/gazeta (MIT), row position 2039, beyond the selection sample (max index 1997)"
+    },
+    {
+      "doc_id": "gazeta-h2041",
+      "doc_sha256": "6fd96b005da5f3bed50e30e38a37b76e5347dbf89efb2445664a08097ed1a6c1",
+      "lang": "ru",
+      "ref_sha256": "eba3c3d544c49638ba6435c11c3ec253cee0b64eb6204eeeb63c9b35b3307125",
+      "source": "IlyaGusev/gazeta (MIT), row position 2041, beyond the selection sample (max index 1997)"
+    },
+    {
+      "doc_id": "gazeta-h2042",
+      "doc_sha256": "cf13727437e940ea2c1333277fc3eeecfab44f68868e3e35da1fdc5b0aaa029b",
+      "lang": "ru",
+      "ref_sha256": "a7be258b5e302fbf79b79b7895700ecb51e9e87de5cfff9ce93d06ade9770d8a",
+      "source": "IlyaGusev/gazeta (MIT), row position 2042, beyond the selection sample (max index 1997)"
+    },
+    {
+      "doc_id": "gazeta-h2043",
+      "doc_sha256": "ef92a60db6bf27d43b53e986410bee0484201af07f69944b157abaf5c0bef3a9",
+      "lang": "ru",
+      "ref_sha256": "ba9dfe73580c20dc671ed96273fa732ed6ac33f704580c95dd82d4dc7effbe3c",
+      "source": "IlyaGusev/gazeta (MIT), row position 2043, beyond the selection sample (max index 1997)"
+    },
+    {
+      "doc_id": "gazeta-h2044",
+      "doc_sha256": "e9d946c4e247adecc4ba1365f7f6134de1ebbb212d5e5384ef8220085c254077",
+      "lang": "ru",
+      "ref_sha256": "04e307d441691077854fea3213a926b10a5b84fee63ce5dabf3f735e18e5b76e",
+      "source": "IlyaGusev/gazeta (MIT), row position 2044, beyond the selection sample (max index 1997)"
+    },
+    {
+      "doc_id": "gazeta-h2045",
+      "doc_sha256": "e960404e2d37f966cff93dd3e8a4c820071343281f9e4d5d7aaf661d631e26e5",
+      "lang": "ru",
+      "ref_sha256": "126f3d1ec0f81fa32f178bff971e790757292de426cc0a0cfff0f1461f316c95",
+      "source": "IlyaGusev/gazeta (MIT), row position 2045, beyond the selection sample (max index 1997)"
+    },
+    {
+      "doc_id": "multinews-h184",
+      "doc_sha256": "ba0452b02f6d8edd4e55a191021f5c805de0c1be82f54d592d256255bd9bb4fb",
+      "lang": "en",
+      "ref_sha256": "e421f1b15357dcbe4c031405ac893cd8f3ab66ec94bd519f90c56fd27979407b",
+      "source": "alexfabbri/multi_news (research use only), line 184"
+    },
+    {
+      "doc_id": "multinews-h214",
+      "doc_sha256": "d50a904fdd3bb8c996c1e0cb7674d1c797f37226007f1c81292cc7a203790fec",
+      "lang": "en",
+      "ref_sha256": "c8459804f8ad740bd8f358557a7a6c452118ca9270529851c6b0d40b5a6e91e1",
+      "source": "alexfabbri/multi_news (research use only), line 214"
+    },
+    {
+      "doc_id": "multinews-h224",
+      "doc_sha256": "a8f2475e51d7b9e9bd9abfc7146ccc97de64946f9ee15fe051c055927ddaf8ce",
+      "lang": "en",
+      "ref_sha256": "7f09b34a8cf6ff38bb3ab7c440e5e1653508122262eaa6416f52d58ae7bb518a",
+      "source": "alexfabbri/multi_news (research use only), line 224"
+    },
+    {
+      "doc_id": "multinews-h601",
+      "doc_sha256": "13e9350ded7f1aa5c0ceb93296da5da3fea795c9123338d67f53de072f746c10",
+      "lang": "en",
+      "ref_sha256": "7802bd97f86a6a5a7e82a508bded28647a3218747c75eda126e759e5cea34eb7",
+      "source": "alexfabbri/multi_news (research use only), line 601"
+    },
+    {
+      "doc_id": "multinews-h637",
+      "doc_sha256": "9f0b5a57b105dc00bada912c8954e57be57d0e6765ffc63a178eb9c3388f10da",
+      "lang": "en",
+      "ref_sha256": "6e0542970e2b35aca314dfa65ab39d4a1344017df0cd7b990b0a2414a08db984",
+      "source": "alexfabbri/multi_news (research use only), line 637"
+    },
+    {
+      "doc_id": "multinews-h707",
+      "doc_sha256": "7cd8f0fbecc34406bd9c7348241285dca0e3f7ac7052e30210d6f564dca6c5bb",
+      "lang": "en",
+      "ref_sha256": "75e9cd0d34dea1a224f65014fabe568db4d6d5bbf090de2eecb7061e2a2f719a",
+      "source": "alexfabbri/multi_news (research use only), line 707"
+    },
+    {
+      "doc_id": "multinews-h778",
+      "doc_sha256": "fc99494db8e0c56507ff16dcc950cb5a4bf984bfbac5154909f4b1afb71e2d88",
+      "lang": "en",
+      "ref_sha256": "17809c9e8bb86e001cd351f44d5d7ac107c6558cc7af9856454b44a7e40644ae",
+      "source": "alexfabbri/multi_news (research use only), line 778"
+    },
+    {
+      "doc_id": "multinews-h960",
+      "doc_sha256": "bfe546c0ec7ffeb7e1ae02e1db99bfaeab7b63cae6f689f406639569f2b03e2a",
+      "lang": "en",
+      "ref_sha256": "27cb1184b91f746a2f3b5b42e6cc93f63979fd0c0ef59ee963595be57f06503a",
+      "source": "alexfabbri/multi_news (research use only), line 960"
+    },
+    {
+      "doc_id": "multinews-h1487",
+      "doc_sha256": "f76111cf9c94d8584bdd6d5bc7a437026a71cb6af230ad42c001903288c1bcfe",
+      "lang": "en",
+      "ref_sha256": "cdbfff2ad99c107f3ec598574bc86102c2b3098d15372694462857a4d655143b",
+      "source": "alexfabbri/multi_news (research use only), line 1487"
+    },
+    {
+      "doc_id": "multinews-h1514",
+      "doc_sha256": "12d897489f7ccfed38f0b344f6bb83d1a47e06b2e3bf2f678e5e703747714f89",
+      "lang": "en",
+      "ref_sha256": "f8809e45cf7608da2aaaedeaf702c551f05e89e2dd78b88923ce686e872b6460",
+      "source": "alexfabbri/multi_news (research use only), line 1514"
+    },
+    {
+      "doc_id": "multinews-h1632",
+      "doc_sha256": "ecc278de6a93d38ec8eed3e0037d72551be121a346c827a43ff4cb228afc8070",
+      "lang": "en",
+      "ref_sha256": "d709eb68888012c2520a75f99dad2d193a40f65dbda5b30228c3f3765a5c4eb4",
+      "source": "alexfabbri/multi_news (research use only), line 1632"
+    },
+    {
+      "doc_id": "multinews-h1831",
+      "doc_sha256": "7370defccc542571866c2470ca1175cc3b294a0db4eb9bebcf6387882bf566a2",
+      "lang": "en",
+      "ref_sha256": "222522d2cbdfa5f642e4a7f71f74d4f70db6c6e1875a8318db47db6c8401d3d7",
+      "source": "alexfabbri/multi_news (research use only), line 1831"
+    },
+    {
+      "doc_id": "multinews-h2803",
+      "doc_sha256": "e40b5d6229e9fad62306254f1d7b64df33301f8f2409def507d3e4d9a7b44670",
+      "lang": "en",
+      "ref_sha256": "00a140686f999778f63a7ed614239edc77f842fc0d652ec4564555bfdd40c905",
+      "source": "alexfabbri/multi_news (research use only), line 2803"
+    },
+    {
+      "doc_id": "multinews-h3618",
+      "doc_sha256": "f6b4de22f5115b1a74704aaf4282d27f9f4e9aa66a212b884491f30c087743f0",
+      "lang": "en",
+      "ref_sha256": "8db602772706a86d00e25a3aaf0973c0ef9d154f86acf9b15cf9b463f0f93c5d",
+      "source": "alexfabbri/multi_news (research use only), line 3618"
+    },
+    {
+      "doc_id": "multinews-h3909",
+      "doc_sha256": "2d3897987c4ab2a5cf096b6f93596687bdb418526251d49cfae271bffae17341",
+      "lang": "en",
+      "ref_sha256": "dc38414da454f0f7da69e9b7e1a82f6c77fe52909050241a41290405933b11b6",
+      "source": "alexfabbri/multi_news (research use only), line 3909"
+    },
+    {
+      "doc_id": "multinews-h4252",
+      "doc_sha256": "fc69a5bbda2c1d9e768b4765506ab94a07f3447b7814b99b3d68790c9b3a66e8",
+      "lang": "en",
+      "ref_sha256": "d591ab13a05bd3ca0a27d113cbdea7ab2b332d534d809df5772c4a80d4e96b0b",
+      "source": "alexfabbri/multi_news (research use only), line 4252"
+    },
+    {
+      "doc_id": "multinews-h4502",
+      "doc_sha256": "c418b2a569d718937ad2e310991fea471999905028d343db598ab482279868f7",
+      "lang": "en",
+      "ref_sha256": "f07193e1a5796be540bcecba60571577e71e0624fccfcfbe60ec12b578dec749",
+      "source": "alexfabbri/multi_news (research use only), line 4502"
+    },
+    {
+      "doc_id": "multinews-h4897",
+      "doc_sha256": "1f124b1cf54b1b2a99536d52774ee2c0f077428e52d117b16adbe6d06d5d2073",
+      "lang": "en",
+      "ref_sha256": "3d02ba13b35387fd56e7507eba6c2594ff3677c84fa95ef340ca8ba3cf53d7ba",
+      "source": "alexfabbri/multi_news (research use only), line 4897"
+    },
+    {
+      "doc_id": "multinews-h4921",
+      "doc_sha256": "865bb88d671dd1071d2c50980dea4a1e68584c75b2d056387cf18d897a42019d",
+      "lang": "en",
+      "ref_sha256": "368207b3de76544e4ea9881d41d34697a02cee7b3895a2812bc305054af6ceda",
+      "source": "alexfabbri/multi_news (research use only), line 4921"
+    },
+    {
+      "doc_id": "multinews-h4928",
+      "doc_sha256": "98d9177fb1431922a99f58c4aaf6d3a5625c35c56c370cfa436db2dd5f72d76a",
+      "lang": "en",
+      "ref_sha256": "8e9b966408052427d0afad9a61460f90b1aedaf6ed6aa65c961e1942089d80aa",
+      "source": "alexfabbri/multi_news (research use only), line 4928"
+    }
+  ],
+  "rule": "holdout stays unlabelled until the layer choice is frozen (H9-D1/D4); texts live outside Git",
+  "sealed": "2026-12-31"
+}

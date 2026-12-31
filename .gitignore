@@ -259,3 +259,9 @@ data/h9-pilot/multi_news_test.*
 reports/h9-pilot/cache/
 reports/h9-pilot/berts-cache/
 reports/h9-pilot/*.log
+
+# H9 holdout and selection: raw texts are research-use-only (Multi-News) or
+# reproducible (Gazeta); manifests with hashes stay in Git.
+data/h9-selection/pairs.jsonl
+data/h9-holdout/holdout.jsonl
+data/h9-holdout/gazeta-rows.json
