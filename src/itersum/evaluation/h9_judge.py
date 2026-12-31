@@ -41,7 +41,7 @@ H9_MISTRAL_MODEL = "mistral-small-4"
 _LANGUAGES = ("en", "ru")
 _ATOMICITY = ("low", "high")
 _COVERAGE = ("low", "high")
-_EFFORTS = ("low", "high", "max")
+_EFFORTS = ("none", "low", "high", "max")
 
 
 class JudgeError(RuntimeError):

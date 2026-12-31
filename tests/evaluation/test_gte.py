@@ -36,7 +36,7 @@ class FakeTokenizer:
         self.words: list[str] = []
         self.cls_token_id = 0
         self.sep_token_id = 1
-        self.pad_token_id = 2
+        self.pad_token_id: int | None = 2
 
     def _id(self, word: str) -> int:
         if word not in self.vocab:
@@ -188,10 +188,7 @@ class SlowTokenizer(FakeTokenizer):
     """Медленный токенизатор без build_inputs_with_special_tokens (как
     настоящий XLMRobertaTokenizer GTE — H9-D2 fallback)."""
 
-    def __getattr__(self, name: str) -> Any:
-        if name == "build_inputs_with_special_tokens":
-            raise AttributeError(name)
-        return super().__getattr__(name)
+    build_inputs_with_special_tokens = None  # type: ignore[assignment]
 
 
 def test_slow_tokenizer_specials_and_encode_fallback() -> None:

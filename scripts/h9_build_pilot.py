@@ -185,6 +185,8 @@ def build_candidates(
                 "lang": lang,
                 "cand_id": builder_id,
                 "system": builder_id,
+                "document": document,
+                "reference": reference,
                 "candidate": candidate,
                 "cand_sha256": sha256_text(candidate),
                 "doc_sha256": sha256_text(document),

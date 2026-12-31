@@ -18,18 +18,11 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import sys
 import time
 from pathlib import Path
 from typing import Any
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-
-from itersum.evaluation.h9_judge import (  # noqa: E402
-    JudgeSettings,
-    load_ragas_prompts,
-    make_labeler,
-)
+from itersum.evaluation.h9_judge import JudgeSettings, load_ragas_prompts, make_labeler
 
 RATE_INPUT = 0.15 / 1_000_000
 RATE_CACHED = 0.03 / 1_000_000

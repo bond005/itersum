@@ -1,0 +1,13 @@
+{
+  "attempts": 5,
+  "cached": 0,
+  "completion_tokens": 2407,
+  "cost_usd_est": 0.0027,
+  "elapsed_seconds": 39.0,
+  "errors": 0,
+  "judge": "glm-smoke",
+  "missing": 0,
+  "model": "glm-5.3-flash",
+  "pairs": 1,
+  "prompt_tokens": 9714
+}
