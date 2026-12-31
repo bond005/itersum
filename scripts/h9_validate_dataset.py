@@ -20,7 +20,6 @@ SCHEMA_COLUMNS = [
     "split",
     "source_dataset",
     "license",
-    "public",
     "cand_id",
     "generator",
     "document",
@@ -70,7 +69,6 @@ def validate(dataset_dir: Path) -> list[str]:
         return ["no parquet files found"]
     seen_keys: set[tuple[str, str, str]] = set()
     for parquet, rows in groups:
-        config = parquet.parent.name
         for row in rows:
             key = (str(row["doc_id"]), str(row["cand_id"]), str(row["split"]))
             if key in seen_keys:
@@ -78,34 +76,25 @@ def validate(dataset_dir: Path) -> list[str]:
             seen_keys.add(key)
             if set(row.keys()) != set(SCHEMA_COLUMNS):
                 errors.append(
-                f"{parquet.name}: unexpected columns "
-                f"{set(row.keys()) ^ set(SCHEMA_COLUMNS)}"
-            )
-            if config == "restricted":
-                if any(
-                    (row.get(column) or "").strip()
-                    for column in ("document", "reference", "candidate")
-                ):
-                    errors.append(f"{parquet.name}: restricted row {key} contains texts")
-            else:
-                if row.get("license") != "MIT":
-                    errors.append(
-                    f"{parquet.name}: public row {key} "
+                    f"{parquet.name}: unexpected columns "
+                    f"{set(row.keys()) ^ set(SCHEMA_COLUMNS)}"
+                )
+            if row.get("license") != "MIT":
+                errors.append(
+                    f"{parquet.name}: non-MIT row {key} "
                     f"with license {row.get('license')}"
                 )
-                for column in ("document", "reference", "candidate"):
-                    text = str(row.get(column) or "")
-                    digest = sha256_text(text)
-                    hash_column = {
-                        "document": "doc_sha256",
-                        "reference": "ref_sha256",
-                        "candidate": "cand_sha256",
-                    }[column]
-                    expected = row.get(hash_column)
-                    if expected is not None and digest != expected:
-                        errors.append(f"{parquet.name}: hash mismatch for {key} {column}")
-                if row.get("public") is not True:
-                    errors.append(f"{parquet.name}: public row {key} marked private")
+            for column in ("document", "reference", "candidate"):
+                text = str(row.get(column) or "")
+                digest = sha256_text(text)
+                hash_column = {
+                    "document": "doc_sha256",
+                    "reference": "ref_sha256",
+                    "candidate": "cand_sha256",
+                }[column]
+                expected = row.get(hash_column)
+                if expected is not None and digest != expected:
+                    errors.append(f"{parquet.name}: hash mismatch for {key} {column}")
             if row.get("lang") not in ("ru", "en"):
                 errors.append(f"{parquet.name}: bad lang {row.get('lang')}")
             if row.get("split") not in ("selection", "holdout"):
@@ -125,7 +114,7 @@ def validate(dataset_dir: Path) -> list[str]:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--dataset", default="data/h9-dataset/bertscore-pairs")
+    parser.add_argument("--dataset", default="data/h9-dataset/bertscore-text-pairs")
     args = parser.parse_args()
     errors = validate(Path(args.dataset))
     if errors:

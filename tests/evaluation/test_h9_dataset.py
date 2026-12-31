@@ -109,14 +109,12 @@ def test_collect_rows_joins_and_splits(tmp_path: Path) -> None:
         },
         {},
     )
-    assert len(rows) == 3
+    # multinews-строки исключаются из релиза (не-MIT) — остаются 2 строки
+    assert len(rows) == 2
     gazeta = next(row for row in rows if row["doc_id"] == "gazeta-19")
-    assert gazeta["public"] is True and gazeta["split"] == "selection"
+    assert gazeta["split"] == "selection"
     assert gazeta["h"] == 1.0 and gazeta["s_mistral"] is None
-    multinews = next(row for row in rows if row["doc_id"] == "multinews-1")
-    assert multinews["public"] is False
-    assert multinews["document"] is None  # restricted — без текстов
-    assert multinews["cand_sha256"]  # но хеши остаются
+    assert all(row["doc_id"] != "multinews-1" for row in rows)
     enpara = next(row for row in rows if row["doc_id"] == "enpara-2")
     assert enpara["split"] == "holdout"
     assert enpara["h_mistral"] == pytest.approx(2 / 3)
@@ -156,29 +154,27 @@ def test_write_and_validate_roundtrip(tmp_path: Path) -> None:
     assert validate(output) == []
 
 
-def test_validate_catches_restricted_text_leak(tmp_path: Path) -> None:
+def test_non_mit_rows_excluded_from_build(tmp_path: Path) -> None:
+    """Строки Multi-News/PAWS/QQP не попадают в релиз вообще (решение владельца)."""
     pairs = tmp_path / "h9-selection" / "pairs.jsonl"
     pairs.parent.mkdir(parents=True)
     pairs.write_text(
         json.dumps(_pair("multinews-1", "r", "A book on the table."), ensure_ascii=False)
+        + "\n"
+        + json.dumps(_pair("quora-1", "para", "How do I read comments?"), ensure_ascii=False)
+        + "\n"
+        + json.dumps(_pair("gazeta-19", "r", "Книга на столе."), ensure_ascii=False)
         + "\n",
         encoding="utf-8",
     )
     rows = collect_rows(
         [pairs], {"glm": {}, "mistral": {}}, {(tmp_path / "h9-selection"): {}}
     )
+    assert [row["doc_id"] for row in rows] == ["gazeta-19"]
     output = tmp_path / "dataset"
     write_dataset(rows, output)
-    # подделать restricted-строку: вписать текст напрямую в parquet
-    import pandas as pd  # type: ignore[import-untyped]
-
-    parquet = output / "restricted" / "selection-00000-of-00001.parquet"
-    frame = pd.read_parquet(parquet)
-    frame["candidate"] = "leaked text"
-    frame.to_parquet(parquet, index=False)
-    errors = validate(output)
-    assert any("restricted" in error and "texts" in error for error in errors)
-    assert any("checksum" in error for error in errors)  # хеш файла тоже поехал
+    assert not (output / "restricted").exists()
+    assert validate(output) == []
 
 
 def test_validate_catches_hash_mismatch(tmp_path: Path) -> None:
@@ -193,7 +189,7 @@ def test_validate_catches_hash_mismatch(tmp_path: Path) -> None:
     )
     output = tmp_path / "dataset"
     write_dataset(rows, output)
-    import pandas as pd
+    import pandas as pd  # type: ignore[import-untyped]
 
     parquet = output / "ru" / "selection-00000-of-00001.parquet"
     frame = pd.read_parquet(parquet)

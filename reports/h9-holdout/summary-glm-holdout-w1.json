@@ -1,13 +1,13 @@
 {
-  "attempts": 502,
-  "cached": 120,
-  "completion_tokens": 89589,
-  "cost_usd_est": 0.115,
-  "elapsed_seconds": 1740.7,
+  "attempts": 164,
+  "cached": 251,
+  "completion_tokens": 6972,
+  "cost_usd_est": 0.015,
+  "elapsed_seconds": 257.5,
   "errors": 0,
   "judge": "glm-holdout",
-  "missing": 11,
+  "missing": 16,
   "model": "glm-5.3-flash",
-  "pairs": 251,
-  "prompt_tokens": 468257
+  "pairs": 290,
+  "prompt_tokens": 76439
 }

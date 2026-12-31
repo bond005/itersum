@@ -6,7 +6,7 @@
 Публикуемые тексты — только MIT-источники; строки с ограниченной лицензией
 (Multi-News, PAWS, QQP) попадают в конфиг ``restricted`` БЕЗ текстов.
 
-Выход: data/h9-dataset/bertscore-pairs/{ru,en,restricted}/*.parquet,
+Выход: data/h9-dataset/bertscore-text-pairs/{ru,en,restricted}/*.parquet,
 checksums.sha256 и README.md (карточка, EN — README_ru.md дополняется
 отдельно). Запускать после финального анализа выборки и контрольной.
 """
@@ -56,7 +56,6 @@ SCHEMA_COLUMNS = [
     "split",
     "source_dataset",
     "license",
-    "public",
     "cand_id",
     "generator",
     "document",
@@ -144,6 +143,7 @@ def collect_rows(
     f1_sets: dict[Path, dict[tuple[str, str], dict[str, float]]],
 ) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
+    dropped = 0
     seen: set[tuple[str, str, str]] = set()
     for pairs_file in pairs_files:
         split = "selection" if "selection" in str(pairs_file) else "holdout"
@@ -161,6 +161,9 @@ def collect_rows(
             if source is None:
                 raise ValueError(f"no source rule for doc_id {doc_id!r}")
             source_dataset, license_name, public = source
+            if not public:
+                dropped += 1
+                continue
             key = (doc_id, cand_id)
             glm = label_sets["glm"].get(key, {})
             mistral = label_sets["mistral"].get(key, {})
@@ -172,12 +175,11 @@ def collect_rows(
                     "split": split,
                     "source_dataset": source_dataset,
                     "license": license_name,
-                    "public": public,
                     "cand_id": cand_id,
                     "generator": pair.get("system", cand_id),
-                    "document": pair["document"] if public else None,
-                    "reference": pair["reference"] if public else None,
-                    "candidate": pair["candidate"] if public else None,
+                    "document": pair["document"],
+                    "reference": pair["reference"],
+                    "candidate": pair["candidate"],
                     "doc_sha256": pair["doc_sha256"],
                     "ref_sha256": pair["ref_sha256"],
                     "cand_sha256": pair["cand_sha256"],
@@ -200,6 +202,8 @@ def collect_rows(
                     "f1_gte8192_L": f1.get("f1_gte8192_L"),
                 }
             )
+    if dropped:
+        print(f"dropped {dropped} non-MIT rows (not in the release)")
     return rows
 
 
@@ -211,11 +215,10 @@ def write_dataset(rows: list[dict[str, Any]], output_dir: Path) -> None:
     checksums: list[str] = []
     groups: dict[tuple[str, str], list[dict[str, Any]]] = {}
     for row in rows:
-        config = "restricted" if not row["public"] else row["lang"]
-        groups.setdefault((config, row["split"]), []).append(row)
-    for (config, split), group in sorted(groups.items()):
+        groups.setdefault((row["lang"], row["split"]), []).append(row)
+    for (lang, split), group in sorted(groups.items()):
         table = pa.Table.from_pylist(group, schema=None)
-        path = output_dir / config / f"{split}-00000-of-00001.parquet"
+        path = output_dir / lang / f"{split}-00000-of-00001.parquet"
         path.parent.mkdir(parents=True, exist_ok=True)
         pq.write_table(table, path)
         digest = hashlib.sha256(path.read_bytes()).hexdigest()
@@ -231,7 +234,7 @@ def main() -> None:
     parser.add_argument("--holdout-pairs", default="data/h9-holdout/pairs.jsonl")
     parser.add_argument("--selection-workdir", default="reports/h9-selection")
     parser.add_argument("--holdout-workdir", default="reports/h9-holdout")
-    parser.add_argument("--output", default="data/h9-dataset/bertscore-pairs")
+    parser.add_argument("--output", default="data/h9-dataset/bertscore-text-pairs")
     args = parser.parse_args()
 
     label_sets = {

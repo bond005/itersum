@@ -1,13 +1,13 @@
 {
-  "attempts": 514,
-  "cached": 121,
-  "completion_tokens": 73838,
-  "cost_usd_est": 0.1054,
-  "elapsed_seconds": 965.2,
+  "attempts": 180,
+  "cached": 255,
+  "completion_tokens": 10279,
+  "cost_usd_est": 0.0185,
+  "elapsed_seconds": 135.8,
   "errors": 0,
   "judge": "mistral",
-  "missing": 13,
+  "missing": 19,
   "model": "mistral-small-4",
-  "pairs": 255,
-  "prompt_tokens": 456758
+  "pairs": 297,
+  "prompt_tokens": 89262
 }
