@@ -125,10 +125,11 @@ class WindowedEncoder:
         return hidden
 
     def encode_ids_layers(self, batch_ids: Sequence[Sequence[int]]) -> list[Any]:
-        """Все слои (0..12) за один проход — для свипа выбора слоя (H9-D3).
+        """Все скрытые состояния за один проход — для свипа выбора слоя (H9-D3).
 
-        Один forward с ``output_hidden_states=True``; возвращается список из
-        13 тензоров ``(batch, max_len, dim)`` в fp32.
+        Один forward с ``output_hidden_states=True``; возвращается список
+        тензоров ``(batch, max_len, dim)`` в fp32: индекс 0 — выход
+        эмбеддингов, далее — слои (у GTE их 12, у BGE-M3 — 24).
         """
         torch = _load_torch()
         padded, mask = self._pad(batch_ids)
@@ -136,10 +137,10 @@ class WindowedEncoder:
             output = self.model(
                 input_ids=padded, attention_mask=mask, output_hidden_states=True
             )
-        hidden = output.hidden_states[: GTE_NUM_LAYERS + 1]
+        hidden = list(output.hidden_states)
         if self.config.precision == "fp32":
             hidden = [layer.float() for layer in hidden]
-        return list(hidden)
+        return hidden
 
     def encode(
         self, texts: Sequence[str]

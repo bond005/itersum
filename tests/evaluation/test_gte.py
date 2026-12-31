@@ -347,7 +347,9 @@ def test_real_bge_encoder_contract() -> None:
     assert vectors[0].dtype == torch.float32
     assert not vectors[0].requires_grad
     assert encoder.special_token_count == 2
-    assert encoder.model.config.max_position_embeddings == 8192
+    # фактический конфиг BGE-M3: 8194 позиции (карточка заявляет 8192);
+    # оконный лимит H9 остаётся консервативным — 8192.
+    assert encoder.model.config.max_position_embeddings == 8194
     assert encoder.model.config.name_or_path == BGE_MODEL
     # все 25 слоёв доступны
     layers = encoder.encode_ids_layers(

@@ -386,15 +386,16 @@ def windowed_gte_match_layers(
     block_rows: int = 4096,
     idf: Mapping[int, float] | None = None,
 ) -> dict[int, tuple[float, float, float]]:
-    """Сырые (P, R, F1) для ВСЕХ слоёв 0..12 за один проход модели (H9-D3).
+    """Сырые (P, R, F1) для ВСЕХ слоёв за один проход модели (H9-D3).
 
     Планирование окон и кодирование выполняются один раз; скрытые состояния
     всех слоёв берутся из одного forward (``GteEncoder.encode_ids_layers``),
-    затем для каждого слоя — жадный матчинг с блочными максимумами. Правила
-    те же, что у ``windowed_gte_match``.
+    затем для каждого слоя — жадный матчинг с блочными максимумами. Число
+    слоёв определяется энкодером (GTE — 0..12, BGE-M3 — 0..24). Правила те
+    же, что у ``windowed_gte_match``.
     """
     if not candidate or not reference:
-        return {layer: (0.0, 0.0, 0.0) for layer in range(GTE_NUM_LAYERS + 1)}
+        return {}
     tokenizer = getattr(encoder, "tokenizer", None)
     if tokenizer is None:
         raise InvalidConfigError(
@@ -419,7 +420,7 @@ def windowed_gte_match_layers(
     candidate_ids = list(safe_token_ids(tokenizer, candidate))
     reference_ids = list(safe_token_ids(tokenizer, reference))
     if not candidate_ids or not reference_ids:
-        return {layer: (0.0, 0.0, 0.0) for layer in range(GTE_NUM_LAYERS + 1)}
+        return {}
 
     stride = chunk - overlap
     candidate_spans = _chunk_spans(len(candidate_ids), chunk, stride)
@@ -440,7 +441,7 @@ def windowed_gte_match_layers(
     candidate_weights = _content_weights(candidate_ids, candidate_plan, idf)
     reference_weights = _content_weights(reference_ids, reference_plan, idf)
     result: dict[int, tuple[float, float, float]] = {}
-    for layer in range(GTE_NUM_LAYERS + 1):
+    for layer in range(len(candidate_layers)):
         candidate_rows = torch.stack(
             [
                 candidate_layers[layer][chunk_index, row]

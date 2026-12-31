@@ -324,6 +324,9 @@ def test_gte_short_pair_agrees_with_direct_hidden_state_scoring() -> None:
 
     ids = encoder.tokenizer(candidate, add_special_tokens=True, return_tensors="pt")
     ref_ids = encoder.tokenizer(reference, add_special_tokens=True, return_tensors="pt")
+    device = encoder.device
+    ids = {key: value.to(device) for key, value in ids.items()}
+    ref_ids = {key: value.to(device) for key, value in ref_ids.items()}
     with torch.inference_mode():
         cand_out = encoder.model(**ids, output_hidden_states=True)
         ref_out = encoder.model(**ref_ids, output_hidden_states=True)
