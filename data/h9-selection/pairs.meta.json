@@ -248,6 +248,69 @@
     "permission": "research use only; texts are not redistributed",
     "source": "alexfabbri/multi_news (license 'other', research use only)"
   },
+  "h9_v2_extension": {
+    "builders": [
+      "unrelated",
+      "shuffle",
+      "mix",
+      "paraphrase",
+      "antonym"
+    ],
+    "generator": {
+      "endpoint": "http://127.0.0.1:18213/v1",
+      "max_tokens": 512,
+      "model": "qwen3-8b",
+      "note": "Qwen3-8B served on Cascade (job 140648) — not a judge; generated texts are frozen with hashes",
+      "seed": 42,
+      "temperature": 0.4
+    },
+    "purpose": "F1 coverage: iteration 1 had all F1 in [0.81, 1.0]",
+    "workdir": "reports/h9-selection"
+  },
+  "h9_v2_paraphrase_subset": {
+    "mapping": {
+      "C_npara": "curated non-paraphrase (lexically close, different meaning)",
+      "C_para": "paraphrase of the same unit",
+      "C_unrel": "paraphrase of another unit (unrelated)",
+      "D": "original text",
+      "R": "original text"
+    },
+    "non_paraphrase_sources": [
+      {
+        "dataset": "merionum/ru_paraphraser",
+        "lang": "ru",
+        "license": "MIT",
+        "rule": "class='-1' (не-парафраз); seed 43",
+        "units": 60
+      },
+      {
+        "dataset": "google-research-datasets/paws",
+        "lang": "en",
+        "license": "other (research use)",
+        "rule": "label=0 (не-парафраз, высокое лексическое перекрытие); seed 43",
+        "units": 60
+      }
+    ],
+    "permission": "MIT / research-use; judge sees texts for inference only",
+    "purpose": "F1 coverage with human-authored pairs incl. adversarial non-paraphrases; short (<=512) bucket only — does not affect the primary-group layer choice (H9-D3)",
+    "seed": 42,
+    "sources": [
+      {
+        "dataset": "merionum/ru_paraphraser",
+        "lang": "ru",
+        "license": "MIT",
+        "rule": "class='1' (парафраз); deterministic sample seed 42",
+        "units": 60
+      },
+      {
+        "dataset": "concretejungles/cola-paraphrased",
+        "lang": "en",
+        "license": "MIT",
+        "rule": "label=1 (грамматическая приемлемость парафраза, не парафразность); seed 42",
+        "units": 60
+      }
+    ]
+  },
   "pairs": 1210,
   "protocol": "pilot documents join the selection set: the pilot froze no decisions (H9-D1); selection/calibration/holdout stay disjoint",
   "ru": {

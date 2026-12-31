@@ -1,0 +1,1 @@
+{"cacheable": true, "cand_id": "tail_swap", "doc_id": "multinews-h1831", "f": 0.7857142857142857, "h": 0.14012738853503184, "judge": "glm-holdout", "n_claims": 14, "n_questions": 101, "reason": null, "s": 0.07692307692307693, "settings_hash": "279a14dba07075e652a13f3459bbcc48bc0a8605345feac6a6d0b28ecf7e516f", "status": "ok"}
