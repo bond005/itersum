@@ -24,7 +24,6 @@ from typing import Any, Protocol
 
 from itersum.evaluation.h9_judge import (
     AttemptRecord,
-    ChatClient,
     JudgeSettings,
 )
 
@@ -133,7 +132,6 @@ class QLabelCache:
     def put(self, key: str, label: QLabel) -> None:
         if not label.cacheable:
             return
-        import contextlib
 
         self.cache_dir.mkdir(parents=True, exist_ok=True)
         target = self.cache_dir / f"{key}.json"
@@ -204,9 +202,12 @@ class SimpleCriteriaLabeler:
             user_input=USER_INPUT, response=candidate, reference=reference
         )
         text = self.prompt.to_string(prompt_input)
-        raw = self.client.complete(text)
-        try:
-            output = self.prompt.output_model.model_validate_json(extract_json(raw))
-        except Exception as error:
-            raise RuntimeError(f"parse: {type(error).__name__}") from error
-        return int(output.score), str(output.reason)
+        last_error: RuntimeError | None = None
+        for _ in range(2):
+            raw = self.client.complete(text)
+            try:
+                output = self.prompt.output_model.model_validate_json(extract_json(raw))
+                return int(output.score), str(output.reason)
+            except Exception as error:
+                last_error = RuntimeError(f"parse: {type(error).__name__}")
+        raise last_error  # type: ignore[misc]
