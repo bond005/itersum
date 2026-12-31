@@ -430,11 +430,9 @@ def _cache_put(cache: Path | None, key: str, value: float) -> None:
     target = cache / f"{key}.json"
     temporary = cache / f".{key}.{os.getpid()}.tmp"
     temporary.write_text(json.dumps({"value": value}), encoding="utf-8")
-    try:
+    # конкурентный процесс мог уже записать это значение (общий кэш)
+    with contextlib.suppress(FileNotFoundError):
         os.replace(temporary, target)
-    except FileNotFoundError:
-        # конкурентный процесс уже записал это значение (общий кэш)
-        pass
 
 
 # -- pair normalization (E2-D1) --
