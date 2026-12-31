@@ -50,7 +50,10 @@ class FakeChatClient:
     calls: list[str]
     attempts: list[Any] = field(default_factory=list)
 
-    def complete(self, prompt_text: str) -> str:
+    def complete(
+        self, prompt_text: str, max_tokens: int | None = None,
+        reasoning_effort: str | None = None,
+    ) -> str:
         for marker, response in self.responses.items():
             if marker in prompt_text:
                 self.calls.append(marker)
@@ -156,11 +159,16 @@ def test_transient_failure_not_cached(tmp_path: Any) -> None:
             super().__init__(canned(), calls)
             self.failures = 1
 
-        def complete(self, prompt_text: str) -> str:
+        def complete(
+        self, prompt_text: str, max_tokens: int | None = None,
+        reasoning_effort: str | None = None,
+    ) -> str:
             if self.failures > 0 and "judge the faithfulness" in prompt_text:
                 self.failures -= 1
                 raise JudgeError("transient")
-            return super().complete(prompt_text)
+            return super().complete(
+                prompt_text, max_tokens=max_tokens, reasoning_effort=reasoning_effort
+            )
 
     labeler = H9Labeler(
         make_settings(),
@@ -217,11 +225,13 @@ def test_unparseable_answer_missing(tmp_path: Any) -> None:
 def test_settings_identity_excludes_api_key_and_changes_per_field() -> None:
     base = make_settings()
     reference = base.identity_hash()
+    from dataclasses import replace as dc_replace
+
     variants = [
-        JudgeSettings(**{**base.__dict__, "model": "other"}),
-        JudgeSettings(**{**base.__dict__, "temperature": 0.7}),
-        JudgeSettings(**{**base.__dict__, "reasoning_effort": "max"}),
-        JudgeSettings(**{**base.__dict__, "api_key": "another-secret"}),
+        dc_replace(base, model="other"),
+        dc_replace(base, temperature=0.7),
+        dc_replace(base, reasoning_effort="max"),
+        dc_replace(base, api_key="another-secret"),
     ]
     hashes = {reference}
     for variant in variants:
@@ -231,12 +241,83 @@ def test_settings_identity_excludes_api_key_and_changes_per_field() -> None:
 
 def test_settings_reject_bad_values() -> None:
     base = make_settings()
+    from dataclasses import replace as dc_replace
+
     with pytest.raises(InvalidConfigError, match="reasoning_effort"):
-        JudgeSettings(**{**base.__dict__, "reasoning_effort": "extreme"})
+        dc_replace(base, reasoning_effort="extreme")
     with pytest.raises(InvalidConfigError, match="atomicity"):
-        JudgeSettings(**{**base.__dict__, "atomicity": "middle"})
+        dc_replace(base, atomicity="middle")
     with pytest.raises(InvalidConfigError, match="prompts_hash"):
-        JudgeSettings(**{**base.__dict__, "prompts_hash": ""})
+        dc_replace(base, prompts_hash="")
+    with pytest.raises(InvalidConfigError, match="claim_max_tokens"):
+        dc_replace(base, claim_max_tokens=0)
+
+
+def test_claim_budget_defaults_and_identity() -> None:
+    base = make_settings()
+    assert base.claim_budget() == 4096  # None → max_tokens
+    # явное значение меняет identity; None сохраняет пилотную идентичность
+    from dataclasses import replace as dc_replace2
+
+    explicit = dc_replace2(base, claim_max_tokens=8192)
+    assert explicit.claim_budget() == 8192
+    assert explicit.identity_hash() != base.identity_hash()
+    with_none = dc_replace2(base, claim_max_tokens=None)
+    assert with_none.identity_hash() == base.identity_hash()
+
+
+def test_per_call_max_tokens_passed_to_backend(monkeypatch: pytest.MonkeyPatch) -> None:
+    settings = make_settings()
+    client, backend = make_client(settings, monkeypatch)
+    backend.respond(FakeResponse("ok"))
+    backend.respond(FakeResponse("ok"))
+    client.complete("prompt", max_tokens=8192)
+    assert backend.calls[0]["max_tokens"] == 8192
+    client.complete("prompt")
+    assert backend.calls[-1]["max_tokens"] == 4096
+
+
+def test_claim_decomposition_uses_claim_budget(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Any
+) -> None:
+    """Декомпозиция утверждений идёт с отдельным лимитом (пилотная
+    корректировка протокола: длинные ответы усекались при 4096)."""
+    from dataclasses import replace as dc_replace3
+
+    settings = dc_replace3(
+        make_settings(), claim_max_tokens=8192, claim_reasoning_effort="low"
+    )
+    seen: list[tuple[str, int | None, str | None]] = []
+
+    class RecordingClient:
+        attempts: list[Any] = []
+
+        def complete(
+            self,
+            prompt_text: str,
+            max_tokens: int | None = None,
+            reasoning_effort: str | None = None,
+        ) -> str:
+            seen.append((prompt_text[:60], max_tokens, reasoning_effort))
+            for marker, response in canned().items():
+                if marker in prompt_text:
+                    return response
+            raise AssertionError(prompt_text[:120])
+
+    labeler = H9Labeler(
+        settings,
+        RecordingClient(),
+        make_prompts(),
+        LabelCache(tmp_path / "labels", "glm"),
+        QuestionCache(tmp_path / "questions"),
+    )
+    labeler.label("d1", "Apple Inc. was founded in 1976.", "c1", "Founded in 1976.")
+    claims_call = next(item for item in seen if "Decompose" in item[0])
+    nli_call = next(item for item in seen if "faithfulness" in item[0])
+    assert claims_call[1] == 8192  # отдельный бюджет декомпозиции
+    assert claims_call[2] == "low"  # отдельное усилие ризонинга
+    assert nli_call[1] is None  # остальные шаги — общий лимит
+    assert nli_call[2] is None
 
 
 def test_settings_require_prompts_hash() -> None:

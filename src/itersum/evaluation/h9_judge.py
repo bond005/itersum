@@ -87,6 +87,13 @@ class JudgeSettings:
     model_revision: str = ""
     temperature: float = 0.0
     max_tokens: int = 4096
+    # H9-D1a (пилотная корректировка): декомпозиция утверждений длинных
+    # ответов усекалась при 4096; для неё — отдельный, больший бюджет.
+    # None = как max_tokens (идентичность настроек пилота сохраняется).
+    claim_max_tokens: int | None = None
+    # Неотключаемый ризонинг GLM-5.3-Flash делит max_tokens с ответом;
+    # отдельный шаг может получать отдельное усилие (None = общее).
+    claim_reasoning_effort: str | None = None
     seed: int | None = None
     thinking: bool = True
     reasoning_effort: str = "high"
@@ -113,30 +120,60 @@ class JudgeSettings:
             raise InvalidConfigError(
                 "prompts_hash is required — compute it with prompts_identity()"
             )
+        if self.claim_max_tokens is not None and self.claim_max_tokens <= 0:
+            raise InvalidConfigError(
+                f"claim_max_tokens: {self.claim_max_tokens}; expected positive"
+            )
+        if (
+            self.claim_reasoning_effort is not None
+            and self.claim_reasoning_effort not in _EFFORTS
+        ):
+            raise InvalidConfigError(
+                f"claim_reasoning_effort: {self.claim_reasoning_effort!r}; "
+                f"expected {_EFFORTS}"
+            )
+
+    def claim_budget(self) -> int:
+        """Бюджет декомпозиции утверждений: отдельное значение или общий."""
+        return self.claim_max_tokens if self.claim_max_tokens is not None else self.max_tokens
+
+    def claim_effort(self) -> str:
+        """Усилие ризонинга шага декомпозиции: отдельное значение или общее."""
+        return (
+            self.claim_reasoning_effort
+            if self.claim_reasoning_effort is not None
+            else self.reasoning_effort
+        )
 
     def identity_hash(self) -> str:
-        """sha256 канонических настроек без секретов (ключ кэша разметки)."""
-        payload = json.dumps(
-            {
-                "endpoint": self.endpoint,
-                "model": self.model,
-                "model_revision": self.model_revision,
-                "temperature": self.temperature,
-                "max_tokens": self.max_tokens,
-                "seed": self.seed,
-                "thinking": self.thinking,
-                "reasoning_effort": self.reasoning_effort,
-                "language": self.language,
-                "atomicity": self.atomicity,
-                "coverage": self.coverage,
-                "ragas_version": self.ragas_version,
-                "prompts_hash": self.prompts_hash,
-                "max_attempts": self.max_attempts,
-            },
-            ensure_ascii=False,
-            sort_keys=True,
-        )
-        return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+        """sha256 канонических настроек без секретов (ключ кэша разметки).
+
+        ``claim_max_tokens`` входит в payload только когда задан явно —
+        иначе JSON совпадает с настройками пилота и его кэш переиспользуется.
+        """
+        payload: dict[str, Any] = {
+            "endpoint": self.endpoint,
+            "model": self.model,
+            "model_revision": self.model_revision,
+            "temperature": self.temperature,
+            "max_tokens": self.max_tokens,
+            "seed": self.seed,
+            "thinking": self.thinking,
+            "reasoning_effort": self.reasoning_effort,
+            "language": self.language,
+            "atomicity": self.atomicity,
+            "coverage": self.coverage,
+            "ragas_version": self.ragas_version,
+            "prompts_hash": self.prompts_hash,
+            "max_attempts": self.max_attempts,
+        }
+        if self.claim_max_tokens is not None:
+            payload["claim_max_tokens"] = self.claim_max_tokens
+        if self.claim_reasoning_effort is not None:
+            payload["claim_reasoning_effort"] = self.claim_reasoning_effort
+        return hashlib.sha256(
+            json.dumps(payload, ensure_ascii=False, sort_keys=True).encode("utf-8")
+        ).hexdigest()
 
 
 def _prompt_source_dump(prompt: Any) -> str:
@@ -261,13 +298,25 @@ class ChatClient:
     attempts: list[AttemptRecord] = field(default_factory=list)
     _client: Any = field(default=None, init=False, repr=False)
 
-    def complete(self, prompt_text: str) -> str:
-        """Один успешный ответ судьи; ``JudgeError`` иначе (повторы учтены)."""
+    def complete(
+        self,
+        prompt_text: str,
+        max_tokens: int | None = None,
+        reasoning_effort: str | None = None,
+    ) -> str:
+        """Один успешный ответ судьи; ``JudgeError`` иначе (повторы учтены).
+
+        ``max_tokens``/``reasoning_effort`` переопределяют настройки для
+        одного вызова (H9-D1a: отдельные бюджет и усилие шага декомпозиции;
+        ризонинг GLM-5.3-Flash неотключаем и делит лимит с ответом).
+        """
         last_error: JudgeError | None = None
         for attempt in range(1, self.settings.max_attempts + 1):
             start = time.monotonic()
             try:
-                content, record = self._send(prompt_text, attempt)
+                content, record = self._send(
+                    prompt_text, attempt, max_tokens, reasoning_effort
+                )
                 self.attempts.append(
                     dataclasses_replace(record, seconds=time.monotonic() - start)
                 )
@@ -291,7 +340,13 @@ class ChatClient:
                 time.sleep(min(2.0 ** (attempt - 1), 10.0) + 0.5 * attempt)
         raise last_error  # type: ignore[misc]
 
-    def _send(self, prompt_text: str, attempt: int) -> tuple[str, AttemptRecord]:
+    def _send(
+        self,
+        prompt_text: str,
+        attempt: int,
+        max_tokens: int | None = None,
+        reasoning_effort: str | None = None,
+    ) -> tuple[str, AttemptRecord]:
         client = self._get_client()
         import openai
 
@@ -300,9 +355,13 @@ class ChatClient:
                 model=self.settings.model,
                 messages=[{"role": "user", "content": prompt_text}],
                 temperature=self.settings.temperature,
-                max_tokens=self.settings.max_tokens,
+                max_tokens=max_tokens
+                if max_tokens is not None
+                else self.settings.max_tokens,
                 seed=self.settings.seed,
-                reasoning_effort=self.settings.reasoning_effort,
+                reasoning_effort=reasoning_effort
+                if reasoning_effort is not None
+                else self.settings.reasoning_effort,
                 extra_body={"thinking": {"type": "enabled"}}
                 if self.settings.thinking
                 else None,
@@ -350,7 +409,12 @@ class JudgeClient(Protocol):
 
     attempts: list[AttemptRecord]
 
-    def complete(self, prompt_text: str) -> str: ...
+    def complete(
+        self,
+        prompt_text: str,
+        max_tokens: int | None = None,
+        reasoning_effort: str | None = None,
+    ) -> str: ...
 
 
 def dataclasses_replace(value: Any, **changes: Any) -> Any:
@@ -606,7 +670,10 @@ class H9Labeler:
         self, document: str, candidate: str
     ) -> tuple[float, int]:
         claims = self._generate(
-            self.claim_decomposition, self._claim_input(candidate)
+            self.claim_decomposition,
+            self._claim_input(candidate),
+            max_tokens=self.settings.claim_budget(),
+            reasoning_effort=self.settings.claim_effort(),
         )
         claim_list = list(claims.claims)
         if not claim_list:
@@ -622,20 +689,29 @@ class H9Labeler:
         supported = sum(1 for item in statement_list if bool(item.verdict))
         return supported / len(claim_list), len(claim_list)
 
-    def _generate(self, prompt: Any, prompt_input: Any) -> Any:
+    def _generate(
+        self,
+        prompt: Any,
+        prompt_input: Any,
+        max_tokens: int | None = None,
+        reasoning_effort: str | None = None,
+    ) -> Any:
         """Рендер Ragas-промпта, вызов судьи, парсинг по схеме (H9-D1a).
 
         Парсинг повторяет Ragas 0.4.4: ``extract_json`` (ragas.prompt.utils) и
         валидация по выходной pydantic-схеме промпта. Ошибки парсинга
         регенерируются один раз (ограниченные повторы); сетевые повторы —
-        внутри ``ChatClient.complete``.
+        внутри ``ChatClient.complete``. ``max_tokens``/``reasoning_effort`` —
+        лимит и усилие конкретного шага.
         """
         from ragas.prompt.utils import extract_json
 
         text = prompt.to_string(prompt_input)
         last_failure: JudgeParseFailure | None = None
         for _ in range(2):
-            raw = self.client.complete(text)
+            raw = self.client.complete(
+                text, max_tokens=max_tokens, reasoning_effort=reasoning_effort
+            )
             try:
                 return prompt.output_model.model_validate_json(extract_json(raw))
             except Exception as error:

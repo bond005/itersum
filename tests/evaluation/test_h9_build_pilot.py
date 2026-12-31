@@ -2,20 +2,12 @@
 
 from __future__ import annotations
 
-import importlib.util
 import random
 from pathlib import Path
 
 import pytest
 
-# Сценарии загружаются по пути (конвенция tests/evaluation): mypy видит их
-# как отдельный модуль без дублирования имени.
-_SPEC = importlib.util.spec_from_file_location(
-    "h9_build_pilot_under_test", "scripts/h9_build_pilot.py"
-)
-assert _SPEC is not None and _SPEC.loader is not None
-_BUILD = importlib.util.module_from_spec(_SPEC)
-_SPEC.loader.exec_module(_BUILD)
+from itersum.evaluation import h9_pairs as _BUILD
 
 RANDOM_SEED = _BUILD.RANDOM_SEED
 build_candidates = _BUILD.build_candidates
@@ -78,9 +70,7 @@ def test_lead_and_random_extractive() -> None:
 
 
 def build_random_sentences_checked(rng: random.Random) -> str:
-    from typing import cast
-
-    return cast(str, _BUILD.build_random_sentences(EN_DOC, "en", 2, rng))
+    return _BUILD.build_random_sentences(EN_DOC, "en", 2, rng)
 
 
 def test_drop_fact_drops_one_sentence() -> None:
@@ -127,13 +117,21 @@ def test_empty_candidate() -> None:
 
 
 def test_ru_document_loading_raises_on_missing_index(tmp_path: Path) -> None:
+    import importlib.util
     import json
+
+    spec = importlib.util.spec_from_file_location(
+        "h9_build_pilot_script", "scripts/h9_build_pilot.py"
+    )
+    assert spec is not None and spec.loader is not None
+    script = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(script)
 
     sample = tmp_path / "gazeta.jsonl"
     sample.write_text(
         json.dumps({"index": 5, "text": "t", "summary": "s"}, ensure_ascii=False) + "\n",
         encoding="utf-8",
     )
-    _BUILD.load_ru_documents(sample, [5])  # существующий индекс загружается
+    script.load_ru_documents(sample, [5])  # существующий индекс загружается
     with pytest.raises(ValueError, match="not found"):
-        _BUILD.load_ru_documents(sample, [7])
+        script.load_ru_documents(sample, [7])

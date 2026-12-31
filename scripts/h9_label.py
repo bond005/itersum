@@ -16,6 +16,7 @@ $0.50/1M output.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import time
@@ -65,9 +66,14 @@ def main() -> None:
     parser.add_argument("--model", default="glm-5.3-flash")
     parser.add_argument("--effort", default="high")
     parser.add_argument("--max-tokens", type=int, default=4096)
+    # H9-D1a: бюджет декомпозиции утверждений (ризонинг GLM делит лимит с
+    # ответом и не отключается; длинные ответы усекались при 4096).
+    parser.add_argument("--claim-max-tokens", type=int, default=16384)
     parser.add_argument("--max-attempts", type=int, default=3)
     parser.add_argument("--temperature", type=float, default=0.0)
     parser.add_argument("--limit", type=int, default=0, help="0 = all pairs")
+    parser.add_argument("--workers", type=int, default=1)
+    parser.add_argument("--worker-index", type=int, default=0)
     args = parser.parse_args()
 
     api_key = os.environ.get("ZAI_API_KEY", "")
@@ -75,6 +81,14 @@ def main() -> None:
         raise SystemExit("ZAI_API_KEY is not set")
 
     pairs = load_pairs(Path(args.pairs))
+    if args.workers > 1:
+        # Партиционирование по документам: набор вопросов документа генерирует
+        # ровно один воркер (кэш вопросов общий), результаты — пофайлово.
+        def doc_bucket(row: dict[str, Any]) -> int:
+            digest = hashlib.sha256(str(row["doc_id"]).encode("utf-8")).digest()
+            return int(digest[0]) % args.workers
+
+        pairs = [row for row in pairs if doc_bucket(row) == args.worker_index]
     if args.limit:
         pairs = pairs[: args.limit]
 
@@ -85,6 +99,7 @@ def main() -> None:
         model=args.model,
         temperature=args.temperature,
         max_tokens=args.max_tokens,
+        claim_max_tokens=args.claim_max_tokens,
         reasoning_effort=args.effort,
         prompts_hash=identity,
         max_attempts=args.max_attempts,
@@ -95,8 +110,9 @@ def main() -> None:
     )
     estimate_cost(pairs, labeler)
 
-    results_path = workdir / f"labels-{args.judge}.jsonl"
-    accounting_path = workdir / f"accounting-{args.judge}.jsonl"
+    worker_tag = "" if args.workers == 1 else f"-w{args.worker_index}"
+    results_path = workdir / f"labels-{args.judge}{worker_tag}.jsonl"
+    accounting_path = workdir / f"accounting-{args.judge}{worker_tag}.jsonl"
     workdir.mkdir(parents=True, exist_ok=True)
     # Возобновление: строки, уже записанные в результаты, не пишутся повторно
     # (файл дополняется; кэш сам пропускает оплаченные оценки).
@@ -181,7 +197,7 @@ def main() -> None:
     }
     results_handle.close()
     accounting_handle.close()
-    (workdir / f"summary-{args.judge}.json").write_text(
+    (workdir / f"summary-{args.judge}{worker_tag}.json").write_text(
         json.dumps(summary, ensure_ascii=False, indent=2, sort_keys=True), encoding="utf-8"
     )
     print(f"done: {json.dumps(summary, ensure_ascii=False)}", flush=True)
