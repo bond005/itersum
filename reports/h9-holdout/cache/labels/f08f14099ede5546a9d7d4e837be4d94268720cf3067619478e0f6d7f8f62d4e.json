@@ -1,0 +1,1 @@
+{"cacheable": true, "cand_id": "shuffle", "doc_id": "gazeta-h2021", "f": 1.0, "h": 0.7466666666666666, "judge": "glm-holdout", "n_claims": 28, "n_questions": 47, "reason": null, "s": 0.5957446808510638, "settings_hash": "279a14dba07075e652a13f3459bbcc48bc0a8605345feac6a6d0b28ecf7e516f", "status": "ok"}

@@ -1,0 +1,1 @@
+{"cacheable": true, "cand_id": "paraphrase", "doc_id": "multinews-181", "f": 0.8461538461538461, "h": 0.1788617886178862, "judge": "glm-sel", "n_claims": 13, "n_questions": 20, "reason": null, "s": 0.1, "settings_hash": "279a14dba07075e652a13f3459bbcc48bc0a8605345feac6a6d0b28ecf7e516f", "status": "ok"}

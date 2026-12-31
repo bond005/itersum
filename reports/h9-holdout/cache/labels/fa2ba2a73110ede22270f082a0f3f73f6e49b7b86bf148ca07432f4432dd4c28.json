@@ -1,0 +1,1 @@
+{"cacheable": true, "cand_id": "antonym", "doc_id": "gazeta-h2015", "f": 0.375, "h": 0.22222222222222218, "judge": "glm-holdout", "n_claims": 8, "n_questions": 38, "reason": null, "s": 0.15789473684210525, "settings_hash": "279a14dba07075e652a13f3459bbcc48bc0a8605345feac6a6d0b28ecf7e516f", "status": "ok"}

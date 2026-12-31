@@ -323,6 +323,13 @@
         "license": "other (research use)",
         "rule": "label=0 (не-парафраз, высокое лексическое перекрытие); seed 43",
         "units": 60
+      },
+      {
+        "dataset": "sentence-transformers/quora-duplicates",
+        "lang": "en",
+        "license": "QQP terms (research use)",
+        "rule": "label=0 (не-дубликаты вопросов); seed 43",
+        "units": 60
       }
     ],
     "permission": "MIT / research-use; judge sees texts for inference only",
@@ -341,6 +348,13 @@
         "lang": "en",
         "license": "MIT",
         "rule": "label=1 (грамматическая приемлемость парафраза, не парафразность); seed 42",
+        "units": 60
+      },
+      {
+        "dataset": "sentence-transformers/quora-duplicates",
+        "lang": "en",
+        "license": "QQP terms (research use)",
+        "rule": "label=1 (дубликаты вопросов); seed 42",
         "units": 60
       }
     ]

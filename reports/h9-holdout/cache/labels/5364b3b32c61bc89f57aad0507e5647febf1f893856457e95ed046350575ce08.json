@@ -1,0 +1,1 @@
+{"cacheable": true, "cand_id": "antonym", "doc_id": "multinews-h1831", "f": 0.36363636363636365, "h": 0.0995850622406639, "judge": "glm-holdout", "n_claims": 11, "n_questions": 101, "reason": null, "s": 0.057692307692307696, "settings_hash": "279a14dba07075e652a13f3459bbcc48bc0a8605345feac6a6d0b28ecf7e516f", "status": "ok"}

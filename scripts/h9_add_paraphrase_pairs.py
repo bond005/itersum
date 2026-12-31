@@ -31,12 +31,15 @@ def sha256_text(text: str) -> str:
 
 
 def fetch_units(
-    dataset: str, lang: str, parquet_path: Path, exclude: set[str] | None = None
+    dataset: str,
+    lang: str,
+    parquet_path: Path,
+    exclude: set[str] | None = None,
+    columns: tuple[str, str] = ("original_text", "text"),
 ) -> list[dict[str, str]]:
     """Детерминированная выборка единиц (оригинал, парафраз) из локального
-    parquet. ``exclude`` — хеши текстов, которых нельзя брать (пересечение
-    с выборкой для holdout)."""
-    import pandas as pd
+    parquet. ``exclude`` — хеши текстов, которых нельзя брать (holdout)."""
+    import pandas as pd  # type: ignore[import-untyped]
 
     frame = pd.read_parquet(parquet_path)
     units: list[dict[str, str]] = []
@@ -48,7 +51,7 @@ def fetch_units(
         else:
             if int(row.get("label", 0)) != 1:
                 continue
-            original, paraphrase = str(row["original_text"]), str(row["text"])
+            original, paraphrase = str(row[columns[0]]), str(row[columns[1]])
         if not original.strip() or not paraphrase.strip():
             continue
         if exclude is not None and (
@@ -63,10 +66,14 @@ def fetch_units(
 
 
 def fetch_non_paraphrases(
-    dataset: str, lang: str, parquet_path: Path, exclude: set[str] | None = None
+    dataset: str,
+    lang: str,
+    parquet_path: Path,
+    exclude: set[str] | None = None,
+    columns: tuple[str, str] = ("sentence1", "sentence2"),
 ) -> list[dict[str, str]]:
     """Курируемые НЕ-парафразы (лексически близкие, разные по смыслу).
-    RU: class='-1'; EN (PAWS): label=0. ``exclude`` — как в fetch_units."""
+    RU: class='-1'; EN (PAWS/QQP): label=0. ``exclude`` — как в fetch_units."""
     import pandas as pd
 
     frame = pd.read_parquet(parquet_path)
@@ -79,7 +86,7 @@ def fetch_non_paraphrases(
         else:
             if int(row.get("label", 0)) != 0:
                 continue
-            original, distant = str(row["sentence1"]), str(row["sentence2"])
+            original, distant = str(row[columns[0]]), str(row[columns[1]])
         if not original.strip() or not distant.strip():
             continue
         if exclude is not None and (
@@ -106,6 +113,9 @@ def main() -> None:
     )
     parser.add_argument("--en-paws", default="/tmp/opencode/h9/paws.parquet")
     parser.add_argument(
+        "--en-quora", default="/tmp/opencode/h9/quora-class.parquet"
+    )
+    parser.add_argument(
         "--exclude-pairs",
         default=None,
         help="файл пар, тексты которых нельзя брать (holdout vs выборка)",
@@ -131,15 +141,28 @@ def main() -> None:
         )
     }
     sources = [
-        ("merionum/ru_paraphraser", "ru", "rupara", Path(args.ru_parquet)),
-        ("concretejungles/cola-paraphrased", "en", "enpara", Path(args.en_parquet)),
+        ("merionum/ru_paraphraser", "ru", "rupara", Path(args.ru_parquet), ("text_1", "text_2")),
+        (
+            "concretejungles/cola-paraphrased",
+            "en",
+            "enpara",
+            Path(args.en_parquet),
+            ("original_text", "text"),
+        ),
+        (
+            "sentence-transformers/quora-duplicates",
+            "en",
+            "quora",
+            Path(args.en_quora),
+            ("sentence1", "sentence2"),
+        ),
     ]
     added = 0
     holdout_mode = exclude_hashes is not None
     with pairs_file.open("a", encoding="utf-8") as handle:
-        for dataset, lang, prefix, parquet_path in sources:
+        for dataset, lang, prefix, parquet_path, columns in sources:
             print(f"loading {dataset} from {parquet_path}", flush=True)
-            units = fetch_units(dataset, lang, parquet_path, exclude_hashes)
+            units = fetch_units(dataset, lang, parquet_path, exclude_hashes, columns)
             prefix = f"{prefix}h" if holdout_mode else prefix
             for index, unit in enumerate(units):
                 rows = [
@@ -169,14 +192,29 @@ def main() -> None:
 
     # -- курируемые не-парафразы (лексически близкие, разные по смыслу) -------
     non_para_sources = [
-        ("merionum/ru_paraphraser", "ru", "rupara", Path(args.ru_parquet)),
-        ("google-research-datasets/paws", "en", "enpara", Path(args.en_paws)),
+        ("merionum/ru_paraphraser", "ru", "rupara", Path(args.ru_parquet), ("text_1", "text_2")),
+        (
+            "google-research-datasets/paws",
+            "en",
+            "enpara",
+            Path(args.en_paws),
+            ("sentence1", "sentence2"),
+        ),
+        (
+            "sentence-transformers/quora-duplicates",
+            "en",
+            "quora",
+            Path(args.en_quora),
+            ("sentence1", "sentence2"),
+        ),
     ]
     added_npara = 0
     with pairs_file.open("a", encoding="utf-8") as handle:
-        for dataset, lang, prefix, parquet_path in non_para_sources:
+        for dataset, lang, prefix, parquet_path, columns in non_para_sources:
             print(f"loading non-paraphrases from {parquet_path}", flush=True)
-            units = fetch_non_paraphrases(dataset, lang, parquet_path, exclude_hashes)
+            units = fetch_non_paraphrases(
+                dataset, lang, parquet_path, exclude_hashes, columns
+            )
             prefix = f"{prefix}h" if holdout_mode else prefix
             for index, unit in enumerate(units):
                 doc_id = f"{prefix}n-{index}"
@@ -221,6 +259,13 @@ def main() -> None:
                         "не парафразность); seed 42"
                     ),
                 },
+                {
+                    "dataset": "sentence-transformers/quora-duplicates",
+                    "license": "QQP terms (research use)",
+                    "lang": "en",
+                    "units": UNITS_PER_LANG,
+                    "rule": "label=1 (дубликаты вопросов); seed 42",
+                },
             ],
             "non_paraphrase_sources": [
                 {
@@ -236,6 +281,13 @@ def main() -> None:
                     "lang": "en",
                     "units": UNITS_PER_LANG,
                     "rule": "label=0 (не-парафраз, высокое лексическое перекрытие); seed 43",
+                },
+                {
+                    "dataset": "sentence-transformers/quora-duplicates",
+                    "license": "QQP terms (research use)",
+                    "lang": "en",
+                    "units": UNITS_PER_LANG,
+                    "rule": "label=0 (не-дубликаты вопросов); seed 43",
                 },
             ],
             "mapping": {
