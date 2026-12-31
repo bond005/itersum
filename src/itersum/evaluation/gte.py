@@ -61,11 +61,14 @@ class GteEncoderConfig:
     ``layer`` — номер слоя скрытых состояний: 0 — выход эмбеддингов,
     1..12 — слои трансформера. ``precision="fp32"`` — единственный
     поддерживаемый режим (расчёт совпадения должен воспроизводиться).
+    ``device`` — устройство вычислений (не входит в кэш-идентичность:
+    fp32-значения от устройства не зависят).
     """
 
     revision: str = GTE_REVISION
     layer: int = 12
     precision: str = "fp32"
+    device: str = "cpu"
 
 
 class WindowedEncoder:
@@ -82,6 +85,16 @@ class WindowedEncoder:
         self.model = model
         self.tokenizer = tokenizer
         self.config = config
+
+    @property
+    def device(self) -> str:
+        """Устройство тензоров модели (для создания батчей на нём же)."""
+        parameters = getattr(self.model, "parameters", None)
+        if parameters is not None:
+            parameter = next(parameters(), None)
+            if parameter is not None:
+                return str(parameter.device)
+        return self.config.device
 
     @property
     def special_token_count(self) -> int:
@@ -171,11 +184,15 @@ class WindowedEncoder:
             raise InvalidConfigError("GTE tokenizer has no pad token")
         width = max(len(row) for row in batch_ids)
         padded = torch.full(
-            (len(batch_ids), width), pad_id, dtype=torch.long
+            (len(batch_ids), width), pad_id, dtype=torch.long, device=self.device
         )
-        mask = torch.zeros((len(batch_ids), width), dtype=torch.long)
+        mask = torch.zeros(
+            (len(batch_ids), width), dtype=torch.long, device=self.device
+        )
         for index, row in enumerate(batch_ids):
-            padded[index, : len(row)] = torch.as_tensor(row, dtype=torch.long)
+            padded[index, : len(row)] = torch.as_tensor(
+                row, dtype=torch.long, device=self.device
+            )
             mask[index, : len(row)] = 1
         return padded, mask
 
@@ -196,11 +213,18 @@ def _load_new_model() -> Any:
     return NewModel
 
 
+def _default_device() -> str:
+    """GPU при наличии, иначе CPU (значения fp32 от устройства не зависят)."""
+    torch = _load_torch()
+    return "cuda" if torch.cuda.is_available() else "cpu"
+
+
 def load_gte_encoder(
     revision: str = GTE_REVISION,
     layer: int = 12,
     precision: str = "fp32",
     model_name: str = GTE_MODEL,
+    device: str | None = None,
 ) -> WindowedEncoder:
     """Загрузить закреплённую ревизию GTE-энкодера (лениво, `[eval]`).
 
@@ -225,8 +249,12 @@ def load_gte_encoder(
     )
     model.eval()
     _repair_non_persistent_buffers(model, torch)
+    model.to(device if device is not None else _default_device())
     tokenizer = _load_tokenizer_class().from_pretrained(model_name, revision=revision)
-    config = GteEncoderConfig(revision=revision, layer=layer, precision=precision)
+    config = GteEncoderConfig(
+        revision=revision, layer=layer, precision=precision,
+        device=device or _default_device(),
+    )
     return WindowedEncoder(model, tokenizer, config)
 
 
@@ -243,6 +271,7 @@ def load_bge_encoder(
     layer: int = 12,
     precision: str = "fp32",
     model_name: str = BGE_MODEL,
+    device: str | None = None,
 ) -> WindowedEncoder:
     """Загрузить BGE-M3 (XLM-RoBERTa) для оконного BERTScore (H9, лениво).
 
@@ -269,8 +298,12 @@ def load_bge_encoder(
         trust_remote_code=False,
     )
     model.eval()
+    model.to(device if device is not None else _default_device())
     tokenizer = AutoTokenizer.from_pretrained(model_name, revision=revision)
-    config = GteEncoderConfig(revision=revision, layer=layer, precision=precision)
+    config = GteEncoderConfig(
+        revision=revision, layer=layer, precision=precision,
+        device=device or _default_device(),
+    )
     return WindowedEncoder(model, tokenizer, config)
 
 

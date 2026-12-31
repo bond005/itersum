@@ -143,12 +143,8 @@ def main() -> None:
     }
 
     print("phase gte-tokenizer: loading encoder", flush=True)
-    from itersum.evaluation.gte import (
-        BGE_NUM_LAYERS,
-        GTE_NUM_LAYERS,
-        load_bge_encoder,
-        load_gte_encoder,
-    )
+    from itersum.evaluation.gte import BGE_NUM_LAYERS, load_bge_encoder, load_gte_encoder
+    from itersum.evaluation.windows import GTE_NUM_LAYERS
 
     if args.encoder == "bge-m3":
         encoder = load_bge_encoder(layer=0)

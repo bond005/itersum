@@ -242,6 +242,7 @@ def test_load_passes_revision_and_pinned_config(
         def from_pretrained(cls, name: str, **kwargs: Any) -> Any:
             model = SimpleNamespace(
                 eval=lambda: None,
+                to=lambda device: None,
                 config=SimpleNamespace(num_hidden_layers=12, max_position_embeddings=8192),
                 embeddings=FakeEmbeddings(),
             )
@@ -254,7 +255,10 @@ def test_load_passes_revision_and_pinned_config(
         gte_module,
         "_load_torch",
         lambda: SimpleNamespace(
-            float32="fp32", long="long", arange=lambda n, dtype=None: list(range(n))
+            float32="fp32",
+            long="long",
+            arange=lambda n, dtype=None: list(range(n)),
+            cuda=SimpleNamespace(is_available=lambda: False),
         ),
     )
     monkeypatch.setattr(gte_module, "_load_transformers", lambda: SimpleNamespace())
