@@ -4,7 +4,7 @@
 
 Goal: compare recursive abstractive summarization of the entire document with summarizing the beginning once using the same small LLM. Request size, repeated generation costs and loss of facts during reduction require separate checks for algorithm correctness, text quality and resource use.
 
-Order: A → B → C → D → E and F in parallel → G. Corpus preparation and rights checks may begin after A. Python ≥3.11; Apache-2.0. A–D have implementations and tests; E and F are in progress; release acceptance is pending. Close each stage against its stated criteria and saved reports.
+Order: A → B → C → D → E and F in parallel → G. H follows the E measurements and can run alongside G. Corpus preparation and rights checks may begin after A. Python ≥3.11; Apache-2.0. Close each stage against its stated criteria and saved reports.
 
 Specifications define current requirements, rationale, interfaces, acceptance examples and implementation status. Update both languages together. Git records changes; reports contain measurements and operational details.
 
@@ -96,3 +96,7 @@ Give users recommendations by length and genre: where gains are robust or uncert
 | G1 | Measure component effects | Vary N=1/3/5, overlap 0/10/20% and positional hints. Hold other settings fixed and record both N values | Publish quality, cost and rationale for defaults in `CHANGELOG.md` and `CHANGELOG_ru.md` |
 | G2 | Measure performance | Manually run vLLM on one GPU, 100k tokens, N=3. Record actual chunk count: §8's 8 × 12k falls short even without overlap | End-to-end ≤15 min with I1 and I3. Separately score 24 candidates on CPU in ≤10 s. Report hardware and cache state |
 | G3 | Prepare release | License is Apache-2.0: verify consistency of LICENSE, pyproject metadata and README. Check wheel, source archive, installation variants and bilingual documentation following RAGU | In clean environments run examples for short input, a 200k-token book, custom template and disabled scoring. Attach A4–A5, E8–E9, F2 and G1–G2 reports. Document factual accuracy limitations |
+
+## H. Public benchmarks and long-context metrics
+
+**Planned, independent of G3.** [H1–H8: RuLongSum](H-ru-longsum.md) covers E7 data, two Hub releases and one harness PR. [H9: RU/EN GTE BERTScore](H9-gte-bertscore.md) runs in parallel. H9 does not block publication or change E9 thresholds.

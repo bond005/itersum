@@ -1,0 +1,61 @@
+# H9. Selecting GTE BERTScore for Russian and English
+
+[Русский](H9-gte-bertscore_ru.md) · [Plan](PLAN.md) · [E2: metrics](E2-metrics.md) · [E3: windows](E3-windows.md) · [E4: rescaling](E4-ru-rescale.md)
+
+**Planned research.** H9 implementation and measurements are pending. Start independently of [H1–H8](H-ru-longsum.md). Test whether up to 8,192 tokens of context improve agreement with Ragas coverage and factual precision judgments and measure time and memory costs. Following the [BERTScore paper, Appendices B and F.1](https://arxiv.org/pdf/1904.09675), select layers by correlation. Two models provide all H9 evaluation labels: GLM-5.3-Flash for selection and primary validation, Mistral-Small-4 for independent validation. Do not collect or use human ratings. Limit conclusions to agreement with model judges.
+
+## H9-D1. Freeze the protocol first
+
+1. For each language collect triples of source document D, candidate C and reference summary R with varied systems and quality levels. Record sources, permission to send data to the judge and text hashes. Determine the required independent document count and minimum useful correlation gain from pilot variability before opening the holdout. Defer optimality claims if evidence is insufficient.
+2. Separate selection, rescaling calibration and final evaluation by source document, including editions, alternative answers and near duplicates. Record IDs, revisions, hashes and seeds. Reserve E6/E7 for a transfer check on saved predictions. Never select a metric by the advantage it gives `itersum` over truncation.
+3. For each tokenizer measure both lengths including special tokens without truncation. Report shares by maximum GTE side length ≤512, 513–8,192 and >8,192 per language. Compare on identical IDs. Select primarily on 513–8,192. Check short pairs for material regressions and evaluate overflow separately.
+
+### H9-D1a. Automatic labels
+
+Obtain two scores once per candidate via `ragas.metrics.collections` with `glm-5.3-flash`. The judge sees D and C without system identity, layer or BERTScore values. BERTScore compares C with R. H9-D1 item 3 measures C and R. This lets the judge verify facts omitted from a brief reference against the source.
+
+- [Summarization Score](https://docs.ragas.io/en/latest/concepts/metrics/available_metrics/summarization_score/): `SummaryScore`, `reference_contexts=[D]`, `response=C`. Primary S is the fraction of affirmative answers to questions derived from D (`coeff=0`, no conciseness bonus). Verify with the pinned Ragas version. Freeze one question set per D across candidates, checking language and coverage of beginning, middle and end. If question reuse needs a custom adapter, document it and test parity on fixed judge responses.
+- [Factual Correctness](https://docs.ragas.io/en/latest/concepts/metrics/available_metrics/factual_correctness/): `response=C`, `reference=D`, `mode="precision"`. F is the fraction of candidate claims supported by the document. F1 would additionally reward recall of all claims in D despite the selective nature of summarization. Freeze `atomicity`, `coverage` and RU/EN prompts after the pilot.
+- Per-candidate target: `H = 2*S*F/(S+F)` when `S+F > 0`, else 0 for two valid zeros. Tests: `(1,1) → 1`, `(0,0) → 0`, `(0,1) → 0`, `(0.5,1) → 2/3`. No questions or verifiable claims, failures, truncation, NaN or values outside [0,1] yield missing labels with reasons. Save S, F, H before aggregation, question and claim counts, status and ID. Reuse identical frozen labels across all layers and models.
+
+Pilot short, long and boundary cases in both languages. Independently relabel part of the pilot to measure variability. Test omissions and fabricated facts and record discrepancies. Estimate costs and obtain budget approval before scaling. Check every full request including reasoning and answer reserves. Exclude overflow with reasons, never substituting the summary or a prefix for D. Show missing rates by length and language.
+
+Pin Ragas version, endpoint, available model revision, decoding settings and prompt hashes. Bound concurrency and retries, account for each attempt. Cache only validated results keyed by inputs and settings. Keep texts, credentials and reasoning out of logs. Test resumption with a mock API to avoid paying again for saved labels. Generate labels separately from BERTScore computation so metric use requires no network access.
+
+### H9-D1b. Independent validation on Cascade
+
+After freezing layers, settings and decision criteria, independently label the RU/EN holdout with [mistralai/Mistral-Small-4-119B-2603](https://huggingface.co/mistralai/Mistral-Small-4-119B-2603) on Cascade. First verify the local weight revision, tokenizer, chat template, reasoning mode, effective server context and Ragas compatibility on separate pilot data. Record versions, launch settings and job ID. Mark validation `BLOCKED` if the model is unavailable.
+
+Both judges receive identical D and C and follow H9-D1a with identical S, F and H rules. Mistral generates its own questions, extracts claims and verifies them independently. Reuse questions only within each judge and document. Isolate caches and test that Mistral receives no intermediate GLM outputs. Save `H_GLM` and `H_Mistral` separately. Never average them or use Mistral to revise layers, prompts or thresholds.
+
+## H9-D2. Encoder and computation
+
+Use `Alibaba-NLP/gte-multilingual-base`. Local revision `9bbca17d9273fd0d03d5725c7a4b0f6b45142062` specifies 8,192 in the model configuration and card versus 32,768 in the tokenizer. Verify actual revision, license, loading code, hidden state access and maximum length in a pilot. Pin reviewed weights, tokenizer and code. Do not enable unreviewed remote code. Cap H9 at 8,192 including special tokens.
+
+- Add a lazy `[eval]` encoder adapter in `evaluation/`. Input: text, revision and layer. Output: IDs, masks and selected layer vectors per token in original order. Use evaluation mode without gradients or sentence pooling. Verify numbering: embedding output at index 0, test layers 1–12. Check installed `bert-score` support first.
+- Keep the E2 interface in `evaluation/metrics.py`. Opt in via `berts_config`. Separate encoding from E3 global matching in `evaluation/windows.py`. Encode each fitting side in one pass even when the other overflows. Content capacity equals the model limit less actual special token count. Never silently truncate. GTE overflow with windows disabled raises `InvalidConfigError` including lengths and limit.
+- For overflow use E3 windows with updated capacity and initially 50 tokens of overlap. Cover the tail and assemble each position exactly once. For large cosine matrices compute blockwise maxima retaining global row and column maxima. Never average window F1 scores. Follow E3 weighting, special token and empty input rules. Retain P, R and raw F1 for diagnostics.
+- Include language, model, revisions, layer, precision, weighting, limit, overlap, assembly and matching rules, implementation version and rescaling settings with baseline file hash in cache identity and reports. Isolate from E2/E3 caches. Preserve existing defaults and results.
+
+## H9-D3. Layer selection and context effects
+
+Compare on identical pairs per language:
+
+| Variant | Purpose |
+|---|---|
+| E2/E3 defaults: RU RoSBERTa L20, EN RoBERTa-MNLI L19 | Current quality and cost |
+| GTE capped at 512 with overlap 50 | Effect of changing encoder |
+| GTE capped at 8,192 at the same layer | Context effect with fixed weights |
+
+On selection data test every layer with uniform content token weights. Maximize Pearson correlation `r(raw F1(C,R), H_GLM)` across primary group responses per language. Break ties by lower elapsed time then lower layer number. Choose a common layer by averaging the two language correlations. Constant series give undefined correlation. Freeze choices before holdout evaluation. Report Spearman correlation, association with S and F, length effects and within-document rankings separately.
+
+Test paraphrases, omissions, number or name substitutions, negation and tail changes beyond position 512. Report failures separately: BERTScore cannot guarantee factual accuracy. For optional E4 rescaling estimate fresh means on independent random pairs per language, layer and mode. Check length dependence. Do not transfer E4 constants. Linear rescaling with a shared constant cannot improve within-group ranking.
+
+## H9-D4. Acceptance and decision
+
+Run the primary comparison on all valid GLM labels. On IDs scored by both judges, repeat variant comparisons separately per judge and report Pearson and Spearman correlations between judges for S, F and H. Report exclusions caused by each judge's context limit by language and length. Analyze opposite rankings. Apply the criteria below separately per judge. Recommend replacement only when both judges confirm the gain. Retain E2/E3 and document why if results conflict or overlap is insufficient.
+
+- TDD: first demonstrate failing tests with a synthetic encoder. Cover 512/513 and 8,192/8,193 including special tokens on either side, asymmetric pairs, empty side, batch padding, tail retention and cache invalidation. Compare blockwise matching against dense small examples. On the real RU/EN model check agreement with independent direct FP32 hidden-state scoring within `1e-4`, identical nonempty F1 near 1 and no truncation. Repeat E3 for legacy models.
+- Evaluate frozen variants once on the sealed holdout. Report paired 95% correlation difference intervals: resample documents with all responses per [E9](E9-thresholds.md) and recompute both correlations and their difference in each replicate. Count undefined replicates. By language and length log document and pair counts, fraction encoded without splitting, errors, warm time per pair, throughput, peak memory, hardware and batch size. Record out-of-memory failures without silently shrinking context. Flush phase, layer and progress logs.
+- Before holdout evaluation set short-pair noninferiority margins and resource limits. Recommend replacement per language only if the lower agreement gain bound over E2/E3 in the primary group exceeds the prespecified useful effect, short pairs pass noninferiority and costs meet limits. Claim a long-context benefit only with separate evidence against GTE-512. Keep E2/E3 when uncertain. A negative result with sufficient evidence completes the study.
+- Deliver bilingual `reports/H9-gte-bertscore` with commands, configurations, hashes, per-ID results and language decisions. Changing defaults requires separate approval and threshold recalibration. Preserve historical E9 verdicts and keep H4 tasks free of GTE dependencies.
