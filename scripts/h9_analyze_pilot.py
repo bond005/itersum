@@ -178,18 +178,14 @@ def main() -> None:
     print(f"phase lengths: {json.dumps(per_language)}", flush=True)
 
     # -- BERTScore sweep ------------------------------------------------------
-    variants: list[dict[str, Any]] = [{"variant": "legacy", "berts": None}]
-    for layer in range(13):
-        for limit in (512, GTE_LIMIT):
-            variants.append(
-                {
-                    "variant": f"gte-{limit}",
-                    "layer": layer,
-                    "berts": BertsConfig(
-                        encoder="gte", num_layers=layer, max_tokens=limit
-                    ),
-                }
-            )
+    # Легаси — штатный путь compute_metrics; GTE — один проход модели на пару
+    # и лимит с раскладкой по всем слоям (windowed_gte_match_layers, H9-D3).
+    from itersum.evaluation.windows import (
+        GTE_NUM_LAYERS,
+        windowed_gte_match_layers,
+    )
+
+    gte_encoder = encoder  # уже загружен для длин
     score_rows: list[dict[str, Any]] = []
     timing: dict[tuple[str, int | None], float] = {}
     for language in ("ru", "en"):
@@ -200,44 +196,65 @@ def main() -> None:
         ]
         if not lang_pairs:
             continue
-        for variant in variants:
+        # legacy
+        start = time.monotonic()
+        legacy_config = BertsConfig()
+        results = compute_metrics(
+            [item[2] for item in lang_pairs],
+            [item[3] for item in lang_pairs],
+            language,
+            metrics=("bertscore",),
+            berts_config=legacy_config,
+            cache_dir=workdir / "berts-cache",
+            per_pair=True,
+        )
+        raw_values = results["bertscore"]
+        legacy_values = list(raw_values) if isinstance(raw_values, list) else [raw_values]
+        for (doc_id, cand_id, _c, _r), f1 in zip(lang_pairs, legacy_values, strict=True):
+            score_rows.append(
+                {
+                    "doc_id": doc_id,
+                    "cand_id": cand_id,
+                    "lang": language,
+                    "variant": "legacy",
+                    "layer": None,
+                    "f1_raw": round(f1, 6),
+                }
+            )
+        timing[("legacy", None)] = time.monotonic() - start
+        print(
+            f"phase scores: {language} legacy {len(legacy_values)} pairs "
+            f"{timing[('legacy', None)]:.1f}s",
+            flush=True,
+        )
+        # GTE: оба лимита, все слои за один проход
+        for limit in (512, GTE_LIMIT):
             start = time.monotonic()
-            variant_name = str(variant["variant"])
-            variant_layer = variant.get("layer")
-            config = variant["berts"]
-            label = (
-                variant_name
-                if variant_layer is None
-                else f"{variant_name}-L{variant_layer}"
-            )
-            results = compute_metrics(
-                [item[2] for item in lang_pairs],
-                [item[3] for item in lang_pairs],
-                language,
-                metrics=("bertscore",),
-                berts_config=config,
-                cache_dir=workdir / "berts-cache",
-                per_pair=True,
-            )
-            raw_values = results["bertscore"]
-            values = list(raw_values) if isinstance(raw_values, list) else [raw_values]
-            for (doc_id, cand_id, _c, _r), f1 in zip(lang_pairs, values, strict=True):
-                score_rows.append(
-                    {
-                        "doc_id": doc_id,
-                        "cand_id": cand_id,
-                        "lang": language,
-                        "variant": variant_name,
-                        "layer": variant_layer,
-                        "f1_raw": round(f1, 6),
-                    }
+            for doc_id, cand_id, candidate, reference in lang_pairs:
+                layered = windowed_gte_match_layers(
+                    candidate, reference, gte_encoder, limit=limit
                 )
+                for layer in range(GTE_NUM_LAYERS + 1):
+                    _, _, f1 = layered[layer]
+                    score_rows.append(
+                        {
+                            "doc_id": doc_id,
+                            "cand_id": cand_id,
+                            "lang": language,
+                            "variant": f"gte-{limit}",
+                            "layer": layer,
+                            "f1_raw": round(f1, 6),
+                        }
+                    )
+            elapsed = time.monotonic() - start
+            timing[(f"gte-{limit}", None)] = elapsed
+            for layer in range(GTE_NUM_LAYERS + 1):
+                timing[(f"gte-{limit}", layer)] = elapsed / (GTE_NUM_LAYERS + 1)
             print(
-                f"phase scores: {language} {label} "
-                f"{len(values)} pairs {time.monotonic() - start:.1f}s",
+                f"phase scores: {language} gte-{limit} all layers "
+                f"{len(lang_pairs)} pairs {elapsed:.1f}s",
                 flush=True,
             )
-            timing[(variant_name, variant_layer)] = time.monotonic() - start
 
     # -- correlations with H_GLM ---------------------------------------------
     target: dict[tuple[str, str, str], float] = {}
@@ -367,7 +384,6 @@ def main() -> None:
 
     output = {
         "buckets_per_language": per_language,
-        "variants": len(variants),
         "score_pairs": len(score_rows),
         "correlations": correlation_rows,
         "primary_correlations": primary_correlation_rows,
