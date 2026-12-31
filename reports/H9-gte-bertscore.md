@@ -73,19 +73,36 @@ Gates still open: selection labelling (running), layer freeze (from selection da
 ## Commands
 
 ```bash
-# build pilot pairs (deterministic, seed 42)
-python scripts/h9_build_pilot.py --ru-indices 19,21,44,53
-# label with GLM-5.3-Flash (resumable; ZAI_API_KEY required)
-python scripts/h9_label.py --pairs data/h9-pilot/pairs.jsonl \
-    --workdir reports/h9-pilot --judge glm
-# independent relabel of a subset (variability)
-python scripts/h9_label.py --pairs data/h9-pilot/pairs.jsonl \
-    --workdir reports/h9-pilot --judge glm-relabel
-# lengths, layer sweep, correlations
-python scripts/h9_analyze_pilot.py --pairs data/h9-pilot/pairs.jsonl \
-    --workdir reports/h9-pilot --judge glm --relabel-judge glm-relabel
-# document-count power estimate (primary group)
+# выборка подбора (1210 пар: 50 Gazeta + 60 Multi-News)
+python scripts/h9_build_selection.py
+# запечатывание контрольной (40 документов; до фиксации слоя)
+python scripts/h9_seal_holdout.py
+python scripts/h9_build_holdout.py
+# разметка выборки: 6 воркеров, low-ризонинг, бюджеты 8192/16384
+for i in 0 1 2 3 4 5; do
+  ZAI_API_KEY=... python scripts/h9_label.py \
+    --pairs data/h9-selection/pairs.jsonl --workdir reports/h9-selection \
+    --judge glm-sel --effort low --max-tokens 8192 --claim-max-tokens 16384 \
+    --workers 6 --worker-index $i &
+done
+# анализ выборки: длины, свип слоёв (один проход), выбор слоя
+python scripts/h9_analyze_pilot.py --pairs data/h9-selection/pairs.jsonl \
+    --workdir reports/h9-selection --judge glm-sel
+# оценка числа документов (основная группа)
 python scripts/h9_power.py --workdir reports/h9-pilot
+# после фиксации слоя: разметка контрольной GLM и Mistral (vLLM на 18212)
+python scripts/h9_label.py --pairs data/h9-holdout/pairs.jsonl \
+    --workdir reports/h9-holdout --judge glm-holdout --effort low \
+    --max-tokens 8192 --claim-max-tokens 16384
+python scripts/h9_label.py --pairs data/h9-holdout/pairs.jsonl \
+    --workdir reports/h9-holdout --judge mistral --endpoint http://127.0.0.1:18212/v1 \
+    --model mistral-small-4 --effort none --no-thinking --max-tokens 8192 \
+    --claim-max-tokens 16384
+# анализ контрольной (по судьям) и приёмка
+python scripts/h9_analyze_pilot.py --pairs data/h9-holdout/pairs.jsonl \
+    --workdir reports/h9-holdout --judge glm-holdout
+python scripts/h9_analyze_pilot.py --pairs data/h9-holdout/pairs.jsonl \
+    --workdir reports/h9-holdout --judge mistral
 ```
 
 ## Results
