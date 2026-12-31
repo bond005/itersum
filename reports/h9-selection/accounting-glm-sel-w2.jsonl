@@ -99,3 +99,8 @@
 {"attempt": 1, "status": "ok", "ok": true, "prompt_tokens": 3060, "completion_tokens": 362, "finish_reason": "stop", "seconds": 5.997028377983952, "error": null}
 {"attempt": 1, "status": "ok", "ok": true, "prompt_tokens": 1332, "completion_tokens": 94, "finish_reason": "stop", "seconds": 1.8952412780199666, "error": null}
 {"attempt": 1, "status": "ok", "ok": true, "prompt_tokens": 303, "completion_tokens": 11, "finish_reason": "stop", "seconds": 1.0256418569770176, "error": null}
+{"attempt": 1, "status": "ok", "ok": true, "prompt_tokens": 2329, "completion_tokens": 439, "finish_reason": "stop", "seconds": 6.961659545981092, "error": null}
+{"attempt": 1, "status": "ok", "ok": true, "prompt_tokens": 2873, "completion_tokens": 958, "finish_reason": "stop", "seconds": 12.706600645004073, "error": null}
+{"attempt": 1, "status": "ok", "ok": true, "prompt_tokens": 1516, "completion_tokens": 189, "finish_reason": "stop", "seconds": 3.9664708230120596, "error": null}
+{"attempt": 1, "status": "ok", "ok": true, "prompt_tokens": 438, "completion_tokens": 176, "finish_reason": "stop", "seconds": 2.9868806739978027, "error": null}
+{"attempt": 1, "status": "ok", "ok": true, "prompt_tokens": 3018, "completion_tokens": 684, "finish_reason": "stop", "seconds": 12.516279318981105, "error": null}

@@ -77,6 +77,11 @@ def main() -> None:
     parser.add_argument("--claim-max-tokens", type=int, default=16384)
     parser.add_argument("--max-attempts", type=int, default=3)
     parser.add_argument("--temperature", type=float, default=0.0)
+    parser.add_argument(
+        "--no-thinking",
+        action="store_true",
+        help="Mistral/vLLM: ризонинг управляется шаблоном (thinking=False)",
+    )
     parser.add_argument("--limit", type=int, default=0, help="0 = all pairs")
     parser.add_argument("--workers", type=int, default=1)
     parser.add_argument("--worker-index", type=int, default=0)
@@ -107,6 +112,7 @@ def main() -> None:
         max_tokens=args.max_tokens,
         claim_max_tokens=args.claim_max_tokens,
         reasoning_effort=args.effort,
+        thinking=not args.no_thinking,
         prompts_hash=identity,
         max_attempts=args.max_attempts,
     )
