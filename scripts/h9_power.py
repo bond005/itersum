@@ -63,6 +63,17 @@ def main() -> None:
         default="513-8192",
         help="основная группа H9-D1: <=512 | 513-8192 | >8192 | all",
     )
+    parser.add_argument(
+        "--layer",
+        type=int,
+        default=None,
+        help="зафиксированный слой (holdout); None = автовыбор по строкам (диагностика)",
+    )
+    parser.add_argument(
+        "--variants",
+        default="legacy,gte-8192",
+        help="пара сравнения (например, legacy,gte-8192 или gte-512,gte-8192)",
+    )
     args = parser.parse_args()
 
     workdir = Path(args.workdir)
@@ -75,65 +86,55 @@ def main() -> None:
         rows = [row for row in rows if row.get("bucket") == args.bucket]
     rng = random.Random(args.seed)
     output: dict[str, Any] = {}
+    variant_a, variant_b = args.variants.split(",")
 
-    # лучший GTE-слой по пилоту для каждой пары (язык, лимит): максимум
-    # корреляции Пирсона по рядам пилота — ориентир, а не решение (H9-D1).
-    gte_best: dict[str, tuple[str, int]] = {}
-    for language in ("ru", "en"):
-        for limit in (512, 8192):
-            best: tuple[str, int] | None = None
-            best_r = float("-inf")
-            for layer in range(13):
-                series = [
-                    row
-                    for row in rows
-                    if row["lang"] == language
-                    and row["variant"] == f"gte-{limit}"
-                    and row["layer"] == layer
-                ]
-                value = pearson(
-                    [row["f1_raw"] for row in series], [row["h"] for row in series]
-                )
-                if value is not None and value > best_r:
-                    best_r, best = value, (f"gte-{limit}", layer)
-            if best is not None:
-                gte_best[language] = best
+    # слой варианта B: фиксированный или лучший по пилоту/выборке (диагностика)
+    if variant_b.startswith("gte") and args.layer is None:
+        # автовыбор только для диагностики, никогда для holdout
+        layer_scores: dict[int, float] = {}
+        for layer in range(13):
+            series = [
+                row
+                for row in rows
+                if row["variant"] == variant_b and row["layer"] == layer
+            ]
+            if len(series) < 2:
+                continue
+            value = pearson(
+                [row["f1_raw"] for row in series], [row["h"] for row in series]
+            )
+            if value is not None:
+                layer_scores[layer] = value
+        if layer_scores:
+            args.layer = max(layer_scores, key=lambda k: layer_scores[k])
+    gte_layer = args.layer if variant_b.startswith("gte") else None
 
     for language in ("ru", "en"):
         language_rows = [row for row in rows if row["lang"] == language]
-        if not language_rows or language not in gte_best:
-            output[language] = {
-                "variants": ["legacy"],
-                "docs": len({row["doc_id"] for row in language_rows}),
-                "rows": len(language_rows),
-                "bucket": args.bucket,
-                "note": "insufficient rows for a defined correlation (H9-D1)",
-            }
+        if not language_rows:
             continue
-        variants = ["legacy", gte_best[language][0]]
-        legacy_docs = rows_by_doc(language_rows, "legacy")
-        gte_docs = rows_by_doc(
-            language_rows, gte_best[language][0], gte_best[language][1]
-        )
-        doc_ids = sorted(legacy_docs)
+        variant_a_docs = rows_by_doc(language_rows, variant_a)
+        variant_b_docs = rows_by_doc(language_rows, variant_b, gte_layer)
+        doc_ids = sorted(variant_a_docs)
         differences: list[float] = []
         for _ in range(args.replicates):
             sample = rng.choices(doc_ids, k=len(doc_ids))
-            legacy_rows = [
-                row for doc_id in sample for row in legacy_docs[doc_id]
-            ]
-            gte_rows = [row for doc_id in sample for row in gte_docs[doc_id]]
-            legacy_r = pearson(
-                [row["f1_raw"] for row in legacy_rows],
-                [row["h"] for row in legacy_rows],
-            )
-            gte_r = pearson(
-                [row["f1_raw"] for row in gte_rows], [row["h"] for row in gte_rows]
-            )
-            if legacy_r is None or gte_r is None:
+            a_rows = [row for doc_id in sample for row in variant_a_docs[doc_id]]
+            b_rows = [row for doc_id in sample for row in variant_b_docs[doc_id]]
+            a_r = pearson([row["f1_raw"] for row in a_rows], [row["h"] for row in a_rows])
+            b_r = pearson([row["f1_raw"] for row in b_rows], [row["h"] for row in b_rows])
+            if a_r is None or b_r is None:
                 continue
-            differences.append(gte_r - legacy_r)
+            differences.append(b_r - a_r)
         if not differences:
+            output[language] = {
+                "variants": [variant_a, variant_b],
+                "layer": gte_layer,
+                "docs": len(doc_ids),
+                "rows": sum(len(items) for items in variant_a_docs.values()),
+                "bucket": args.bucket,
+                "note": "no defined correlations (constant series or missing rows)",
+            }
             continue
         differences.sort()
         lower = differences[int(0.025 * len(differences))]
@@ -155,9 +156,10 @@ def main() -> None:
                 ),
             )
         output[language] = {
-            "variants": variants,
+            "variants": [variant_a, variant_b],
+            "layer": gte_layer,
             "docs": len(doc_ids),
-            "rows": sum(len(rows) for rows in legacy_docs.values()),
+            "rows": sum(len(items) for items in variant_a_docs.values()),
             "bucket": args.bucket,
             "observed_median_difference": round(observed, 4),
             "bootstrap_95_interval": [round(lower, 4), round(upper, 4)],

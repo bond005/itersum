@@ -1,13 +1,14 @@
 {
   "en": {
     "bootstrap_95_interval": [
-      0.0159,
+      0.0125,
       2.0
     ],
     "bucket": "513-8192",
     "docs": 4,
+    "layer": 1,
     "min_gain": 0.05,
-    "observed_median_difference": 0.1382,
+    "observed_median_difference": 0.1277,
     "replicates_above_gain": 0.901,
     "required_docs_estimate": 4,
     "rows": 6,
@@ -18,14 +19,15 @@
   },
   "ru": {
     "bootstrap_95_interval": [
-      -0.0,
+      -0.028,
       2.0
     ],
     "bucket": "513-8192",
     "docs": 4,
+    "layer": 1,
     "min_gain": 0.05,
-    "observed_median_difference": 0.4274,
-    "replicates_above_gain": 0.718,
+    "observed_median_difference": 0.1464,
+    "replicates_above_gain": 0.566,
     "required_docs_estimate": 4,
     "rows": 4,
     "variants": [
