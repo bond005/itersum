@@ -64,6 +64,42 @@ def spearman(xs: list[float], ys: list[float]) -> float | None:
     return pearson(ranks(xs), ranks(ys))
 
 
+def layer_choice(
+    primary_correlations: list[dict[str, Any]],
+    timing: dict[tuple[str, int | None], float],
+) -> dict[str, Any]:
+    """H9-D3: общий слой для двух языков по основной группе (513–8 192).
+
+    Для каждого слоя усредняются корреляции Пирсона языков (где определены);
+    выбирается максимум среднего; при равенстве — меньшее время, затем
+    меньший номер слоя. Ряд с неопределённой корреляцией пропускается.
+    """
+    per_layer: dict[int, list[float]] = {}
+    for row in primary_correlations:
+        if row["variant"] != "gte-8192" or row["pearson"] is None:
+            continue
+        layer = row["layer"]
+        if layer is not None:
+            per_layer.setdefault(layer, []).append(float(row["pearson"]))
+    best_layer: int | None = None
+    best_key: tuple[float, float, int] | None = None
+    for layer, values in sorted(per_layer.items()):
+        average = sum(values) / len(values)
+        elapsed = timing.get(("gte-8192", layer), 0.0)
+        key = (average, -elapsed, -layer)  # больше r, меньше время, меньше слой
+        if best_key is None or key > best_key:
+            best_key, best_layer = key, layer
+    return {
+        "variant": "gte-8192",
+        "layer": best_layer,
+        "per_layer_means": {
+            layer: round(sum(values) / len(values), 4)
+            for layer, values in sorted(per_layer.items())
+        },
+        "criterion": "max mean primary-group Pearson (ru+en), tie: time then layer",
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--pairs", default="data/h9-pilot/pairs.jsonl")
@@ -78,9 +114,16 @@ def main() -> None:
         pairs = pairs[: args.limit]
     workdir = Path(args.workdir)
     labels_path = workdir / f"labels-{args.judge}.jsonl"
-    if not labels_path.exists():
-        raise SystemExit(f"labels not found: {labels_path} — run h9_label.py first")
-    labels = load_jsonl(labels_path)
+    labels: list[dict[str, Any]] = []
+    if labels_path.exists():
+        labels = load_jsonl(labels_path)
+    else:  # пофайловые результаты воркеров (labels-<judge>-w*.jsonl)
+        for path in sorted(workdir.glob(f"labels-{args.judge}-w*.jsonl")):
+            labels.extend(load_jsonl(path))
+    if not labels:
+        raise SystemExit(
+            f"no labels found under {workdir} for judge {args.judge} — run h9_label.py first"
+        )
     by_key = {
         (row["doc_id"], row["cand_id"]): row
         for row in labels
@@ -148,6 +191,7 @@ def main() -> None:
                 }
             )
     score_rows: list[dict[str, Any]] = []
+    timing: dict[tuple[str, int | None], float] = {}
     for language in ("ru", "en"):
         lang_pairs = [
             (row["doc_id"], row["cand_id"], row["candidate"], row["reference"])
@@ -193,6 +237,7 @@ def main() -> None:
                 f"{len(values)} pairs {time.monotonic() - start:.1f}s",
                 flush=True,
             )
+            timing[(variant_name, variant_layer)] = time.monotonic() - start
 
     # -- correlations with H_GLM ---------------------------------------------
     target: dict[tuple[str, str, str], float] = {}
@@ -240,6 +285,33 @@ def main() -> None:
             }
         )
 
+    # -- корреляции по основной группе (513-8192) для выбора слоя (H9-D3) ----
+    primary_correlation_rows: list[dict[str, Any]] = []
+    for (series_lang, series_variant, series_layer), series_rows in sorted(
+        per_series.items()
+    ):
+        bucket_rows = [
+            row for row in series_rows if row.get("bucket") == "513-8192"
+        ]
+        if len(bucket_rows) >= 2:
+            value = pearson(
+                [row["f1_raw"] for row in bucket_rows],
+                [row["h"] for row in bucket_rows],
+            )
+            primary_correlation_rows.append(
+                {
+                    "lang": series_lang,
+                    "variant": series_variant,
+                    "layer": series_layer,
+                    "n": len(bucket_rows),
+                    "pearson": value,
+                    "spearman": spearman(
+                        [row["f1_raw"] for row in bucket_rows],
+                        [row["h"] for row in bucket_rows],
+                    ),
+                }
+            )
+
     # -- within-document correlations (per variant, aggregated per language) --
     within: dict[tuple[str, str, int | None], list[float]] = {}
     for (series_lang, series_variant, series_layer), series_rows in sorted(
@@ -263,7 +335,14 @@ def main() -> None:
     variability: dict[str, Any] = {}
     if args.relabel_judge:
         relabel_path = workdir / f"labels-{args.relabel_judge}.jsonl"
-        if relabel_path.exists():
+        if not relabel_path.exists():
+            relabel_paths = sorted(workdir.glob(f"labels-{args.relabel_judge}-w*.jsonl"))
+            relabeled: dict[tuple[str, str], dict[str, Any]] = {}
+            for path in relabel_paths:
+                for row in load_jsonl(path):
+                    if row.get("status") == "ok":
+                        relabeled[(row["doc_id"], row["cand_id"])] = row
+        else:
             relabeled = {
                 (row["doc_id"], row["cand_id"]): row
                 for row in load_jsonl(relabel_path)
@@ -291,6 +370,7 @@ def main() -> None:
         "variants": len(variants),
         "score_pairs": len(score_rows),
         "correlations": correlation_rows,
+        "primary_correlations": primary_correlation_rows,
         "within_doc_correlations_mean": {
             f"{lang}/{variant}/L{layer}": (
                 sum(values) / len(values) if values else None
@@ -298,6 +378,7 @@ def main() -> None:
             for (lang, variant, layer), values in sorted(within.items())
         },
         "relabel_variability": variability,
+        "layer_choice": layer_choice(primary_correlation_rows, timing),
     }
     (workdir / "analysis.json").write_text(
         json.dumps(output, ensure_ascii=False, indent=2, sort_keys=True),

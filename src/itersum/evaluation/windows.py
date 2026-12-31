@@ -24,6 +24,9 @@ from itersum.exceptions import InvalidConfigError
 
 CHUNK = 510
 OVERLAP = 50
+# GTE: скрытые состояния слоёв 0..12 (0 — выход эмбеддингов). Константа
+# лежит здесь, чтобы windows не импортировал gte (циклическая зависимость).
+GTE_NUM_LAYERS = 12
 _CHUNKED_TAG = f"bertscore-chunked:{CHUNK}/{OVERLAP}"
 
 
@@ -352,3 +355,88 @@ def windowed_gte_match(
         block_rows=block_rows,
     )
     return precision, recall, f1
+
+
+def windowed_gte_match_layers(
+    candidate: str,
+    reference: str,
+    encoder: Any,
+    limit: int,
+    overlap: int = OVERLAP,
+    block_rows: int = 4096,
+) -> dict[int, tuple[float, float, float]]:
+    """Сырые (P, R, F1) для ВСЕХ слоёв 0..12 за один проход модели (H9-D3).
+
+    Планирование окон и кодирование выполняются один раз; скрытые состояния
+    всех слоёв берутся из одного forward (``GteEncoder.encode_ids_layers``),
+    затем для каждого слоя — жадный матчинг с блочными максимумами. Правила
+    те же, что у ``windowed_gte_match``.
+    """
+    if not candidate or not reference:
+        return {layer: (0.0, 0.0, 0.0) for layer in range(GTE_NUM_LAYERS + 1)}
+    tokenizer = getattr(encoder, "tokenizer", None)
+    if tokenizer is None:
+        raise InvalidConfigError(
+            "windowed GTE matching needs an encoder exposing .tokenizer"
+        )
+    specials = getattr(encoder, "special_token_count", None)
+    if specials is None:
+        builder = getattr(tokenizer, "build_inputs_with_special_tokens", None)
+        if builder is not None:
+            specials = len(builder([]))
+        else:
+            specials = len(list(tokenizer.encode("", add_special_tokens=True)))
+    chunk = limit - int(specials)
+    if chunk <= 0:
+        raise InvalidConfigError(
+            f"limit {limit} is too small: the tokenizer adds {specials} "
+            "special tokens, leaving no content budget"
+        )
+    if overlap >= chunk:
+        raise InvalidConfigError(f"overlap {overlap} must be smaller than chunk {chunk}")
+
+    candidate_ids = list(safe_token_ids(tokenizer, candidate))
+    reference_ids = list(safe_token_ids(tokenizer, reference))
+    if not candidate_ids or not reference_ids:
+        return {layer: (0.0, 0.0, 0.0) for layer in range(GTE_NUM_LAYERS + 1)}
+
+    stride = chunk - overlap
+    candidate_spans = _chunk_spans(len(candidate_ids), chunk, stride)
+    reference_spans = _chunk_spans(len(reference_ids), chunk, stride)
+    candidate_provenance = _dedup_provenance(len(candidate_ids), candidate_spans)
+    reference_provenance = _dedup_provenance(len(reference_ids), reference_spans)
+    candidate_chunks, candidate_plan = _side_plan(
+        candidate_ids, candidate_spans, candidate_provenance, tokenizer
+    )
+    reference_chunks, reference_plan = _side_plan(
+        reference_ids, reference_spans, reference_provenance, tokenizer
+    )
+
+    import torch
+
+    candidate_layers = encoder.encode_ids_layers(candidate_chunks)
+    reference_layers = encoder.encode_ids_layers(reference_chunks)
+    candidate_weights = [0.0] + [1.0] * (len(candidate_plan) - 2) + [0.0]
+    reference_weights = [0.0] + [1.0] * (len(reference_plan) - 2) + [0.0]
+    result: dict[int, tuple[float, float, float]] = {}
+    for layer in range(GTE_NUM_LAYERS + 1):
+        candidate_rows = torch.stack(
+            [
+                candidate_layers[layer][chunk_index, row]
+                for chunk_index, row in candidate_plan
+            ]
+        )
+        reference_rows = torch.stack(
+            [
+                reference_layers[layer][chunk_index, row]
+                for chunk_index, row in reference_plan
+            ]
+        )
+        result[layer] = _greedy_f1(
+            candidate_rows,
+            reference_rows,
+            candidate_weights,
+            reference_weights,
+            block_rows=block_rows,
+        )
+    return result

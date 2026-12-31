@@ -20,7 +20,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from itersum.evaluation.windows import safe_token_ids
+from itersum.evaluation.windows import GTE_NUM_LAYERS, safe_token_ids
 from itersum.exceptions import InvalidConfigError
 
 GTE_MODEL = "Alibaba-NLP/gte-multilingual-base"
@@ -29,8 +29,7 @@ GTE_REVISION = "9bbca17d9273fd0d03d5725c7a4b0f6b45142062"
 # Model configuration (config.json) and model card: 8,192; the tokenizer
 # advertises 32,768 — the adapter must cap at the model limit (H9-D2).
 GTE_LIMIT = 8192
-# hidden_states: index 0 = embedding output, 1..12 = transformer layers.
-GTE_NUM_LAYERS = 12
+# GTE_NUM_LAYERS импортирован из windows (общая константа 0..12).
 
 
 def _load_torch() -> Any:
@@ -104,6 +103,23 @@ class GteEncoder:
         if self.config.precision == "fp32":
             hidden = hidden.float()
         return hidden
+
+    def encode_ids_layers(self, batch_ids: Sequence[Sequence[int]]) -> list[Any]:
+        """Все слои (0..12) за один проход — для свипа выбора слоя (H9-D3).
+
+        Один forward с ``output_hidden_states=True``; возвращается список из
+        13 тензоров ``(batch, max_len, dim)`` в fp32.
+        """
+        torch = _load_torch()
+        padded, mask = self._pad(batch_ids)
+        with torch.inference_mode():
+            output = self.model(
+                input_ids=padded, attention_mask=mask, output_hidden_states=True
+            )
+        hidden = output.hidden_states[: GTE_NUM_LAYERS + 1]
+        if self.config.precision == "fp32":
+            hidden = [layer.float() for layer in hidden]
+        return list(hidden)
 
     def encode(
         self, texts: Sequence[str]

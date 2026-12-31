@@ -147,6 +147,44 @@ def test_nonpositive_limit_raises() -> None:
         match("a", "b", encoder, limit=0)
 
 
+# -- multi-layer sweep (H9-D3): one pass, same scores per layer ---------------
+
+
+def test_match_layers_consistent_with_single_layer() -> None:
+    from itersum.evaluation.windows import GTE_NUM_LAYERS, windowed_gte_match_layers
+
+    encoder = make_encoder()
+    candidate = candidate_text(511)
+    reference = "c1 c2 c3"
+    layered = windowed_gte_match_layers(
+        candidate, reference, encoder, limit=512
+    )
+    assert set(layered) == set(range(GTE_NUM_LAYERS + 1))
+    # один проход модели на сторону, а не 13×2
+    assert encoder.model.forward_calls == 2
+    single = windowed_gte_match(candidate, reference, encoder, limit=512)
+    for p, r, f1 in layered.values():
+        # one-hot энкодер: косинусы не зависят от скаляра слоя → F1 совпадает
+        assert (p, r, f1) == pytest.approx(single, abs=1e-6)
+
+
+def test_match_layers_empty_side_zero_for_all() -> None:
+    from itersum.evaluation.windows import windowed_gte_match_layers
+
+    encoder = make_encoder()
+    result = windowed_gte_match_layers("", "x", encoder, limit=512)
+    assert all(value == (0.0, 0.0, 0.0) for value in result.values())
+    assert encoder.model.forward_calls == 0
+
+
+def test_match_layers_limit_validation() -> None:
+    from itersum.evaluation.windows import windowed_gte_match_layers
+
+    encoder = make_encoder()
+    with pytest.raises(InvalidConfigError, match="limit"):
+        windowed_gte_match_layers("a", "b", encoder, limit=1)
+
+
 # -- blockwise maxima against the dense reference ---------------------------
 
 
