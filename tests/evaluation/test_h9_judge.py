@@ -1,0 +1,282 @@
+"""H9-D1a tests: harmonic target vectors, question freezing, validated-result
+caching and resume, missing labels with reasons, and Ragas parity on fixed
+judge responses — all offline with a fake chat client."""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from typing import Any
+
+import pytest
+
+from itersum.evaluation.h9_judge import (
+    H9_RAGAS_VERSION,
+    H9Labeler,
+    JudgeError,
+    JudgeSettings,
+    LabelCache,
+    QuestionCache,
+    harmonic_target,
+    load_ragas_prompts,
+)
+from itersum.exceptions import InvalidConfigError
+
+# -- harmonic target (H9-D1a examples) ---------------------------------------
+
+
+def test_harmonic_target_vectors() -> None:
+    assert harmonic_target(1.0, 1.0) == pytest.approx(1.0)
+    assert harmonic_target(0.0, 0.0) == pytest.approx(0.0)
+    assert harmonic_target(0.0, 1.0) == pytest.approx(0.0)
+    assert harmonic_target(0.5, 1.0) == pytest.approx(2 / 3)
+
+
+def test_harmonic_rejects_out_of_range_and_nan() -> None:
+    for bad in ((1.5, 0.5), (-0.1, 0.5), (float("nan"), 0.5), (0.5, float("inf"))):
+        with pytest.raises(InvalidConfigError, match=r"\[0, 1\]"):
+            harmonic_target(*bad)
+
+
+# -- fake client and canned judge responses ----------------------------------
+
+
+@dataclass
+class FakeChatClient:
+    """Судья-имитатор: ответы по роли вызова; счёт для проверки резюма."""
+
+    responses: dict[str, str]
+    calls: list[str]
+
+    def complete(self, prompt_text: str) -> str:
+        for marker, response in self.responses.items():
+            if marker in prompt_text:
+                self.calls.append(marker)
+                return response
+        raise AssertionError(f"unexpected prompt: {prompt_text[:200]!r}")
+
+
+def make_prompts() -> tuple[Any, Any, Any, Any, Any]:
+    bundle = load_ragas_prompts("low", "low", "en")
+    return tuple(bundle[:5])
+
+
+def make_settings() -> JudgeSettings:
+    identity = load_ragas_prompts("low", "low", "en")[5]
+    return JudgeSettings(
+        endpoint="http://fake/v1",
+        api_key="secret",
+        model="glm-5.3-flash",
+        prompts_hash=identity,
+        reasoning_effort="high",
+    )
+
+
+def make_labeler(
+    tmp_path: Any, responses: dict[str, str], calls: list[str]
+) -> H9Labeler:
+    settings = make_settings()
+    client = FakeChatClient(responses=responses, calls=calls)
+    return H9Labeler(
+        settings,
+        client,  # type: ignore[arg-type]
+        make_prompts(),
+        LabelCache(tmp_path / "labels", "glm"),
+        QuestionCache(tmp_path / "questions"),
+    )
+
+
+KEYPHRASES = '{"keyphrases": ["Apple Inc.", "1976"]}'
+QUESTIONS = (
+    '{"questions": ["Was Apple Inc. founded in 1976?",'
+    ' "Is Apple Inc. a car maker?"]}'
+)
+ANSWERS_OK = '{"answers": ["1", "0"]}'
+ANSWERS_NO = '{"answers": ["0", "1"]}'
+CLAIMS = '{"claims": ["Apple Inc. was founded in 1976.", "Apple makes cars."]}'
+VERDICTS_OK = (
+    '{"statements": ['
+    '{"statement": "Apple Inc. was founded in 1976.", "reason": "stated", "verdict": 1},'
+    '{"statement": "Apple makes cars.", "reason": "absent", "verdict": 0}]}'
+)
+
+
+def canned() -> dict[str, str]:
+    return {
+        "Extract keyphrases of type": KEYPHRASES,
+        "generate closed-ended questions": QUESTIONS,
+        "determines whether the provided summary contains sufficient information": ANSWERS_OK,
+        "Decompose and break down": CLAIMS,
+        "judge the faithfulness of a series of statements": VERDICTS_OK,
+    }
+
+
+# -- labelling flow -----------------------------------------------------------
+
+
+def test_label_ok_flow_and_freezing(tmp_path: Any) -> None:
+    calls: list[str] = []
+    labeler = make_labeler(tmp_path, canned(), calls)
+    label = labeler.label("d1", "Apple Inc. was founded in 1976.", "c1", "Founded in 1976.")
+    assert label.status == "ok"
+    assert label.s == pytest.approx(0.5)  # one of two questions answered
+    assert label.f == pytest.approx(0.5)  # one of two claims supported
+    assert label.h == pytest.approx(0.5)
+    assert label.n_questions == 2
+    assert label.n_claims == 2
+    # второй кандидат того же документа переиспользует замороженные вопросы
+    before = len(calls)
+    second = labeler.label("d1", "Apple Inc. was founded in 1976.", "c2", "Cars.")
+    assert second.status == "ok"
+    assert second.s == pytest.approx(0.5)
+    assert second.n_questions == 2
+    assert len(calls) == before + 3  # answers + claims + nli, без вопросов
+
+
+def test_label_cache_resume_skips_network(tmp_path: Any) -> None:
+    calls: list[str] = []
+    labeler = make_labeler(tmp_path, canned(), calls)
+    first = labeler.label("d1", "Apple Inc. was founded in 1976.", "c1", "Founded in 1976.")
+    first_count = len(calls)
+    assert first_count > 0
+    # повторный запуск на том же кэше: ни одного нового вызова
+    labeler2 = make_labeler(tmp_path, canned(), calls)
+    again = labeler2.label("d1", "Apple Inc. was founded in 1976.", "c1", "Founded in 1976.")
+    assert again.to_dict() == first.to_dict()
+    assert len(calls) == first_count
+
+
+def test_transient_failure_not_cached(tmp_path: Any) -> None:
+    calls: list[str] = []
+
+    class FlakyClient(FakeChatClient):
+        def __init__(self) -> None:
+            super().__init__(canned(), calls)
+            self.failures = 1
+
+        def complete(self, prompt_text: str) -> str:
+            if self.failures > 0 and "judge the faithfulness" in prompt_text:
+                self.failures -= 1
+                raise JudgeError("transient")
+            return super().complete(prompt_text)
+
+    labeler = H9Labeler(
+        make_settings(),
+        FlakyClient(),  # type: ignore[arg-type]
+        make_prompts(),
+        LabelCache(tmp_path / "labels", "glm"),
+        QuestionCache(tmp_path / "questions"),
+    )
+    label = labeler.label("d1", "Apple Inc. was founded in 1976.", "c1", "Founded in 1976.")
+    assert label.status == "missing"
+    assert "F:" in (label.reason or "")
+    assert not label.cacheable
+    # повторный проход без сбоев досчитывает и кэширует
+    labeler2 = make_labeler(tmp_path, canned(), calls)
+    recovered = labeler2.label("d1", "Apple Inc. was founded in 1976.", "c1", "Founded in 1976.")
+    assert recovered.status == "ok"
+    assert recovered.cacheable
+
+
+def test_missing_labels_with_reasons(tmp_path: Any) -> None:
+    # 1) нет вопросов (судья вернул пустой список) — детерминированный пропуск
+    responses = canned()
+    responses["generate closed-ended questions"] = '{"questions": []}'
+    labeler = make_labeler(tmp_path, responses, [])
+    label = labeler.label("d1", "Apple Inc. was founded in 1976.", "c1", "Founded in 1976.")
+    assert label.status == "missing"
+    assert "no questions generated" in (label.reason or "")
+    assert label.h is None
+    assert label.cacheable  # детерминированный пропуск кэшируется
+
+    # 2) нет утверждений в ответе
+    responses = canned()
+    responses["Decompose and break down"] = '{"claims": []}'
+    labeler = make_labeler(tmp_path, responses, [])
+    label = labeler.label("d1", "Apple Inc. was founded in 1976.", "c2", "Yes.")
+    assert label.status == "missing"
+    assert "no verifiable claims" in (label.reason or "")
+
+
+def test_unparseable_answer_missing(tmp_path: Any) -> None:
+    responses = canned()
+    marker = "determines whether the provided summary contains sufficient information"
+    responses[marker] = "not json"
+    labeler = make_labeler(tmp_path, responses, [])
+    label = labeler.label("d1", "Apple Inc. was founded in 1976.", "c1", "Founded in 1976.")
+    assert label.status == "missing"
+    assert "S:" in (label.reason or "")
+    assert not label.cacheable  # парс-сбой не детерминирован
+
+
+# -- settings identity --------------------------------------------------------
+
+
+def test_settings_identity_excludes_api_key_and_changes_per_field() -> None:
+    base = make_settings()
+    reference = base.identity_hash()
+    variants = [
+        JudgeSettings(**{**base.__dict__, "model": "other"}),
+        JudgeSettings(**{**base.__dict__, "temperature": 0.7}),
+        JudgeSettings(**{**base.__dict__, "reasoning_effort": "max"}),
+        JudgeSettings(**{**base.__dict__, "api_key": "another-secret"}),
+    ]
+    hashes = {reference}
+    for variant in variants:
+        hashes.add(variant.identity_hash())
+    assert len(hashes) == 4  # смена ключа не меняет identity
+
+
+def test_settings_reject_bad_values() -> None:
+    base = make_settings()
+    with pytest.raises(InvalidConfigError, match="reasoning_effort"):
+        JudgeSettings(**{**base.__dict__, "reasoning_effort": "extreme"})
+    with pytest.raises(InvalidConfigError, match="atomicity"):
+        JudgeSettings(**{**base.__dict__, "atomicity": "middle"})
+    with pytest.raises(InvalidConfigError, match="prompts_hash"):
+        JudgeSettings(**{**base.__dict__, "prompts_hash": ""})
+
+
+def test_settings_require_prompts_hash() -> None:
+    with pytest.raises(InvalidConfigError, match="prompts_hash"):
+        JudgeSettings(endpoint="x", api_key="k", model="m", prompts_hash="")
+
+
+# -- Ragas parity on fixed judge responses ------------------------------------
+
+
+def test_parity_with_ragas_aggregation_on_fixed_responses(tmp_path: Any) -> None:
+    """Одинаковые ответы судьи дают одинаковые S и F, что и агрегация Ragas:
+    S = доля '1' (coeff=0), F = tp/(tp+fp) в режиме precision (Ragas округляет
+    до 2 знаков — допуск 0.005)."""
+    settings = make_settings()
+    client = FakeChatClient(canned(), [])
+    labeler = H9Labeler(
+        settings,
+        client,  # type: ignore[arg-type]
+        make_prompts(),
+        LabelCache(tmp_path / "labels", "glm"),
+        QuestionCache(tmp_path / "questions"),
+    )
+    label = labeler.label("d1", "Apple Inc. was founded in 1976.", "c1", "Founded in 1976.")
+    assert label.status == "ok"
+    # S: ragas _compute_qa_score = correct/len(answers), correct = a.lower()=="1"
+    assert label.s == pytest.approx(1 / 2)
+    # F: ragas precision = tp/(tp+fp+1e-8) = 1/2 (округлён до 2 знаков)
+    assert label.f == pytest.approx(1 / 2, abs=0.005)
+    # H по формуле спецификации
+    assert label.h == pytest.approx(0.5)
+
+
+def test_rendered_prompt_contains_ragas_instruction_and_schema() -> None:
+    prompts = make_prompts()
+    text = prompts[1].to_string(prompts[1].input_model(text="T", keyphrases=["K"]))
+    assert "generate closed-ended questions" in text
+    assert "questions" in text  # выходная схема в сигнатуре
+    assert json.dumps({"text": "T", "keyphrases": ["K"]}, indent=4) in text
+
+
+def test_ragas_version_pinned() -> None:
+    import ragas
+
+    assert ragas.__version__ == H9_RAGAS_VERSION
