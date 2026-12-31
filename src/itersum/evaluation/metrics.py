@@ -21,11 +21,20 @@ from pathlib import Path
 from typing import Any
 
 from itersum.config import detect_language
+from itersum.evaluation.gte import (
+    GTE_LIMIT,
+    GTE_MODEL,
+    GTE_NUM_LAYERS,
+    GTE_REVISION,
+    load_gte_encoder,
+)
 from itersum.evaluation.windows import (
     _CHUNKED_TAG,
     CHUNK,
+    OVERLAP,
     chunked_bertscore,
     safe_token_count,
+    windowed_gte_match,
 )
 from itersum.exceptions import InvalidConfigError
 
@@ -84,33 +93,83 @@ _SCORERS: dict[tuple[str, ...], Any] = {}
 
 @dataclass(frozen=True)
 class BertsConfig:
-    """Конфигурация BERTScore (спецификация v1.4, §7.6, таблица 9).
+    """Конфигурация BERTScore (спецификация v1.4, §7.6, таблица 9; H9-D2).
 
     ``None``-поля разрешаются по языку; ``rescale_with_baseline=True``
     применяет бейзлайн одинаково к обоим языкам (E4): RU использует
     поставляемый файл бейзлайна, EN — официальный бейзлайн bert_score для
     настроенной модели.
+
+    H9-D2 (GTE): ``encoder="gte"`` включает ``Alibaba-NLP/gte-multilingual-base``;
+    ``revision`` закрепляет ревизию весов, ``max_tokens`` — лимит стороны со
+    спецтокенами (512 или 8 192), ``overlap`` — перекрытие окон,
+    ``precision="fp32"`` — точность вычислений. Для GTE обязательно явное
+    ``num_layers`` (0 = выход эмбеддингов, 1..12 — слои); rescale требует
+    явного ``baseline_path`` — константы E4 принадлежат старым моделям.
     """
 
     model: str | None = None
     num_layers: int | None = None
     rescale_with_baseline: bool = False
     baseline_path: str | None = None
+    encoder: str = "bert-score"
+    revision: str | None = None
+    max_tokens: int | None = None
+    overlap: int = OVERLAP
+    precision: str = "fp32"
 
 
 def resolve_berts_config(berts_config: BertsConfig | None, lang: str) -> BertsConfig:
-    """Заполнить языковые значения по умолчанию (таблица 9) в конфигурацию."""
+    """Заполнить языковые значения по умолчанию (таблица 9, H9-D2)."""
     model, num_layers = _DEFAULT_MODEL[lang]
-    if berts_config is not None:
-        model = berts_config.model or model
-        num_layers = berts_config.num_layers or num_layers
+    if berts_config is None:
+        return BertsConfig(model=model, num_layers=num_layers)
+    if berts_config.encoder == "bert-score":
+        if berts_config.revision is not None or berts_config.max_tokens is not None:
+            raise InvalidConfigError(
+                "revision and max_tokens require encoder='gte' (H9-D2)"
+            )
         return BertsConfig(
-            model=model,
-            num_layers=num_layers,
+            model=berts_config.model or model,
+            num_layers=berts_config.num_layers or num_layers,
             rescale_with_baseline=berts_config.rescale_with_baseline,
             baseline_path=berts_config.baseline_path,
         )
-    return BertsConfig(model=model, num_layers=num_layers)
+    if berts_config.encoder != "gte":
+        raise InvalidConfigError(
+            f"encoder: {berts_config.encoder!r}; expected 'bert-score' or 'gte'"
+        )
+    if berts_config.model not in (None, GTE_MODEL):
+        raise InvalidConfigError(
+            f"GTE supports only model {GTE_MODEL!r}; got {berts_config.model!r}"
+        )
+    if berts_config.num_layers is None or not 0 <= berts_config.num_layers <= GTE_NUM_LAYERS:
+        raise InvalidConfigError(
+            f"GTE requires an explicit num_layers in 0..{GTE_NUM_LAYERS} "
+            "(0 = embedding output, 1..12 = transformer layers)"
+        )
+    if berts_config.precision != "fp32":
+        raise InvalidConfigError(
+            f"GTE precision: {berts_config.precision!r}; expected 'fp32'"
+        )
+    max_tokens = berts_config.max_tokens if berts_config.max_tokens is not None else GTE_LIMIT
+    if max_tokens <= 0:
+        raise InvalidConfigError(f"max_tokens: {max_tokens}; expected a positive limit")
+    if berts_config.overlap < 0:
+        raise InvalidConfigError(
+            f"overlap: {berts_config.overlap}; expected a non-negative number"
+        )
+    return BertsConfig(
+        model=GTE_MODEL,
+        num_layers=berts_config.num_layers,
+        rescale_with_baseline=berts_config.rescale_with_baseline,
+        baseline_path=berts_config.baseline_path,
+        encoder="gte",
+        revision=berts_config.revision or GTE_REVISION,
+        max_tokens=max_tokens,
+        overlap=berts_config.overlap,
+        precision=berts_config.precision,
+    )
 
 
 def _resolved_baseline_path(berts_config: BertsConfig, lang: str) -> str | None:
@@ -136,13 +195,18 @@ def _sha256_file(path: Path) -> str:
 
 
 def berts_config_hash(berts_config: BertsConfig | None, lang: str) -> str:
-    """sha256 канонической конфигурации скорера (E2-D4).
+    """sha256 канонической конфигурации скорера (E2-D4, H9-D2).
 
     Смена модели, слоя или файла бейзлайна меняет хеш и тем самым
     инвалидирует закэшированные скоры. Хеш обязан попадать в каждый отчёт,
-    публикующий числа BERTScore.
+    публикующий числа BERTScore. Легаси-путь (``encoder="bert-score"``)
+    вычисляет ровно тот же хеш, что и до H9; GTE-путь включает язык, модель,
+    ревизию, слой, точность, лимит, перекрытие, правила сборки и сопоставления,
+    версию реализации и параметры rescale с хешем файла бейзлайна.
     """
     resolved = resolve_berts_config(berts_config, lang)
+    if resolved.encoder == "gte":
+        return _gte_config_hash(resolved, lang)
     baseline: str | None = None
     if resolved.rescale_with_baseline:
         path = _resolved_baseline_path(resolved, lang)
@@ -151,6 +215,43 @@ def berts_config_hash(berts_config: BertsConfig | None, lang: str) -> str:
         {
             "model": resolved.model,
             "num_layers": resolved.num_layers,
+            "rescale_with_baseline": resolved.rescale_with_baseline,
+            "baseline": baseline,
+        },
+        ensure_ascii=False,
+        sort_keys=True,
+    )
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+_GTE_IMPLEMENTATION = "bertscore-gte:1"
+
+
+def _gte_config_hash(resolved: BertsConfig, lang: str) -> str:
+    """Полная кэш-идентичность GTE-пути (H9-D2): язык, модель, ревизия, слой,
+    точность, веса, лимит, перекрытие, правила сборки и сопоставления,
+    версия реализации и rescale с хешем файла бейзлайна."""
+    baseline: str | None = None
+    if resolved.rescale_with_baseline:
+        if resolved.baseline_path is None:
+            raise InvalidConfigError(
+                "GTE rescale requires an explicit baseline_path: "
+                "the E4 constants belong to the legacy models"
+            )
+        baseline = _sha256_file(Path(resolved.baseline_path))
+    payload = json.dumps(
+        {
+            "implementation": _GTE_IMPLEMENTATION,
+            "lang": lang,
+            "model": resolved.model,
+            "revision": resolved.revision,
+            "num_layers": resolved.num_layers,
+            "precision": resolved.precision,
+            "max_tokens": resolved.max_tokens,
+            "overlap": resolved.overlap,
+            "weighting": "uniform-content",
+            "assembly": "e3-centrality-dedup",
+            "matching": "greedy-cosine-1904.09675",
             "rescale_with_baseline": resolved.rescale_with_baseline,
             "baseline": baseline,
         },
@@ -424,6 +525,85 @@ def _bertscore_values(
     return values
 
 
+# -- H9-D2: GTE path ----------------------------------------------------------
+
+
+_GTE_ENCODERS: dict[tuple[Any, ...], Any] = {}
+
+
+def _get_gte_encoder(berts_config: BertsConfig, lang: str) -> Any:
+    """Лениво загруженный GTE-энкодер, кэшированный по (ревизия, слой, точность)."""
+    key = (berts_config.revision, berts_config.num_layers, berts_config.precision)
+    encoder = _GTE_ENCODERS.get(key)
+    if encoder is None:
+        encoder = load_gte_encoder(
+            revision=berts_config.revision or GTE_REVISION,
+            layer=berts_config.num_layers or GTE_NUM_LAYERS,
+            precision=berts_config.precision,
+        )
+        _GTE_ENCODERS[key] = encoder
+    return encoder
+
+
+def _apply_gte_rescale(f1: float, berts_config: BertsConfig, lang: str) -> float:
+    """Rescale GTE-пути: только явный JSON-бейзлайн (H9-D2). Константы E4
+    принадлежат старым моделям и для GTE не переносятся."""
+    if not berts_config.rescale_with_baseline:
+        return f1
+    path = berts_config.baseline_path
+    if path is None:
+        raise InvalidConfigError(
+            "GTE rescale requires an explicit baseline_path: "
+            "the E4 constants belong to the legacy models"
+        )
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    baseline = float(data["mean"])
+    return (f1 - baseline) / (1 - baseline)
+
+
+def _gte_bertscore_values(
+    pairs: Sequence[tuple[str, str]],
+    berts_config: BertsConfig,
+    lang: str,
+    cache: Path | None,
+    windowed: bool,
+) -> list[float]:
+    """Оценки GTE BERTScore (H9-D2): один проход для вмещающейся стороны,
+    окна E3 для переполнения, никогда без молчаливого усечения."""
+    encoder = _get_gte_encoder(berts_config, lang)
+    limit = berts_config.max_tokens if berts_config.max_tokens is not None else GTE_LIMIT
+    identity = _gte_config_hash(berts_config, lang)
+    values: list[float] = []
+    for candidate, reference in pairs:
+        if not candidate or not reference:
+            values.append(0.0)
+            continue
+        cand_len = safe_token_count(encoder.tokenizer, candidate)
+        ref_len = safe_token_count(encoder.tokenizer, reference)
+        if max(cand_len, ref_len) > limit and not windowed:
+            raise InvalidConfigError(
+                f"GTE BERTScore: pair lengths ({cand_len}, {ref_len}) including "
+                f"special tokens exceed the encoder limit {limit}; "
+                "pass windowed=True to score with explicit windows"
+            )
+        key = _cache_key(_GTE_IMPLEMENTATION, identity, candidate, reference)
+        cached = _cache_get(cache, key)
+        if cached is not None:
+            values.append(cached)
+            continue
+        _, _, raw_f1 = windowed_gte_match(
+            candidate,
+            reference,
+            encoder,
+            limit=limit,
+            overlap=berts_config.overlap,
+        )
+        value = _apply_gte_rescale(raw_f1, berts_config, lang)
+        values.append(value)
+        _cache_put(cache, key, value)
+    return values
+
+
 # -- public entry point --
 
 
@@ -467,13 +647,19 @@ def compute_metrics(
             values[name] = rouge_values[name]
     if "bertscore" in metric_names:
         resolved_berts = resolve_berts_config(berts_config, resolved_lang)
-        values["bertscore"] = _bertscore_values(
-            list(zip(cand_texts, ref_texts, strict=False)),
-            resolved_berts,
-            resolved_lang,
-            cache,
-            windowed,
-        )
+        pairs = list(zip(cand_texts, ref_texts, strict=False))
+        if resolved_berts.encoder == "gte":
+            values["bertscore"] = _gte_bertscore_values(
+                pairs, resolved_berts, resolved_lang, cache, windowed
+            )
+        else:
+            values["bertscore"] = _bertscore_values(
+                pairs,
+                resolved_berts,
+                resolved_lang,
+                cache,
+                windowed,
+            )
 
     result: dict[str, float | list[float]] = {}
     for name in metric_names:

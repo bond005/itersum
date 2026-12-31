@@ -1,0 +1,245 @@
+"""H9-D2 metrics integration tests: BertsConfig GTE fields, legacy hash
+stability, GTE routing, cache invalidation and the no-silent-truncation error."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import pytest
+from tests.evaluation.test_gte import make_encoder
+
+from itersum.evaluation import metrics
+from itersum.evaluation.gte import GTE_LIMIT, GTE_MODEL, GTE_REVISION
+from itersum.evaluation.metrics import BertsConfig, berts_config_hash, resolve_berts_config
+from itersum.exceptions import InvalidConfigError
+
+
+@dataclass
+class GteEnv:
+    encoder: Any
+    loads: list[int]
+
+
+# -- legacy hash stability (E2-D4: preserve existing results) --------------
+
+
+def test_legacy_config_hashes_unchanged() -> None:
+    """Values recorded on 2026-12-31 before the H9 extension: the cache keys
+    of existing E2/E3 runs must not be invalidated by new fields."""
+    assert berts_config_hash(None, "ru") == (
+        "19a82b1979dc518d968c3b61bfbd8b4ca3a3b2db2bb66ae8201279720ad23cb7"
+    )
+    assert berts_config_hash(None, "en") == (
+        "e30ee39dd4f21dc18be50122b0cea93810d90abd0851d6e7be9e9aa39625c3e9"
+    )
+
+
+def test_legacy_resolution_unchanged() -> None:
+    assert resolve_berts_config(None, "ru") == BertsConfig(
+        model="ai-forever/ru-en-RoSBERTa", num_layers=20
+    )
+    assert resolve_berts_config(None, "en") == BertsConfig(
+        model="FacebookAI/roberta-large-mnli", num_layers=19
+    )
+
+
+# -- GTE configuration resolution -------------------------------------------
+
+
+def test_gte_resolution_defaults_and_explicit_layer_zero() -> None:
+    resolved = resolve_berts_config(BertsConfig(encoder="gte", num_layers=0), "ru")
+    assert resolved.model == GTE_MODEL
+    assert resolved.num_layers == 0  # 0 is a valid layer: embedding output
+    assert resolved.revision == GTE_REVISION
+    assert resolved.max_tokens == GTE_LIMIT
+    assert resolved.precision == "fp32"
+    assert resolved.overlap == 50
+
+
+def test_gte_resolution_explicit_fields() -> None:
+    resolved = resolve_berts_config(
+        BertsConfig(
+            encoder="gte",
+            num_layers=7,
+            revision="abc123",
+            max_tokens=512,
+            overlap=64,
+            precision="fp32",
+        ),
+        "en",
+    )
+    assert resolved.num_layers == 7
+    assert resolved.revision == "abc123"
+    assert resolved.max_tokens == 512
+    assert resolved.overlap == 64
+
+
+def test_gte_requires_explicit_layer() -> None:
+    with pytest.raises(InvalidConfigError, match="num_layers"):
+        resolve_berts_config(BertsConfig(encoder="gte"), "ru")
+
+
+def test_gte_rejects_other_models() -> None:
+    with pytest.raises(InvalidConfigError, match="model"):
+        resolve_berts_config(
+            BertsConfig(encoder="gte", model="bert-base-uncased", num_layers=1), "en"
+        )
+
+
+def test_gte_layer_range_checked() -> None:
+    with pytest.raises(InvalidConfigError, match="num_layers"):
+        resolve_berts_config(BertsConfig(encoder="gte", num_layers=13), "en")
+
+
+def test_legacy_rejects_gte_only_fields() -> None:
+    with pytest.raises(InvalidConfigError, match="encoder"):
+        resolve_berts_config(BertsConfig(num_layers=19, max_tokens=8192), "en")
+
+
+# -- cache identity ----------------------------------------------------------
+
+
+def test_gte_hash_includes_language() -> None:
+    config = BertsConfig(encoder="gte", num_layers=3)
+    assert berts_config_hash(config, "ru") != berts_config_hash(config, "en")
+
+
+def test_gte_hash_changes_per_field(tmp_path: Path) -> None:
+    base = BertsConfig(encoder="gte", num_layers=3)
+    ru = berts_config_hash(base, "ru")
+    baseline_file = tmp_path / "baseline.json"
+    baseline_file.write_text('{"mean": 0.4}', encoding="utf-8")
+    variants = [
+        BertsConfig(encoder="gte", num_layers=4),
+        BertsConfig(encoder="gte", num_layers=3, revision="other"),
+        BertsConfig(encoder="gte", num_layers=3, max_tokens=512),
+        BertsConfig(encoder="gte", num_layers=3, overlap=64),
+        BertsConfig(
+            encoder="gte",
+            num_layers=3,
+            rescale_with_baseline=True,
+            baseline_path=str(baseline_file),
+        ),
+    ]
+    assert len({berts_config_hash(config, "ru") for config in variants} | {ru}) == len(
+        variants
+    ) + 1
+
+
+# -- routing and cache behaviour in compute_metrics --------------------------
+
+
+@pytest.fixture()
+def gte_env(monkeypatch: pytest.MonkeyPatch) -> GteEnv:
+    encoder = make_encoder(layer=3)
+    loads: list[int] = []
+
+    def fake_load(revision: str, layer: int, precision: str) -> Any:
+        loads.append(layer)
+        assert precision == "fp32"
+        return encoder
+
+    monkeypatch.setattr(metrics, "_SCORERS", {})
+    monkeypatch.setattr(metrics, "_GTE_ENCODERS", {})
+    monkeypatch.setattr(metrics, "load_gte_encoder", fake_load)
+    return GteEnv(encoder=encoder, loads=loads)
+
+
+def test_gte_routes_through_windowed_path(gte_env: GteEnv, tmp_path: Path) -> None:
+    config = BertsConfig(encoder="gte", num_layers=3, max_tokens=512)
+    # 511 content tokens + 2 specials = 513 > 512 → windowed (H9-D4: 512/513)
+    candidate = " ".join(f"c{i}" for i in range(1, 512))
+    result = metrics.compute_metrics(
+        candidate,
+        "c511",
+        "en",
+        metrics=("bertscore",),
+        berts_config=config,
+        cache_dir=tmp_path,
+    )
+    assert result["bertscore"] == pytest.approx(2 / (511 + 1))
+    assert gte_env.loads == [3]
+
+
+def test_gte_cache_hit_skips_encoder(gte_env: GteEnv, tmp_path: Path) -> None:
+    config = BertsConfig(encoder="gte", num_layers=3)
+    result = metrics.compute_metrics(
+        "a b", "a c", "ru", metrics=("bertscore",), berts_config=config, cache_dir=tmp_path
+    )
+    assert result["bertscore"] == pytest.approx(0.5)  # dice({a,b}, {a,c}) = 2/4
+    again = metrics.compute_metrics(
+        "a b", "a c", "ru", metrics=("bertscore",), berts_config=config, cache_dir=tmp_path
+    )
+    assert again["bertscore"] == result["bertscore"]
+    assert gte_env.loads == [3]  # cached value reused, no reload
+
+
+def test_gte_cache_invalidated_by_language(gte_env: GteEnv, tmp_path: Path) -> None:
+    """The cache identity includes the language: the same pair scored under a
+    different language must not reuse the other language's entry (H9-D2)."""
+    config = BertsConfig(encoder="gte", num_layers=3)
+    metrics.compute_metrics(
+        "a b", "a c", "ru", metrics=("bertscore",), berts_config=config, cache_dir=tmp_path
+    )
+    calls_before = gte_env.encoder.model.forward_calls
+    metrics.compute_metrics(
+        "a b", "a c", "en", metrics=("bertscore",), berts_config=config, cache_dir=tmp_path
+    )
+    assert gte_env.encoder.model.forward_calls > calls_before
+
+
+def test_gte_cache_invalidated_by_revision(gte_env: GteEnv, tmp_path: Path) -> None:
+    first = BertsConfig(encoder="gte", num_layers=3, revision="rev-a")
+    second = BertsConfig(encoder="gte", num_layers=3, revision="rev-b")
+    metrics.compute_metrics(
+        "a b", "a c", "en", metrics=("bertscore",), berts_config=first, cache_dir=tmp_path
+    )
+    calls_before = gte_env.encoder.model.forward_calls
+    metrics.compute_metrics(
+        "a b", "a c", "en", metrics=("bertscore",), berts_config=second, cache_dir=tmp_path
+    )
+    assert gte_env.encoder.model.forward_calls > calls_before
+
+
+def test_gte_overflow_without_windows_raises(gte_env: GteEnv, tmp_path: Path) -> None:
+    """Never silently truncate: GTE overflow with windowed=False must raise
+    InvalidConfigError carrying both lengths and the limit (H9-D2)."""
+    config = BertsConfig(encoder="gte", num_layers=3, max_tokens=512)
+    candidate = " ".join(f"c{i}" for i in range(1, 512))  # 511 content → 513 tokens
+    for match in ("513", "512"):
+        with pytest.raises(InvalidConfigError, match=match):
+            metrics.compute_metrics(
+                candidate,
+                "c1",
+                "en",
+                metrics=("bertscore",),
+                berts_config=config,
+                cache_dir=tmp_path,
+                windowed=False,
+            )
+
+
+def test_gte_empty_side_scores_zero(gte_env: GteEnv, tmp_path: Path) -> None:
+    config = BertsConfig(encoder="gte", num_layers=3)
+    result = metrics.compute_metrics(
+        "", "x", "en", metrics=("bertscore",), berts_config=config, cache_dir=tmp_path
+    )
+    assert result["bertscore"] == 0.0
+
+
+def test_gte_short_pair_windowed_false_ok(gte_env: GteEnv, tmp_path: Path) -> None:
+    """With windowed=False a pair that fits the limit is still scored (no
+    legacy bert_score fallback for GTE)."""
+    config = BertsConfig(encoder="gte", num_layers=3)
+    result = metrics.compute_metrics(
+        "a b",
+        "a c",
+        "en",
+        metrics=("bertscore",),
+        berts_config=config,
+        cache_dir=tmp_path,
+        windowed=False,
+    )
+    assert result["bertscore"] == pytest.approx(0.5)

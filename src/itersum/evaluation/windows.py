@@ -145,20 +145,48 @@ def _greedy_f1(
     reference_rows: Any,
     candidate_weights: Sequence[float],
     reference_weights: Sequence[float],
+    block_rows: int | None = None,
 ) -> tuple[float, float, float]:
-    """Жадный матчинг из статьи 1904.09675 (E3-D5): сырые P, R, F1.
+    """Жадный матчинг из статьи 1904.09675 (E3-D5, H9-D2): сырые P, R, F1.
 
     Веса воспроизводят idf-семантику bert_score без idf: содержательные токены
     имеют вес 1, CLS/SEP — вес 0 (они остаются целями матчинга, но не входят
-    в агрегацию).
+    в агрегацию). ``block_rows`` включает поблочное вычисление матрицы
+    косинусов с сохранением глобальных максимумов строк и столбцов —
+    для больших матриц (до 8 192+ токенов на сторону, H9-D2). Результат
+    совпадает с плотным вычислением.
     """
     import torch
 
     candidate_rows = torch.nn.functional.normalize(candidate_rows, dim=-1)
     reference_rows = torch.nn.functional.normalize(reference_rows, dim=-1)
-    similarity = candidate_rows @ reference_rows.transpose(0, 1)
-    candidate_max = similarity.max(dim=1).values
-    reference_max = similarity.max(dim=0).values
+    candidate_count = candidate_rows.shape[0]
+    reference_count = reference_rows.shape[0]
+    if block_rows is None or (candidate_count <= block_rows and reference_count <= block_rows):
+        similarity = candidate_rows @ reference_rows.transpose(0, 1)
+        candidate_max = similarity.max(dim=1).values
+        reference_max = similarity.max(dim=0).values
+    else:
+        dtype = candidate_rows.dtype
+        device = candidate_rows.device
+        candidate_max = torch.full(
+            (candidate_count,), float("-inf"), dtype=dtype, device=device
+        )
+        reference_max = torch.full(
+            (reference_count,), float("-inf"), dtype=dtype, device=device
+        )
+        for row_start in range(0, candidate_count, block_rows):
+            block = candidate_rows[row_start : row_start + block_rows]
+            row_max = torch.full((block.shape[0],), float("-inf"), dtype=dtype, device=device)
+            for column_start in range(0, reference_count, block_rows):
+                columns = reference_rows[column_start : column_start + block_rows]
+                similarity = block @ columns.transpose(0, 1)
+                row_max = torch.maximum(row_max, similarity.max(dim=1).values)
+                reference_max[column_start : column_start + block_rows] = torch.maximum(
+                    reference_max[column_start : column_start + block_rows],
+                    similarity.max(dim=0).values,
+                )
+            candidate_max[row_start : row_start + block_rows] = row_max
     candidate_weights_t = torch.as_tensor(
         candidate_weights, dtype=candidate_max.dtype, device=candidate_max.device
     )
@@ -234,3 +262,93 @@ def chunked_bertscore(
     reference_weights = [0.0] + [1.0] * (len(reference_plan) - 2) + [0.0]
     _, _, f1 = _greedy_f1(candidate_rows, reference_rows, candidate_weights, reference_weights)
     return f1
+
+
+# -- H9-D2: parameterized windows over a generic encoder ---------------------
+
+
+def _encode_side(
+    ids: Sequence[Any],
+    tokenizer: Any,
+    encoder: Any,
+    chunk: int,
+    overlap: int,
+) -> tuple[Any, list[float]]:
+    """Разбить сторону на окна, закодировать и собрать строки (H9-D2).
+
+    Вмещающаяся сторона кодируется за один проход (один чанк); переполняющаяся
+    — окнами с перекрытием, каждое содержимое-позиция входит в сборку ровно
+    один раз (правила E3-D5). Возвращает ``(rows, weights)``: первая и
+    последняя строки — CLS/SEP с весом 0, остальные — вес 1.
+    """
+    import torch
+
+    stride = chunk - overlap
+    spans = _chunk_spans(len(ids), chunk, stride)
+    provenance = _dedup_provenance(len(ids), spans)
+    chunks, plan = _side_plan(ids, spans, provenance, tokenizer)
+    embeddings = encoder.encode_ids(chunks)
+    rows = torch.stack(
+        [embeddings[chunk_index, row] for chunk_index, row in plan]
+    )
+    weights = [0.0] + [1.0] * (len(plan) - 2) + [0.0]
+    return rows, weights
+
+
+def windowed_gte_match(
+    candidate: str,
+    reference: str,
+    encoder: Any,
+    limit: int,
+    overlap: int = OVERLAP,
+    block_rows: int = 4096,
+) -> tuple[float, float, float]:
+    """Сырые (P, R, F1) пары через окна E3 с произвольным энкодером (H9-D2).
+
+    ``limit`` — потолок длины стороны СО спецтокенами (для GTE: 512 или 8 192).
+    Бюджет содержимого = limit − число спецтокенов; обрезание не выполняется.
+    Пустая сторона даёт (0, 0, 0). Веса: содержательные токены 1, спецтокены 0
+    (правила E3-D5). Ошибки лимита — ``InvalidConfigError``.
+    """
+    if not candidate or not reference:
+        return (0.0, 0.0, 0.0)
+    tokenizer = getattr(encoder, "tokenizer", None)
+    if tokenizer is None:
+        raise InvalidConfigError(
+            "windowed GTE matching needs an encoder exposing .tokenizer"
+        )
+    specials = getattr(encoder, "special_token_count", None)
+    if specials is None:
+        builder = getattr(tokenizer, "build_inputs_with_special_tokens", None)
+        if builder is not None:
+            specials = len(builder([]))
+        else:
+            specials = len(list(tokenizer.encode("", add_special_tokens=True)))
+    chunk = limit - int(specials)
+    if chunk <= 0:
+        raise InvalidConfigError(
+            f"limit {limit} is too small: the tokenizer adds {specials} "
+            "special tokens, leaving no content budget"
+        )
+    if overlap >= chunk:
+        raise InvalidConfigError(f"overlap {overlap} must be smaller than chunk {chunk}")
+
+    candidate_ids = list(safe_token_ids(tokenizer, candidate))
+    reference_ids = list(safe_token_ids(tokenizer, reference))
+    if not candidate_ids or not reference_ids:
+        return (0.0, 0.0, 0.0)
+
+    candidate_rows, candidate_weights = _encode_side(
+        candidate_ids, tokenizer, encoder, chunk, overlap
+    )
+    reference_rows, reference_weights = _encode_side(
+        reference_ids, tokenizer, encoder, chunk, overlap
+    )
+    precision, recall, f1 = _greedy_f1(
+        candidate_rows,
+        reference_rows,
+        candidate_weights,
+        reference_weights,
+        block_rows=block_rows,
+    )
+    return precision, recall, f1
