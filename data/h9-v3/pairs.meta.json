@@ -1,0 +1,42 @@
+{
+  "builder": "scripts/h9_build_v3.py",
+  "candidates": [
+    "r",
+    "paraphrase",
+    "partial",
+    "perturb",
+    "alt",
+    "fabricated"
+  ],
+  "counts": {
+    "long_long/en/holdout": 44,
+    "long_long/en/selection": 151,
+    "long_long/ru/holdout": 35,
+    "long_long/ru/selection": 89,
+    "sentence/en/holdout": 360,
+    "sentence/en/selection": 360,
+    "sentence/ru/holdout": 180,
+    "sentence/ru/selection": 180,
+    "short_summary/en/holdout": 76,
+    "short_summary/en/selection": 209,
+    "short_summary/ru/holdout": 60,
+    "short_summary/ru/selection": 173
+  },
+  "criteria": "H9-D8: structurally comparable pairs only; full scale coverage",
+  "domains": [
+    "long_long",
+    "sentence",
+    "short_summary"
+  ],
+  "long_long_sources": {
+    "en": "kmfoda/gov_report (research use)",
+    "ru": "Qwen3-8B long summaries of Gazeta (MIT docs, synthetic refs)"
+  },
+  "seed": 42,
+  "sentence_pairs_source": "v2 paraphrase datasets (ru_paraphraser, cola, QQP, PAWS)",
+  "short_summary_sources": {
+    "en": "alexfabbri/multi_news (research use)",
+    "ru": "IlyaGusev/gazeta (MIT)"
+  },
+  "total": 1917
+}
