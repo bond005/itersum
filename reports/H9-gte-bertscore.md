@@ -1,0 +1,66 @@
+# H9. GTE BERTScore for Russian and English — stage report
+
+[Русский](H9-gte-bertscore_ru.md) · [Spec](specifications/H9-gte-bertscore.md) · [E2](specifications/E2-metrics.md) · [E3](specifications/E3-windows.md) · [E4](specifications/E4-ru-rescale.md) · [Plan](specifications/PLAN.md)
+
+**Status: pilot.** H9-D2 (encoder and computation) is implemented and verified against the real model. H9-D1a pilot labelling with GLM-5.3-Flash is in progress on 8 documents × 10 candidates (RU Gazeta, EN Multi-News). Layer selection and the holdout remain open: the pilot cannot freeze a layer by itself (H9-D1: “defer optimality claims if evidence is insufficient”). H9-D1b (Mistral-Small-4 on Cascade) infrastructure is prepared; the compute queue is occupied. Conclusions are limited to agreement with model judges; no human ratings are used.
+
+## H9-D1. Protocol freeze (pilot scope)
+
+1. **Triples.** RU: `IlyaGusev/gazeta` (MIT), indices 19, 21, 44, 53 of the E7-D1 frozen sample (`data/gazeta_sample.jsonl`). EN: `alexfabbri/multi_news` (license “other”, research use only), test-split lines 1, 7, 23, 41 fetched by ranged HTTP. Texts are sent to the judge for inference only; nothing is redistributed. Hashes: SHA-256 of D, C, R per row in `data/h9-pilot/pairs.jsonl`; manifest in `pairs.meta.json`.
+2. **Candidates** (10 systems per document, deterministic seed 42, no model-generated text): `r` (reference), `lead510`, `rand3`, `drop_fact`, `swap_name`, `swap_number`, `negate`, `tail_swap`, `fabricated` (another document’s reference), `empty`. H9-D3 checks paraphrases, omissions, name/number substitutions, negation and tail changes.
+3. **Splits.** The pilot is open by definition: it calibrates variability and cost and does not consume selection/calibration/holdout documents. E6/E7 are reserved for a transfer check on saved predictions. A layer is frozen only after the full selection set is labelled; the holdout stays sealed until then.
+4. **Lengths.** Both tokenizers measure both sides with special tokens, no truncation. Buckets by the maximum GTE side: ≤512, 513–8 192, >8 192. Primary group for selection: 513–8 192.
+
+### H9-D1a. Automatic labels (GLM-5.3-Flash)
+
+- Ragas `0.4.4` (extra `itersum[h9]`), prompts and JSON schemas imported from `ragas.metrics._summarization` / `_factual_correctness` and rendered with `to_string`; parsing repeats Ragas `extract_json` + pydantic schema. S: `SummarizationScore`, `reference_contexts=[D]`, `response=C`, `coeff=0` (no conciseness bonus). F: `FactualCorrectness`, `response=C`, `reference=D`, `mode="precision"`, `atomicity="low"`, `coverage="low"` (frozen after the pilot per H9-D1a). Judge instructions are the Ragas English prompts for both languages — recorded as a pilot decision; RU-language variants remain open.
+- Target `H = 2·S·F/(S+F)` when `S+F > 0`, else 0 for two valid zeros. Vectors verified: `(1,1)→1`, `(0,0)→0`, `(0,1)→0`, `(0.5,1)→2/3`. Missing labels carry reasons (no questions, no verifiable claims, judge failure, truncation, NaN, out of [0,1]).
+- Judge settings: endpoint `https://api.z.ai/api/paas/v4/`, model `glm-5.3-flash`, thinking enabled, `reasoning_effort="high"`, `temperature=0`, `max_tokens=4096`, up to 3 attempts with jittered backoff; truncation is never retried. Per-attempt usage recorded in `accounting-glm.jsonl`; texts, keys and reasoning never logged. Question sets are frozen per document and cached; labels are cached only after full validation, keyed by judge, inputs and settings (identity hash excludes the API key).
+- Cost rates recorded 2026-12-31: input $0.15, cached input $0.03, output $0.50 per 1M tokens.
+- Resumption is tested offline with a mock API (no repayment for saved labels) and observed live across interrupted runs.
+
+### H9-D1b. Independent validation on Cascade — prepared, deferred
+
+`mistralai/Mistral-Small-4-119B-2603` (Apache-2.0) is present at `/storage2/bi/models/`, the neighbour project’s `venv-judge` provides vLLM 0.28 with the native mistral loader (TP=2 on GPUs 0,2 of ngpu09). `scripts/h9_mistral_launch.sh` starts the judge on port 18212 and records revisions; `scripts/h9_mistral_probe.py` checks the service and Ragas compatibility on one pilot pair. The a800 queue is currently occupied (job `meno9981-f3` running 4+ days with a dependent job behind it), so the validation run is deferred; this does not mark it `BLOCKED` — the model and toolchain are available, only the queue is busy.
+
+## H9-D2. Encoder and computation — implemented and verified
+
+- Model `Alibaba-NLP/gte-multilingual-base`, revision `9bbca17d9273fd0d03d5725c7a4b0f6b45142062` (verified against the HF repo SHA), Apache-2.0. `config.json` pins `max_position_embeddings=8192`; the tokenizer advertises 32768 — the adapter caps at the model limit (tested).
+- Vendored `new-impl` code (Apache-2.0, revision `40ced75c3017eb27626c9d4ea981bde21a2662f4`, upstream SHA-256 recorded) in `src/itersum/evaluation/vendor/new_impl/`; `trust_remote_code` is never used. One documented patch: `NewPreTrainedModel.get_extended_attention_mask` (removed from transformers ≥5; encoder-side 4.x equivalent). The load also repairs non-persistent buffers (`position_ids`, RoPE caches) that transformers 5.x fast-init leaves uninitialized — verified by a real-model test.
+- `evaluation/gte.py`: lazy `[eval]` adapter. `encode(texts) → (ids, masks, vectors)` per content token in original order, eval mode, no gradients, no pooling; `encode_ids` for prepared window ids; layer numbering 0 = embedding output, 1..12 = blocks (tested on the real model).
+- `evaluation/windows.py`: `windowed_gte_match(candidate, reference, encoder, limit, overlap)` — content budget `limit − special_tokens`, a fitting side is encoded in one pass, windows cover the tail with every position exactly once, CLS/SEP carry zero weight (E3 rules), blockwise maxima keep global row/column maxima (`_greedy_f1(..., block_rows=...)`), raw P/R/F1 retained. No silent truncation.
+- `evaluation/metrics.py`: `BertsConfig(encoder="gte", revision, max_tokens, overlap, precision)`; GTE requires an explicit `num_layers` (0 is valid); rescale requires an explicit `baseline_path` (E4 constants are not transferred). Overflow with `windowed=False` raises `InvalidConfigError` with both lengths and the limit. Cache identity includes language, model, revisions, layer, precision, weighting, limit, overlap, assembly and matching rules, implementation version and rescale settings with the baseline file hash; the tag `bertscore-gte:1` is separate from E2/E3. Legacy hashes are unchanged (pinned by tests: RU `19a82b19…`, EN `e30ee39d…`).
+- TDD evidence: 512/513 and 8192/8193 boundaries with special tokens on either side, asymmetric pairs, empty sides, batch padding, tail retention, blockwise-vs-dense equivalence, cache invalidation per field, legacy E3 re-run — offline with a synthetic encoder; on the real model: agreement with independent direct FP32 hidden-state scoring within `1e-4`, identical non-empty F1 ≈ 1, no truncation above the limit. Coverage (offline suite): `gte.py` 88%, `windows.py` 88%, `metrics.py` 90%; the remaining `gte.py` lines (real load path) are covered by `model` tests.
+
+## H9-D3. Layer selection and context effects — pilot measurements
+
+(to be filled by `scripts/h9_analyze_pilot.py` after the labelling run)
+
+## H9-D4. Acceptance and decision — pending
+
+Layer freezing, short-pair noninferiority margins and resource limits are set before any holdout evaluation; the pilot alone cannot support a replacement recommendation. Gates still open:
+
+- budget approval for the full selection labelling (estimate from the pilot: see below);
+- sealed holdout preparation;
+- Mistral-Small-4 validation run (queue);
+- paired 95% correlation-difference intervals per E9.
+
+## Commands
+
+```bash
+# build pilot pairs (deterministic, seed 42)
+python scripts/h9_build_pilot.py --ru-indices 19,21,44,53
+# label with GLM-5.3-Flash (resumable; ZAI_API_KEY required)
+python scripts/h9_label.py --pairs data/h9-pilot/pairs.jsonl \
+    --workdir reports/h9-pilot --judge glm
+# independent relabel of a subset (variability)
+python scripts/h9_label.py --pairs data/h9-pilot/pairs.jsonl \
+    --workdir reports/h9-pilot --judge glm-relabel
+# lengths, layer sweep, correlations
+python scripts/h9_analyze_pilot.py --pairs data/h9-pilot/pairs.jsonl \
+    --workdir reports/h9-pilot --judge glm --relabel-judge glm-relabel
+```
+
+## Results
+
+(pilot numbers — filled after the runs complete)
