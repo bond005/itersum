@@ -118,12 +118,13 @@ def main() -> None:
         if layer_scores:
             args.layer = max(layer_scores, key=lambda k: layer_scores[k])
     gte_layer = args.layer if variant_b.startswith("gte") else None
+    gte_layer_a = args.layer if variant_a.startswith("gte") else None
 
     for language in ("ru", "en"):
         language_rows = [row for row in rows if row["lang"] == language]
         if not language_rows:
             continue
-        variant_a_docs = rows_by_doc(language_rows, variant_a)
+        variant_a_docs = rows_by_doc(language_rows, variant_a, gte_layer_a)
         variant_b_docs = rows_by_doc(language_rows, variant_b, gte_layer)
         doc_ids = sorted(variant_a_docs)
         differences: list[float] = []

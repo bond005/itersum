@@ -10,6 +10,7 @@ changed model, layer or baseline invalidates previously cached numbers.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import importlib.util
 import json

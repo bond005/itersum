@@ -1,0 +1,38 @@
+{
+  "en": {
+    "bootstrap_95_interval": [
+      -0.0082,
+      -0.004
+    ],
+    "bucket": "513-8192",
+    "docs": 20,
+    "layer": 1,
+    "min_gain": 0.05,
+    "observed_median_difference": -0.0058,
+    "replicates_above_gain": 0.0,
+    "required_docs_estimate": 1,
+    "rows": 82,
+    "variants": [
+      "gte-512",
+      "gte-8192"
+    ]
+  },
+  "ru": {
+    "bootstrap_95_interval": [
+      -0.019,
+      0.0013
+    ],
+    "bucket": "513-8192",
+    "docs": 20,
+    "layer": 1,
+    "min_gain": 0.05,
+    "observed_median_difference": -0.0085,
+    "replicates_above_gain": 0.0,
+    "required_docs_estimate": 1,
+    "rows": 41,
+    "variants": [
+      "gte-512",
+      "gte-8192"
+    ]
+  }
+}
