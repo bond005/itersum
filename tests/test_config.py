@@ -307,7 +307,7 @@ class TestJsonRoundTrip:
             weights=(0.6, 0.4),
             min_compression_ratio=0.9,
             prompt_lang="ru",
-            scoring=ScoringConfig(backend="spacy", spacy_package="itersum_scorers"),
+            scoring=ScoringConfig(backend="hf"),
             client=ClientConfig(
                 base_url="http://localhost:8000/v1",
                 model="gpt-4o-mini",

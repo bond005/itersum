@@ -22,7 +22,6 @@
     "final": "Ответьте на вопрос строго по собранным фактам. Если фактов недостаточно для ответа, скажите об этом явно.\n\nВопрос: {question}\n\n{text}"
   },
   "scoring.backend": "auto",
-  "scoring.spacy_package": "itersum_scorers",
   "client.base_url": "http://localhost:18103/v1",
   "client.model": "new",
   "client.rate_min_delay": 0.5,

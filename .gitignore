@@ -240,18 +240,12 @@ data/ladder-data/**/*.parquet
 # mutation testing artifacts (reports/<ID>-mutatest.md is the canonical report)
 reports/mutatest2.*
 reports/mutatest2.rst
-# F1 corpora, labels and summaries are reproducible artifacts (build scripts
-# are the source of truth; hashes are recorded in the F1 report/specs).
+# F1 corpora and labels are reproducible artifacts: the published dataset
+# (bond005/accept, revision recorded in the F1 spec) and the checkpoint
+# hashes in the F1 report are the source of truth. The retired pointwise
+# (spaCy) pipeline's builders live in git history (F1-D22).
 data/f1-corpora/
-
-# F1 trained students, staged wheel data and built wheels are reproducible
-# artifacts (hashes recorded in the F1 report/specs; sources in scorers/).
-data/f1-corpora/students/
 
 # F1-D22 pairwise reranker checkpoints (training artifacts of
 # scripts/f1_train_reranker_d22.py; copied here after cluster runs).
 data/f1-corpora/reranker_d22_stream/
-scorers/ru/itersum_scorers_ru/data/
-scorers/en/itersum_scorers_en/data/
-scorers/ru/dist/
-scorers/en/dist/

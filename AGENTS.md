@@ -28,7 +28,7 @@
 - Language routing is mandatory. EN grammar: `agentlans/snowflake-arctic-xs-grammar-classifier`; RU grammar: `s-nlp/ruRoberta-large-RuCoLa-v1`; EN readability: `agentlans/deberta-v3-base-readability-v2`; RU readability: **no HF model** — proxy heuristic only (mean sentence length, share of long words, lexical diversity).
 - `grammar_model_ru` set to any `agentlans/*` must raise `InvalidConfigError` (Appendix A: arctic-xs is random on RU, 7/12 pairs p≈0.77; RuCoLa 12/12 p<0.001; A.4: arctic-xs on RU only catches surface token typicality, not morphosyntax).
 - Positive class must come strictly from `config.id2label`; never substring-search label names ("grammatical" is a substring of "ungrammatical").
-- Two interchangeable backends: `hf` (transformers, lazy-load, extra `itersum[scoring]`) and `spacy` (distilled models in separate PyPI packages `itersum-scorers-ru` / `itersum-scorers-en`). spaCy `TextCategorizer` accepts only hard 0/1 labels → distill via Bernoulli-sampled pseudo-labels, not soft labels (§7.4.1).
+- The scoring backend is `hf` only (transformers, lazy-load, extra `itersum[scoring]`). The distilled spaCy student pipeline and its `scoring.backend="spacy"` option were retired with F1-D22 in favor of the pairwise reranker `bond005/gte-accepter`; the pointwise builders live in git history.
 - Skip scoring and model loading for N=1. Leaf and final candidate counts are independent. Keep `transformers` and `torch` optional (`itersum[scoring]`).
 
 ## Offline evaluation (§§7.6, 9)

@@ -177,6 +177,7 @@ def test_bootstrap_respects_source_groups() -> None:
     # Разность может принимать значения: 0.2 (источник A выбран) или −0.2
     # (только B) или (0.2+0.2−0.2)/3 = 0.2/3. Семплы из трёх исходов;
     # интервал обязан покрывать [low, high] внутри этих границ.
+    assert low is not None and high is not None
     assert low == pytest.approx(-0.2, abs=1e-9) or low > -0.2
     assert high <= 0.2 + 1e-9
 

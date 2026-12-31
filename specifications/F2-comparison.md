@@ -1,97 +1,71 @@
-# F2: distilled scorers vs. teachers — comparison and publication gate
+# F2: the pairwise judge vs its teachers — acceptance gate
 
 [Русский](F2-comparison_ru.md) · PLAN row F2 · Spec v1.4: §7.4.1, §8 (extras)
 
-Goal: measure each F1 student against its teacher on the held-out acceptance
-set — model size, single-thread CPU throughput, pair agreement and Spearman
-correlation — and publish only the models that pass the PLAN F2 thresholds.
-HF (transformers) support stays available regardless of publication.
+Goal: measure the F1 judge `bond005/gte-accepter` against the D2 grammar
+teachers on held-out data — ranking agreement, pair judgments, size and
+throughput — and record the verdict. The pointwise spaCy thresholds of the
+retired pipeline are not reused: the acceptance criteria below are defined
+for a pairwise judge.
 
 ## Dependencies
 
-F1 (students, splits, calibration, metadata), D2/D3 (teachers and their
-scoring entry points), A3 (wheel packaging).
+F1 (the published model, its holdout), D2 (the grammar teachers as the
+reference), G2 (throughput needs of the release).
 
 ## Decisions (F2-D1)
 
-- **Metrics.** Per model, on the acceptance split (never seen in training or
-  calibration):
-  - *size*: the packaged wheel size and the model directory size —
-    measured and reported (F2-D2), no threshold;
-  - *throughput*: single-thread CPU **texts/minute** with spaCy batch
-    processing (fixed batch size, warmup excluded) — whole candidate texts
-    per the F1-D4-R1 contract — ≥ 15 000 (F2-D3);
-  - *pair accuracy*: agreement between the student's `argmax` and a **fresh**
-    Bernoulli draw from the teacher (new draw, seed recorded — never the
-    training labels) ≥ teacher self-agreement − 0.05, where teacher
-    self-agreement is the agreement of two independent teacher draws
-    (the noise floor of the Bernoulli labeling);
-  - *Spearman ρ*: between the teacher's `P(positive)` and the student's
-    calibrated probability ≥ 0.85.
-- **Harness.** `scorers/compare.py`: loads the student (spaCy pipeline +
-  calibration) and the teacher (D2/D3 scoring backend), evaluates both on the
-  acceptance set, prints the four numbers per model and a PASS/FAIL verdict.
-  Teacher self-agreement uses two draws from the teacher probability vector.
-- **Environment.** CPU-only, pinned spaCy version from the training venv;
-  throughput measured with `spacy.prefer_gpu()` disabled and batch size 64;
-  the machine and CPU model are recorded in the report (F2 acceptance says
-  "single-thread CPU" — the number is reported as measured, hardware noted).
-- **Publication gate.** A model is published only when the quality and
-  throughput thresholds pass. A failing model is reported with its numbers
-  and stays unpackaged (the library falls back to HF for that scorer).
-  Size selects the distribution channel (F2-D2). Passing models ship under
-  `itersum-scorers-ru` / `itersum-scorers-en` with the F1 metadata bundled;
-  HF support in the library is untouched.
-- **Report.** `reports/F2-comparison.md` (+ru): one row per model — size,
-  throughput, pair accuracy vs teacher self-agreement, ρ, verdict — plus the
-  environment record and the model hashes from F1.
+- **Metrics**, measured on the held-out acceptance data (never used in
+  training):
+  - *ranking agreement*: Bradley–Terry ρ between the judge's pair direction
+    and the teacher's pool score ordering — the primary quality gate. The
+    existing measured values (RU 0.5693, EN 0.7363) are recorded; the gate
+    threshold is set by the maintainer before the release decision and
+    written here;
+  - *holdout pair accuracy*: the RuCoLA holdout accuracy (measured 0.7426)
+    and its per-class breakdown — reported;
+  - *candidate tournaments*: top-1 accuracy and worst-pick rate at K=4 over
+    candidate groups — reported (measured: RU 0.5333 / 0.0699, EN 0.7500 /
+    0.0144);
+  - *size*: model directory size — measured and reported, no threshold
+    (F2-D2); the model ships on the Hugging Face Hub, so the PyPI file cap
+    does not apply;
+  - *throughput*: single CPU stream, pairs/second (both orders batched) —
+    measured and reported against the G2 need (candidate selection for 24
+    candidates); the hardware is recorded.
+- **Harness.** `scripts/f1_reranker_eval_d22.py` provides the holdout,
+  tournaments and the order-sensitivity check; BT-ρ and the tournament
+  numbers come from the same evaluation runs recorded in F1. A dedicated
+  throughput measurement (CPU-only, batch mode, warmup excluded) lands in the
+  F2 report with the machine and CPU model.
+- **Verdict.** PASS/FAIL per gate with the measured numbers. The model is
+  already published (`bond005/gte-accepter`); a FAIL would trigger a
+  re-examination of the judge's role in the pipeline, not a silent
+  republish.
+- **Report.** `reports/F2-comparison.md` (+ru): ranking agreement, holdout
+  accuracy, tournaments, size, throughput, environment record and the model
+  hash from F1.
 
-## Decision (F2-D2): the size gate becomes measured-and-reported (2026-12-26)
+## Retired content
 
-- **Revision.** The ≤50 MB cap of F2-D1 is retired. Rationale (developer's
-  decision, recorded): the library scores on ordinary machines, not
-  embedded targets — a few hundred MB of RAM is unproblematic even on weak
-  laptops — and spaCy's pretrained static vectors (the "vectors" model tier)
-  are battle-tested, whereas training own floret tables on the distillation
-  corpora is a research step with uncertain payoff. Size is therefore
-  **measured and reported** per model (wheel and model directory), not a
-  pass/fail threshold.
-- **Distribution channel.** PyPI enforces a hard 100 MB per-file limit:
-  larger wheels cannot be published there (this is why spaCy itself
-  distributes `lg` via GitHub releases, not PyPI). Models ≤100 MB publish
-  on PyPI; larger models publish as GitHub-release / Hugging Face artifacts
-  carrying the same F1 metadata bundle. The channel is recorded in the F2
-  report.
-- **What stays gated.** Pair accuracy, Spearman ρ and throughput keep their
-  F2 thresholds. Load time and the RAM footprint of the packaged model are
-  measured and reported in the F2/G2 reports.
-
-## Decision (F2-D3): the throughput gate counts whole texts (2026-12-26)
-
-- **Revision.** The ≥20 000 sentences/min gate was written for per-sentence
-  scoring. The F1-D4-R1 contract scores whole candidate texts, so the gate
-  now counts **texts/min** with a new threshold **≥ 15 000** (developer's
-  decision, recorded). Measured: ~18.8k texts/min on the balanced acceptance
-  mix (average text ≈ 165 words ≈ 15 sentences — about 280k
-  sentence-equivalents/min). The threshold keeps a >100× margin over the
-  G2 need (24 candidates in ≤10 s = 144 texts/min).
+The F2-D1 thresholds of the pointwise spaCy students (pair accuracy ≥
+teacher − 0.05, Spearman ρ ≥ 0.85, ≥ 15 000 texts/min, the wheel size gates)
+and the `scorers/compare.py` harness were **removed together with the
+pointwise pipeline** (F1-D22). Their history stays in git.
 
 ## Testable examples
 
-1. Pair accuracy: identical vectors → 1.0; a constant student vs balanced
-   teacher → 0.5 in expectation (fixed seed, deterministic).
-2. Teacher self-agreement: `P=0.95` gives two draws agreeing ~0.905
-   (computed from the formula, seeded).
-3. ρ: perfect monotone vectors → 1.0; reversed → −1.0.
-4. Verdict logic: numbers at exactly the thresholds pass; one below fails.
-5. Size reporting: the harness records wheel and model-directory sizes with
-   no pass/fail verdict; the sizes feed the channel choice (≤100 MB → PyPI,
-   larger → GitHub release / HF artifact).
-6. Throughput harness: a fake pipeline with known per-call cost reports the
-   expected sentences/min within a tolerance (timing-free test).
+1. BT-ρ: a judge ranking pairs exactly by the teacher's pool scores → 1.0;
+   reversed → −1.0; random ranks → ≈ 0 (seeded).
+2. Tournament verdicts: K=4 groups with a scripted judge reproduce the
+   top-1 and worst-pick formulas.
+3. Size and throughput are reported without a verdict; the report always
+   carries the hardware record.
+4. The order-sensitivity check rejects a fixed-order protocol (the base
+   model passes it by accident — F1-D22b).
 
 ## Acceptance (PLAN F2)
 
-Pair accuracy ≥ teacher − 0.05; ρ ≥ 0.85; ≥ 15 000 texts/min (F2-D3); size
-measured and reported, the channel per F2-D2. Publish passing models
-separately and retain HF support.
+The judge's ranking agreement, holdout accuracy, tournaments, size and
+throughput are measured and reported against the recorded teachers and
+hardware; the verdicts are published in the F2 report.

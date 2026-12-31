@@ -4,7 +4,7 @@ Grammar and readability are normalized with min-max inside the candidate
 batch of one chunk (zero range normalizes to 0.5), then combined with the
 configured weights. RU readability uses the D3 proxy; EN uses the D3 model.
 The hf backend is loaded lazily and checked for availability only when
-scoring is actually needed; the spacy backend is F-stage.
+scoring is actually needed.
 """
 
 from __future__ import annotations
@@ -54,13 +54,10 @@ class CompositeScorer:
             self._grammar = grammar
             self._readability = readability
             return
-        backend = config.scoring.backend
-        if backend == "spacy":
-            raise NotImplementedError("the spacy scoring backend lands in F1")
         if importlib.util.find_spec("transformers") is None:
             raise InvalidConfigError(
                 "candidate scoring requires the extra 'itersum[scoring]' "
-                "(transformers), or the spacy backend (F-stage)"
+                "(transformers)"
             )
         from itersum.scoring.grammar import GrammarScorer
         from itersum.scoring.readability import ReadabilityScorer

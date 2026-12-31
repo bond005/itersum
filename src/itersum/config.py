@@ -13,7 +13,7 @@ from itersum.prompts import FOLD_INSTRUCTIONS, POSITION_WORDS, render_prompt, va
 
 _LANGUAGES = ("ru", "en")
 _TOKENIZER_BACKENDS = ("auto", "tiktoken", "hf", "local")
-_SCORING_BACKENDS = ("auto", "hf", "spacy")
+_SCORING_BACKENDS = ("auto", "hf")
 _MIN_USABLE = 512  # A2 D1: normative §7.3, not §5.2
 
 
@@ -129,17 +129,19 @@ class TokenizerConfig:
 
 @dataclass(frozen=True)
 class ScoringConfig:
-    """Candidate scoring settings (spec v1.4 §7.1, `scoring.*`)."""
+    """Candidate scoring settings (spec v1.4 §7.1, `scoring.*`).
+
+    Бэкенд ``spacy`` удалён (F1-D22: дистиллированный spaCy-конвейер выведен
+    из эксплуатации; его сборщики остались в истории Git).
+    """
 
     backend: str = "auto"
-    spacy_package: str = "itersum_scorers"
 
     def __post_init__(self) -> None:
         if self.backend not in _SCORING_BACKENDS:
             raise InvalidConfigError(
                 f"scoring.backend: {self.backend!r}; expected one of {_SCORING_BACKENDS}"
             )
-        _check_str("scoring.spacy_package", self.spacy_package, non_empty=True)
 
 
 @dataclass(frozen=True)
@@ -350,7 +352,6 @@ class SummarizerConfig:
             "question": self.question,
             "extra_prompts": dict(self.extra_prompts),
             "scoring.backend": self.scoring.backend,
-            "scoring.spacy_package": self.scoring.spacy_package,
             "client.base_url": self.client.base_url,
             "client.model": self.client.model,
             "client.rate_min_delay": self.client.rate_min_delay,
@@ -402,7 +403,6 @@ class SummarizerConfig:
             extra_prompts=dict(cast(dict[str, str], get("extra_prompts", {}))),
             scoring=ScoringConfig(
                 backend=get("scoring.backend", "auto"),  # type: ignore[arg-type]
-                spacy_package=get("scoring.spacy_package", "itersum_scorers"),  # type: ignore[arg-type]
             ),
             client=ClientConfig(
                 base_url=get("client.base_url", ""),  # type: ignore[arg-type]
@@ -443,7 +443,6 @@ _JSON_KEYS = frozenset(
         "question",
         "extra_prompts",
         "scoring.backend",
-        "scoring.spacy_package",
         "client.base_url",
         "client.model",
         "client.rate_min_delay",

@@ -22,7 +22,6 @@
     "final": "Answer the question strictly from the collected facts. If they are insufficient to answer, say so explicitly.\n\nQuestion: {question}\n\n{text}"
   },
   "scoring.backend": "auto",
-  "scoring.spacy_package": "itersum_scorers",
   "client.base_url": "http://localhost:18207/v1",
   "client.model": "qwen",
   "client.rate_min_delay": 0.5,

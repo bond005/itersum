@@ -18,7 +18,6 @@
   "trace": false,
   "extra_prompts": {},
   "scoring.backend": "auto",
-  "scoring.spacy_package": "itersum_scorers",
   "client.base_url": "http://localhost:18204/v1",
   "client.model": "t-lite",
   "client.rate_min_delay": 0.5,

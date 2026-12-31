@@ -7,7 +7,7 @@ Goal: `scoring/composite.py` normalizes grammar and readability within the candi
 ## Dependencies
 
 - D1 (`CandidateSelector`, rejection), D2/D3 (grammar/readability scorers with their caches), B1 (`weights`, `CandidateScore`).
-- F1 (later) adds the spacy backend; the hf backend is what D4 wires.
+- The hf backend is the only backend (the spacy option was removed with F1-D22).
 
 ## Decisions (D4-D1)
 
@@ -15,7 +15,7 @@ Goal: `scoring/composite.py` normalizes grammar and readability within the candi
 - **Normalization.** Min-max within the accepted batch, separately per metric. Zero range (`hi == lo`) normalizes to 0.5 for every candidate (neutral, no discrimination).
 - **Composite.** `S = w_g · norm(grammar) + w_r · norm(readability)` with the configured `weights` (default 0.5/0.5). RU readability uses the D3 proxy; EN uses the D3 model.
 - **Winner.** The accepted candidate with the maximum composite wins; ties resolve to the lowest temperature index (I4). With exactly one accepted candidate, scoring is skipped (N=1 semantics) and `scores` is empty.
-- **Backend.** `scoring.backend = "spacy"` raises `NotImplementedError` (F1). `"hf"`/`"auto"` require `transformers` importable; otherwise `InvalidConfigError` naming the `itersum[scoring]` extra. The check is cheap (`importlib.util.find_spec`) and runs only when scoring is actually needed.
+- **Backend.** `scoring.backend` accepts `"hf"`/`"auto"` only; the `"spacy"` option was removed with F1-D22 (the distilled spaCy pipeline is retired; the config rejects the value). Scoring requires `transformers` importable; otherwise `InvalidConfigError` naming the `itersum[scoring]` extra. The check is cheap (`importlib.util.find_spec`) and runs only when scoring is actually needed.
 - **Reporting.** `LevelResult` gains `candidate_scores: tuple[tuple[CandidateScore, ...], ...]` aligned with its summaries (default `()`); the engine fills `SummaryResult.candidate_scores[level][chunk_index]`, including the final fold level and the single-step path (level 0, chunk 0).
 
 ## Testable examples
@@ -27,7 +27,7 @@ Goal: `scoring/composite.py` normalizes grammar and readability within the candi
 5. N=1: the composite scorer is never constructed/called; `scores` is empty.
 6. Rejection: defective candidates are dropped before scoring (the fake composite records only accepted texts).
 7. Reporting: `process_level` and `summarize` populate `candidate_scores` per level/chunk, tuples `(temperature, grammar, readability, composite)`; the final fold and the single-step path report their scores too.
-8. Backend guards: `scoring.backend="spacy"` → `NotImplementedError`; `find_spec` stubbed to `None` with accepted candidates > 1 → `InvalidConfigError` naming `[scoring]`.
+8. Backend guards: `scoring.backend="spacy"` → `InvalidConfigError` at config validation; `find_spec` stubbed to `None` with accepted candidates > 1 → `InvalidConfigError` naming `[scoring]`.
 9. Zero range end-to-end: all accepted candidates get equal grammar scores → composites tie → I4 picks the first temperature.
 
 ## Acceptance (PLAN D4)

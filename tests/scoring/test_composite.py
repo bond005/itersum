@@ -66,10 +66,10 @@ class TestCompositeScorer:
 
 
 class TestBackendGuards:
-    def test_spacy_backend_raises_not_implemented(self) -> None:
-        config = make_config(scoring=ScoringConfig(backend="spacy"))
-        with pytest.raises(NotImplementedError, match="F1"):
-            CompositeScorer(config, "en")
+    def test_spacy_backend_is_rejected_by_the_config(self) -> None:
+        # F1-D22: бэкенд spacy удалён — значение отклоняется на уровне конфига.
+        with pytest.raises(InvalidConfigError, match="scoring.backend"):
+            make_config(scoring=ScoringConfig(backend="spacy"))
 
     def test_missing_transformers_raises(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(

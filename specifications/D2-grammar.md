@@ -8,7 +8,7 @@ Goal: `scoring/grammar.py` with a lazy, cached `GrammarScorer` for the Hugging F
 
 - B1 (config validation already rejects `grammar_model_ru = agentlans/*`; kept), C1 (`split_sentences`), A2.
 - The `transformers`/`torch` imports live inside the load path: the base install never imports them (A3/B5 guards stay green). The `[scoring]` extra provides them.
-- D4 (later) wires the scorer into candidate selection; the spacy backend is F-stage.
+- D4 wires the scorer into candidate selection (hf backend only).
 
 ## Decisions (D2-D1)
 

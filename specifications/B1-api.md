@@ -41,8 +41,7 @@ Goal: define the public surface of release 0.1.0: the immutable `SummarizerConfi
 | `weights` | tuple[float, float] | (0.5, 0.5) | grammar, readability; sum = 1.0 |
 | `min_compression_ratio` | float | 0.95 | (0.0, 1.0] |
 | `prompt_lang` | `"ru"` / `"en"` | = `language` | when `language = "auto"`, resolves to the detected text language at call time |
-| `scoring.backend` | `"auto"` / `"hf"` / `"spacy"` | `"auto"` | auto: `hf` when the `[scoring]` extra is installed, else `spacy` |
-| `scoring.spacy_package` | str | `itersum_scorers` | per-language package suffix (`-ru` / `-en`) |
+| `scoring.backend` | `"auto"` / `"hf"` | `"auto"` | auto: `hf` when the `[scoring]` extra is installed, otherwise `InvalidConfigError` when scoring is needed |
 | `client.base_url` | str | from env `OPENAI_BASE_URL` | OpenAI-compatible endpoint |
 | `client.api_key` | str / None | from env `OPENAI_API_KEY` | never serialized, never logged |
 | `client.model` | str | required for LLM calls | also the default `tokenizer.name`; not in table 6, added as a clarification |

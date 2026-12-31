@@ -80,7 +80,7 @@ select = ["E", "F", "W", "I", "UP", "B", "SIM"]
 [tool.mypy]
 python_version = "3.11"
 strict = true
-files = ["src", "tests", "scripts", "scorers"]
+files = ["src", "tests", "scripts"]
 
 [tool.ruff.lint.per-file-ignores]
 # Разовые скрипты-сборщики корпуса E7: длинные строки — URL порталов
@@ -110,16 +110,13 @@ ignore_missing_imports = true
 # without them the [import-not-found] guards are required. The warn_unused
 # ignores exception mirrors the scoring modules' one for the same reason.
 [[tool.mypy.overrides]]
-module = ["spacy", "spacy.*", "sklearn", "sklearn.*", "datasets", "datasets.*", "numpy", "numpy.*", "nltk", "nltk.*", "razdel", "razdel.*"]
+module = ["numpy", "numpy.*", "nltk", "nltk.*", "razdel", "razdel.*"]
 ignore_missing_imports = true
 
-[[tool.mypy.overrides]]
-module = ["train.label", "train.train"]
-warn_unused_ignores = false
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["src", "scorers", "scorers/ru", "scorers/en"]
+pythonpath = ["src"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 addopts = "--strict-markers -m 'not model'"

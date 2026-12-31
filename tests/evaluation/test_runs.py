@@ -73,7 +73,7 @@ def test_completed_keys(tmp_path: Path) -> None:
         {"id": "d1", "method": "itersum"},
         {"id": "d2", "method": "baseline"},
     ):
-        runs.append_jsonl(path, payload)
+        runs.append_jsonl(path, dict(payload))
     assert runs.completed_keys(path) == {
         ("d1", "baseline"),
         ("d1", "itersum"),

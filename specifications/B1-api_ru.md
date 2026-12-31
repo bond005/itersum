@@ -41,8 +41,7 @@
 | `weights` | tuple[float, float] | (0.5, 0.5) | грамматичность, читабельность; сумма = 1.0 |
 | `min_compression_ratio` | float | 0.95 | (0.0, 1.0] |
 | `prompt_lang` | `"ru"` / `"en"` | = `language` | при `language = "auto"` определяется по языку текста в момент вызова |
-| `scoring.backend` | `"auto"` / `"hf"` / `"spacy"` | `"auto"` | auto: `hf` при установленном extra `[scoring]`, иначе `spacy` |
-| `scoring.spacy_package` | str | `itersum_scorers` | суффикс пакета по языку (`-ru` / `-en`) |
+| `scoring.backend` | `"auto"` / `"hf"` | `"auto"` | auto: `hf` при установленном extra `[scoring]`, иначе `InvalidConfigError` при необходимости скоринга |
 | `client.base_url` | str | из env `OPENAI_BASE_URL` | OpenAI-совместимая конечная точка |
 | `client.api_key` | str / None | из env `OPENAI_API_KEY` | не сериализуется, не попадает в журналы |
 | `client.model` | str | обязательное для вызовов LLM | одновременно значение `tokenizer.name` по умолчанию; в таблице 6 отсутствует, добавлено как уточнение |

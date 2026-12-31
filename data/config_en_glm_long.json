@@ -15,7 +15,6 @@
   "min_compression_ratio": 0.95,
   "trace": false,
   "scoring.backend": "auto",
-  "scoring.spacy_package": "itersum_scorers",
   "client.base_url": "https://api.z.ai/api/paas/v4/",
   "client.model": "glm-5.3-flash",
   "client.rate_min_delay": 0.0,
