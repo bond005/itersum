@@ -17,7 +17,7 @@ algorithm (E3-D1..D4) is kept in the spec as the historical record.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
 from itersum.exceptions import InvalidConfigError
@@ -270,19 +270,37 @@ def chunked_bertscore(
 # -- H9-D2: parameterized windows over a generic encoder ---------------------
 
 
+def _content_weights(
+    ids: Sequence[Any],
+    plan: Sequence[tuple[int, int]],
+    idf: Mapping[int, float] | None,
+) -> list[float]:
+    """Веса строк стороны (H9-D6): CLS/SEP — 0; содержательные токены — idf
+    (или 1 при uniform); неизвестный токен — сглаживание 1."""
+    content = []
+    for position in range(len(ids)):
+        token_id = ids[position]
+        weight = 1.0
+        if idf is not None and isinstance(token_id, int):
+            weight = idf.get(token_id, 1.0)
+        content.append(weight)
+    return [0.0] + content + [0.0]
+
+
 def _encode_side(
     ids: Sequence[Any],
     tokenizer: Any,
     encoder: Any,
     chunk: int,
     overlap: int,
+    idf: Mapping[int, float] | None = None,
 ) -> tuple[Any, list[float]]:
     """Разбить сторону на окна, закодировать и собрать строки (H9-D2).
 
     Вмещающаяся сторона кодируется за один проход (один чанк); переполняющаяся
     — окнами с перекрытием, каждое содержимое-позиция входит в сборку ровно
     один раз (правила E3-D5). Возвращает ``(rows, weights)``: первая и
-    последняя строки — CLS/SEP с весом 0, остальные — вес 1.
+    последняя строки — CLS/SEP с весом 0, остальные — idf/1 (H9-D6).
     """
     import torch
 
@@ -294,7 +312,7 @@ def _encode_side(
     rows = torch.stack(
         [embeddings[chunk_index, row] for chunk_index, row in plan]
     )
-    weights = [0.0] + [1.0] * (len(plan) - 2) + [0.0]
+    weights = _content_weights(ids, plan, idf)
     return rows, weights
 
 
@@ -305,13 +323,15 @@ def windowed_gte_match(
     limit: int,
     overlap: int = OVERLAP,
     block_rows: int = 4096,
+    idf: Mapping[int, float] | None = None,
 ) -> tuple[float, float, float]:
     """Сырые (P, R, F1) пары через окна E3 с произвольным энкодером (H9-D2).
 
     ``limit`` — потолок длины стороны СО спецтокенами (для GTE: 512 или 8 192).
     Бюджет содержимого = limit − число спецтокенов; обрезание не выполняется.
-    Пустая сторона даёт (0, 0, 0). Веса: содержательные токены 1, спецтокены 0
-    (правила E3-D5). Ошибки лимита — ``InvalidConfigError``.
+    Пустая сторона даёт (0, 0, 0). Веса: содержательные токены — idf (или 1
+    при uniform, H9-D6), спецтокены — 0 (правила E3-D5). Ошибки лимита —
+    ``InvalidConfigError``.
     """
     if not candidate or not reference:
         return (0.0, 0.0, 0.0)
@@ -342,10 +362,10 @@ def windowed_gte_match(
         return (0.0, 0.0, 0.0)
 
     candidate_rows, candidate_weights = _encode_side(
-        candidate_ids, tokenizer, encoder, chunk, overlap
+        candidate_ids, tokenizer, encoder, chunk, overlap, idf
     )
     reference_rows, reference_weights = _encode_side(
-        reference_ids, tokenizer, encoder, chunk, overlap
+        reference_ids, tokenizer, encoder, chunk, overlap, idf
     )
     precision, recall, f1 = _greedy_f1(
         candidate_rows,
@@ -364,6 +384,7 @@ def windowed_gte_match_layers(
     limit: int,
     overlap: int = OVERLAP,
     block_rows: int = 4096,
+    idf: Mapping[int, float] | None = None,
 ) -> dict[int, tuple[float, float, float]]:
     """Сырые (P, R, F1) для ВСЕХ слоёв 0..12 за один проход модели (H9-D3).
 
@@ -416,8 +437,8 @@ def windowed_gte_match_layers(
 
     candidate_layers = encoder.encode_ids_layers(candidate_chunks)
     reference_layers = encoder.encode_ids_layers(reference_chunks)
-    candidate_weights = [0.0] + [1.0] * (len(candidate_plan) - 2) + [0.0]
-    reference_weights = [0.0] + [1.0] * (len(reference_plan) - 2) + [0.0]
+    candidate_weights = _content_weights(candidate_ids, candidate_plan, idf)
+    reference_weights = _content_weights(reference_ids, reference_plan, idf)
     result: dict[int, tuple[float, float, float]] = {}
     for layer in range(GTE_NUM_LAYERS + 1):
         candidate_rows = torch.stack(

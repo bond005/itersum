@@ -106,6 +106,10 @@ class BertsConfig:
     ``precision="fp32"`` — точность вычислений. Для GTE обязательно явное
     ``num_layers`` (0 = выход эмбеддингов, 1..12 — слои); rescale требует
     явного ``baseline_path`` — константы E4 принадлежат старым моделям.
+
+    H9-D6 (веса): ``weighting="idf"`` включает idf-веса содержательных
+    токенов (таблица JSON ``{id_токена: вес}`` из ``idf_table``); uniform —
+    прежнее поведение. Таблица входит в кэш-идентичность своим хешем.
     """
 
     model: str | None = None
@@ -117,6 +121,8 @@ class BertsConfig:
     max_tokens: int | None = None
     overlap: int = OVERLAP
     precision: str = "fp32"
+    weighting: str = "uniform"
+    idf_table: str | None = None
 
 
 def resolve_berts_config(berts_config: BertsConfig | None, lang: str) -> BertsConfig:
@@ -128,6 +134,10 @@ def resolve_berts_config(berts_config: BertsConfig | None, lang: str) -> BertsCo
         if berts_config.revision is not None or berts_config.max_tokens is not None:
             raise InvalidConfigError(
                 "revision and max_tokens require encoder='gte' (H9-D2)"
+            )
+        if berts_config.weighting != "uniform" or berts_config.idf_table is not None:
+            raise InvalidConfigError(
+                "idf weighting requires encoder='gte' (H9-D6)"
             )
         return BertsConfig(
             model=berts_config.model or model,
@@ -159,6 +169,14 @@ def resolve_berts_config(berts_config: BertsConfig | None, lang: str) -> BertsCo
         raise InvalidConfigError(
             f"overlap: {berts_config.overlap}; expected a non-negative number"
         )
+    if berts_config.weighting not in ("uniform", "idf"):
+        raise InvalidConfigError(
+            f"weighting: {berts_config.weighting!r}; expected 'uniform' or 'idf'"
+        )
+    if berts_config.weighting == "idf" and berts_config.idf_table is None:
+        raise InvalidConfigError(
+            "weighting='idf' requires idf_table (path to the JSON table)"
+        )
     return BertsConfig(
         model=GTE_MODEL,
         num_layers=berts_config.num_layers,
@@ -169,6 +187,8 @@ def resolve_berts_config(berts_config: BertsConfig | None, lang: str) -> BertsCo
         max_tokens=max_tokens,
         overlap=berts_config.overlap,
         precision=berts_config.precision,
+        weighting=berts_config.weighting,
+        idf_table=berts_config.idf_table,
     )
 
 
@@ -249,7 +269,12 @@ def _gte_config_hash(resolved: BertsConfig, lang: str) -> str:
             "precision": resolved.precision,
             "max_tokens": resolved.max_tokens,
             "overlap": resolved.overlap,
-            "weighting": "uniform-content",
+            "weighting": resolved.weighting,
+            "idf_table": (
+                _sha256_file(Path(resolved.idf_table))
+                if resolved.weighting == "idf" and resolved.idf_table is not None
+                else None
+            ),
             "assembly": "e3-centrality-dedup",
             "matching": "greedy-cosine-1904.09675",
             "rescale_with_baseline": resolved.rescale_with_baseline,
@@ -529,6 +554,19 @@ def _bertscore_values(
 
 
 _GTE_ENCODERS: dict[tuple[Any, ...], Any] = {}
+_GTE_IDF_TABLES: dict[str, dict[int, float] | None] = {}
+
+
+def _load_idf_table(path: str | None) -> dict[int, float] | None:
+    """idf-таблица JSON ``{id_токена: вес}`` → ``{int: float}`` (H9-D6)."""
+    if path is None:
+        return None
+    table = _GTE_IDF_TABLES.get(path)
+    if table is None:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        table = {int(key): float(value) for key, value in data.items()}
+        _GTE_IDF_TABLES[path] = table
+    return table
 
 
 def _get_gte_encoder(berts_config: BertsConfig, lang: str) -> Any:
@@ -602,6 +640,7 @@ def _gte_bertscore_values(
             encoder,
             limit=limit,
             overlap=berts_config.overlap,
+            idf=_load_idf_table(berts_config.idf_table),
         )
         value = _apply_gte_rescale(raw_f1, berts_config, lang)
         values.append(value)

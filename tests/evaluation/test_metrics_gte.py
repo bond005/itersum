@@ -128,6 +128,88 @@ def test_gte_hash_changes_per_field(tmp_path: Path) -> None:
     ) + 1
 
 
+# -- H9-D6: idf-веса -----------------------------------------------------------
+
+
+def test_idf_requires_table_and_gte() -> None:
+    with pytest.raises(InvalidConfigError, match="idf_table"):
+        resolve_berts_config(BertsConfig(encoder="gte", num_layers=1, weighting="idf"), "ru")
+    with pytest.raises(InvalidConfigError, match="weighting"):
+        resolve_berts_config(BertsConfig(encoder="gte", num_layers=1, weighting="tf"), "ru")
+    with pytest.raises(InvalidConfigError, match="idf weighting"):
+        resolve_berts_config(BertsConfig(num_layers=19, weighting="idf"), "en")
+
+
+def test_idf_table_in_cache_identity(tmp_path: Path) -> None:
+    table_a = tmp_path / "idf-a.json"
+    table_a.write_text('{"3": 100.0}', encoding="utf-8")
+    table_b = tmp_path / "idf-b.json"
+    table_b.write_text('{"3": 1.0, "4": 50.0}', encoding="utf-8")
+    base = BertsConfig(encoder="gte", num_layers=3)
+    with_idf = BertsConfig(encoder="gte", num_layers=3, weighting="idf", idf_table=str(table_a))
+    with_other = BertsConfig(
+        encoder="gte", num_layers=3, weighting="idf", idf_table=str(table_b)
+    )
+    hashes = {
+        berts_config_hash(base, "ru"),
+        berts_config_hash(with_idf, "ru"),
+        berts_config_hash(with_other, "ru"),
+    }
+    assert len(hashes) == 3
+
+
+def test_idf_weighting_through_compute_metrics(
+    gte_env: GteEnv, tmp_path: Path
+) -> None:
+    """Редкий токен с высоким idf меняет F1 по сравнению с uniform."""
+    table = tmp_path / "idf.json"
+    # токенизатор-имитатор: 'a' → id 3
+    table.write_text('{"3": 100.0}', encoding="utf-8")
+    uniform_config = BertsConfig(encoder="gte", num_layers=3)
+    idf_config = BertsConfig(
+        encoder="gte", num_layers=3, weighting="idf", idf_table=str(table)
+    )
+    uniform = metrics.compute_metrics(
+        "a b",
+        "a c",
+        "en",
+        metrics=("bertscore",),
+        berts_config=uniform_config,
+        cache_dir=tmp_path,
+    )
+    weighted = metrics.compute_metrics(
+        "a b",
+        "a c",
+        "en",
+        metrics=("bertscore",),
+        berts_config=idf_config,
+        cache_dir=tmp_path,
+    )
+    assert uniform["bertscore"] == pytest.approx(0.5)
+    # P = 100/101, R = 100/101 → F1 = 100/101 (как в тесте окон)
+    assert weighted["bertscore"] == pytest.approx(100 / 101)
+
+
+def test_idf_cache_invalidated_by_table_content(
+    gte_env: GteEnv, tmp_path: Path
+) -> None:
+    table = tmp_path / "idf.json"
+    table.write_text('{"3": 100.0}', encoding="utf-8")
+    config = BertsConfig(
+        encoder="gte", num_layers=3, weighting="idf", idf_table=str(table)
+    )
+    metrics.compute_metrics(
+        "a b", "a c", "en", metrics=("bertscore",), berts_config=config, cache_dir=tmp_path
+    )
+    encoder = gte_env.encoder
+    calls_before = encoder.model.forward_calls
+    table.write_text('{"3": 5.0, "4": 5.0}', encoding="utf-8")  # иной файл
+    metrics.compute_metrics(
+        "a b", "a c", "en", metrics=("bertscore",), berts_config=config, cache_dir=tmp_path
+    )
+    assert encoder.model.forward_calls > calls_before
+
+
 # -- routing and cache behaviour in compute_metrics --------------------------
 
 

@@ -74,12 +74,22 @@ def main() -> None:
         default="legacy,gte-8192",
         help="пара сравнения (например, legacy,gte-8192 или gte-512,gte-8192)",
     )
+    parser.add_argument(
+        "--tag",
+        default="",
+        help="суффикс файлов analysis-rows (прогоны по судьям)",
+    )
     args = parser.parse_args()
 
     workdir = Path(args.workdir)
+    rows_file = (
+        workdir / f"analysis-rows-{args.tag}.jsonl"
+        if args.tag
+        else workdir / "analysis-rows.jsonl"
+    )
     rows = [
         json.loads(line)
-        for line in (workdir / "analysis-rows.jsonl").read_text(encoding="utf-8").splitlines()
+        for line in rows_file.read_text(encoding="utf-8").splitlines()
         if line.strip()
     ]
     if args.bucket != "all":
@@ -173,7 +183,10 @@ def main() -> None:
         }
         print(json.dumps({language: output[language]}, ensure_ascii=False), flush=True)
 
-    (workdir / "power.json").write_text(
+    power_file = workdir / (
+        f"power-{args.tag}.json" if args.tag else "power.json"
+    )
+    power_file.write_text(
         json.dumps(output, ensure_ascii=False, indent=2, sort_keys=True), encoding="utf-8"
     )
 

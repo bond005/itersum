@@ -185,6 +185,62 @@ def test_match_layers_limit_validation() -> None:
         windowed_gte_match_layers("a", "b", encoder, limit=1)
 
 
+# -- idf weighting (H9-D6): веса токенов в матчинге ---------------------------
+
+
+def test_idf_weighting_changes_f1() -> None:
+    """Редкий токен с высоким idf сильнее влияет на F1, чем частый."""
+    encoder = make_encoder()
+    # idf: токен c2 (id 4) редкий (вес 10), остальные — вес 1
+    idf = {3: 1.0, 4: 10.0, 5: 1.0}
+    candidate = "c1 c2"
+    reference = "c2 c3"
+    # uniform: P = (1+1)/2 = 1, R = (1+1)/2 = 1 → F1 = 1? нет:
+    # candidate {c1,c2} vs reference {c2,c3}: совпадение только c2.
+    uniform = windowed_gte_match(candidate, reference, encoder, limit=512)
+    weighted = windowed_gte_match(candidate, reference, encoder, limit=512, idf=idf)
+    # c2 редкий: несовпадение c1/c3 наказывается меньше → F1 меняется
+    assert weighted != pytest.approx(uniform)
+    # точный расчёт: P = (w(c2)*1 + w(c1)*0)/(w(c2)+w(c1)) = 10/11;
+    # R = (w(c2)*1 + w(c3)*0)/(w(c2)+w(c3)) = 10/11 → F1 = 10/11
+    assert weighted[2] == pytest.approx(10 / 11)
+
+
+def test_idf_special_tokens_zero_weight() -> None:
+    """CLS/SEP остаются с нулевым весом при любом idf (правила E3)."""
+    encoder = make_encoder()
+    idf = {3: 7.0, 4: 7.0}
+    candidate = "c1"
+    reference = "c1"
+    _, _, f1 = windowed_gte_match(candidate, reference, encoder, limit=512, idf=idf)
+    assert f1 == pytest.approx(1.0)
+
+
+def test_idf_unknown_token_uses_smoothing() -> None:
+    """Токен без записи в таблице получает вес сглаживания (по умолчанию 1)."""
+    encoder = make_encoder()
+    idf = {4: 100.0}  # только c2
+    candidate = "c1 c2"
+    reference = "c2"
+    # веса: c1 → smoothing 1, c2 → 100. P = (100*1 + 1*0)/101 = 100/101,
+    # R = (100*1)/100 = 1.0
+    p, r, _ = windowed_gte_match(candidate, reference, encoder, limit=512, idf=idf)
+    assert p == pytest.approx(100 / 101)
+    assert r == pytest.approx(1.0)
+
+
+def test_idf_consistent_single_and_multi_layer() -> None:
+    from itersum.evaluation.windows import windowed_gte_match_layers
+
+    encoder = make_encoder()
+    idf = {3: 2.0, 4: 5.0, 5: 1.0, 6: 1.0}
+    candidate = "c1 c2 c3"
+    reference = "c2 c3 c4"
+    layered = windowed_gte_match_layers(candidate, reference, encoder, limit=512, idf=idf)
+    single = windowed_gte_match(candidate, reference, encoder, limit=512, idf=idf)
+    assert layered[12] == pytest.approx(single, abs=1e-6)
+
+
 # -- blockwise maxima against the dense reference ---------------------------
 
 

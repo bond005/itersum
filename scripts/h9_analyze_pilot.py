@@ -107,7 +107,13 @@ def main() -> None:
     parser.add_argument("--judge", default="glm")
     parser.add_argument("--relabel-judge", default="")
     parser.add_argument("--limit", type=int, default=0)
+    parser.add_argument(
+        "--tag",
+        default="",
+        help="суффикс имён выходных файлов (для параллельных прогонов по судьям)",
+    )
     args = parser.parse_args()
+    tag = f"-{args.tag}" if args.tag else ""
 
     pairs = load_jsonl(Path(args.pairs))
     if args.limit:
@@ -396,14 +402,18 @@ def main() -> None:
         "relabel_variability": variability,
         "layer_choice": layer_choice(primary_correlation_rows, timing),
     }
-    (workdir / "analysis.json").write_text(
+    (workdir / f"analysis{tag}.json").write_text(
         json.dumps(output, ensure_ascii=False, indent=2, sort_keys=True),
         encoding="utf-8",
     )
-    with (workdir / "analysis-rows.jsonl").open("w", encoding="utf-8") as handle:
+    with (workdir / f"analysis-rows{tag}.jsonl").open("w", encoding="utf-8") as handle:
         for row in primary_rows:
             handle.write(json.dumps(row, ensure_ascii=False) + "\n")
-    print(f"done: analysis.json + analysis-rows.json ({len(primary_rows)} rows)", flush=True)
+    print(
+        f"done: analysis{tag}.json + analysis-rows{tag}.jsonl "
+        f"({len(primary_rows)} rows)",
+        flush=True,
+    )
 
 
 if __name__ == "__main__":
