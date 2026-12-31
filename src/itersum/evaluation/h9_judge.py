@@ -21,6 +21,7 @@ reasoning traces are never logged.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import importlib.util
 import json
@@ -496,12 +497,13 @@ class LabelCache:
             return
         self.cache_dir.mkdir(parents=True, exist_ok=True)
         target = self.cache_dir / f"{key}.json"
-        temporary = self.cache_dir / f".{key}.tmp"
+        temporary = self.cache_dir / f".{key}.{os.getpid()}.tmp"
         temporary.write_text(
             json.dumps(label.to_dict(), ensure_ascii=False, sort_keys=True),
             encoding="utf-8",
         )
-        os.replace(temporary, target)
+        with contextlib.suppress(FileNotFoundError):
+            os.replace(temporary, target)  # конкурент уже записал значение
 
 
 class QuestionCache:
@@ -532,12 +534,13 @@ class QuestionCache:
     def put(self, key: str, questions: list[str]) -> None:
         self.cache_dir.mkdir(parents=True, exist_ok=True)
         target = self.cache_dir / f"{key}.json"
-        temporary = self.cache_dir / f".{key}.tmp"
+        temporary = self.cache_dir / f".{key}.{os.getpid()}.tmp"
         temporary.write_text(
             json.dumps({"questions": questions}, ensure_ascii=False, sort_keys=True),
             encoding="utf-8",
         )
-        os.replace(temporary, target)
+        with contextlib.suppress(FileNotFoundError):
+            os.replace(temporary, target)  # конкурент уже записал значение
 
 
 # -- the labeler --------------------------------------------------------------

@@ -428,9 +428,13 @@ def _cache_put(cache: Path | None, key: str, value: float) -> None:
         return
     cache.mkdir(parents=True, exist_ok=True)
     target = cache / f"{key}.json"
-    temporary = cache / f".{key}.tmp"
+    temporary = cache / f".{key}.{os.getpid()}.tmp"
     temporary.write_text(json.dumps({"value": value}), encoding="utf-8")
-    os.replace(temporary, target)
+    try:
+        os.replace(temporary, target)
+    except FileNotFoundError:
+        # конкурентный процесс уже записал это значение (общий кэш)
+        pass
 
 
 # -- pair normalization (E2-D1) --
