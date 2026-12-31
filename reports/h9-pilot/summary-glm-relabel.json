@@ -1,0 +1,13 @@
+{
+  "attempts": 60,
+  "cached": 0,
+  "completion_tokens": 44082,
+  "cost_usd_est": 0.0345,
+  "elapsed_seconds": 699.8,
+  "errors": 0,
+  "judge": "glm-relabel",
+  "missing": 4,
+  "model": "glm-5.3-flash",
+  "pairs": 20,
+  "prompt_tokens": 82867
+}

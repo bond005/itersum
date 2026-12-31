@@ -154,6 +154,7 @@ def build_fabricated(other_reference: str) -> str:
 BUILDERS: dict[str, Any] = {
     "r": lambda doc, ref, lang, rng, **kw: ref,
     "lead510": lambda doc, ref, lang, rng, **kw: build_lead(doc, lang, 510),
+    "lead8190": lambda doc, ref, lang, rng, **kw: build_lead(doc, lang, 8190),
     "rand3": lambda doc, ref, lang, rng, **kw: build_random_sentences(doc, lang, 3, rng),
     "drop_fact": lambda doc, ref, lang, rng, **kw: build_drop_fact(ref, lang, rng),
     "swap_name": lambda doc, ref, lang, rng, **kw: build_swap_name(ref, lang, doc, rng),

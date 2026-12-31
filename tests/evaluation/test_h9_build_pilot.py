@@ -49,6 +49,7 @@ def test_candidates_deterministic() -> None:
     assert [row["cand_id"] for row in first] == [
         "r",
         "lead510",
+        "lead8190",
         "rand3",
         "drop_fact",
         "swap_name",
