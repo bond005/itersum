@@ -71,6 +71,14 @@ Add token weighting and baseline rescaling to the GTE BERTScore configuration, c
 3. **Protocol.** The weighting variant is part of the layer-selection sweep on the selection set; the frozen configuration (encoder, revision, layer, limit, overlap, weighting with its table, baseline) is evaluated once on the holdout. `wiki-idf` is computed on corpora disjoint from both selection and holdout; `ref-idf` and `b` are computed before the holdout is opened and never touched afterwards. TDD: weighting changes scores and cache identity; special/unknown token handling; baseline monotonicity (correlation unchanged up to sign-symmetry tolerance); published table round-trips.
 4. **Shipping.** The dataset `bond005/bertscore-text-pairs` carries the frozen configuration; the idf tables ship as data (frequencies are facts, not texts). Acceptance per language: the holdout verdict for the shipped configuration is reported next to the uniform-weight H9-D4 verdict; a weighting change requires the same two-judge confirmation as a layer change.
 
+## H9-D7. Per-language encoder configurations
+
+Allow the BERTScore configuration to differ by language (the BERTScore paper itself selects layers per model, and `lang2model`/`model2layers` in the reference implementation are per-model; per-language is the same idea applied to our bilingual setting).
+
+1. **Pre-registered criterion.** For a candidate encoder, the layer for each language is chosen on the selection data alone: argmax of the primary-group (513–8 192) Pearson `r(raw F1, H_GLM)` within that language; ties — lower elapsed time, then lower layer number. The choice is recorded before the encoder's holdout evaluation.
+2. **Evaluation.** The per-language configuration is evaluated on the holdout with the H9-D4 acceptance criteria (both judges, paired bootstrap lower bound > +0.05 on the primary group, short-pair noninferiority −0.05, separate long-context evidence vs the 512 cap). BGE-M3 (`BAAI/bge-m3`, MIT) is the first encoder evaluated under this pre-registered criterion; the GTE per-language numbers computed on the already-examined holdout are reported as exploratory (post-hoc) only and cannot confirm a decision.
+3. **Shipping.** If adopted, the shipped metric carries a per-language layer table (like `model2layers`) with hashes; the dataset `bond005/bertscore-text-pairs` records the per-language frozen F1 columns.
+
 ## H9-D4. Acceptance and decision
 
 Run the primary comparison on all valid GLM labels. On IDs scored by both judges, repeat variant comparisons separately per judge and report Pearson and Spearman correlations between judges for S, F and H. Report exclusions caused by each judge's context limit by language and length. Analyze opposite rankings. Apply the criteria below separately per judge. Recommend replacement only when both judges confirm the gain. Retain E2/E3 and document why if results conflict or overlap is insufficient.

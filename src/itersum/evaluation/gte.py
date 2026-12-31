@@ -68,10 +68,17 @@ class GteEncoderConfig:
     precision: str = "fp32"
 
 
-class GteEncoder:
-    """Выбранный слой GTE: ID, маски и векторы токенов в исходном порядке."""
+class WindowedEncoder:
+    """Оконный энкодер BERTScore: ID, маски и векторы токенов выбранного слоя.
 
-    def __init__(self, model: Any, tokenizer: Any, config: GteEncoderConfig) -> None:
+    Используется для GTE (вендорный ``new-impl``) и BGE-M3 (стандартный
+    XLM-RoBERTa); интерфейс один: ``encode_ids``/``encode_ids_layers`` для
+    готовых оконных ID и ``encode`` по контракту H9-D2.
+    """
+
+    def __init__(
+        self, model: Any, tokenizer: Any, config: GteEncoderConfig
+    ) -> None:
         self.model = model
         self.tokenizer = tokenizer
         self.config = config
@@ -194,7 +201,7 @@ def load_gte_encoder(
     layer: int = 12,
     precision: str = "fp32",
     model_name: str = GTE_MODEL,
-) -> GteEncoder:
+) -> WindowedEncoder:
     """Загрузить закреплённую ревизию GTE-энкодера (лениво, `[eval]`).
 
     Используется проверенный вендорный ``NewModel`` — сетевой код
@@ -220,7 +227,55 @@ def load_gte_encoder(
     _repair_non_persistent_buffers(model, torch)
     tokenizer = _load_tokenizer_class().from_pretrained(model_name, revision=revision)
     config = GteEncoderConfig(revision=revision, layer=layer, precision=precision)
-    return GteEncoder(model, tokenizer, config)
+    return WindowedEncoder(model, tokenizer, config)
+
+
+# BGE-M3 (H9: альтернативный энкодер — стандартный XLM-RoBERTa, MIT).
+BGE_MODEL = "BAAI/bge-m3"
+# Пин из HF API на 31.12.2026 (sha репозитория).
+BGE_REVISION = "5617a9f61b028005a4858fdac845db406aefb181"
+BGE_LIMIT = 8192
+BGE_NUM_LAYERS = 24
+
+
+def load_bge_encoder(
+    revision: str = BGE_REVISION,
+    layer: int = 12,
+    precision: str = "fp32",
+    model_name: str = BGE_MODEL,
+) -> WindowedEncoder:
+    """Загрузить BGE-M3 (XLM-RoBERTa) для оконного BERTScore (H9, лениво).
+
+    Стандартная архитектура: ``AutoModel`` с ``trust_remote_code=False``,
+    без вендорного кода. Скрытые состояния: 0 — выход эмбеддингов,
+    1..24 — слои.
+    """
+    if not 0 <= layer <= BGE_NUM_LAYERS:
+        raise InvalidConfigError(
+            f"BGE-M3 layer: {layer}; expected 0..{BGE_NUM_LAYERS} "
+            "(0 = embedding output, 1..24 = transformer layers)"
+        )
+    if precision != "fp32":
+        raise InvalidConfigError(f"BGE-M3 precision: {precision!r}; expected 'fp32'")
+
+    torch = _load_torch()
+    _load_transformers()
+    from transformers import AutoModel, AutoTokenizer
+
+    model = AutoModel.from_pretrained(
+        model_name,
+        revision=revision,
+        torch_dtype=torch.float32 if precision == "fp32" else None,
+        trust_remote_code=False,
+    )
+    model.eval()
+    tokenizer = AutoTokenizer.from_pretrained(model_name, revision=revision)
+    config = GteEncoderConfig(revision=revision, layer=layer, precision=precision)
+    return WindowedEncoder(model, tokenizer, config)
+
+
+# Историческое имя (совместимость тестов и вызовов).
+GteEncoder = WindowedEncoder
 
 
 def _repair_non_persistent_buffers(model: Any, torch: Any) -> None:

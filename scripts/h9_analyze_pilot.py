@@ -24,7 +24,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from itersum.evaluation.gte import GTE_LIMIT, load_gte_encoder
+from itersum.evaluation.gte import GTE_LIMIT
 from itersum.evaluation.metrics import BertsConfig, compute_metrics
 from itersum.evaluation.windows import safe_token_count
 
@@ -67,6 +67,7 @@ def spearman(xs: list[float], ys: list[float]) -> float | None:
 def layer_choice(
     primary_correlations: list[dict[str, Any]],
     timing: dict[tuple[str, int | None], float],
+    variant_name: str = "gte-8192",
 ) -> dict[str, Any]:
     """H9-D3: общий слой для двух языков по основной группе (513–8 192).
 
@@ -76,7 +77,7 @@ def layer_choice(
     """
     per_layer: dict[int, list[float]] = {}
     for row in primary_correlations:
-        if row["variant"] != "gte-8192" or row["pearson"] is None:
+        if row["variant"] != variant_name or row["pearson"] is None:
             continue
         layer = row["layer"]
         if layer is not None:
@@ -85,12 +86,12 @@ def layer_choice(
     best_key: tuple[float, float, int] | None = None
     for layer, values in sorted(per_layer.items()):
         average = sum(values) / len(values)
-        elapsed = timing.get(("gte-8192", layer), 0.0)
+        elapsed = timing.get((variant_name, layer), 0.0)
         key = (average, -elapsed, -layer)  # больше r, меньше время, меньше слой
         if best_key is None or key > best_key:
             best_key, best_layer = key, layer
     return {
-        "variant": "gte-8192",
+        "variant": variant_name,
         "layer": best_layer,
         "per_layer_means": {
             layer: round(sum(values) / len(values), 4)
@@ -111,6 +112,11 @@ def main() -> None:
         "--tag",
         default="",
         help="суффикс имён выходных файлов (для параллельных прогонов по судьям)",
+    )
+    parser.add_argument(
+        "--encoder",
+        default="gte",
+        help="оконный энкодер: gte (по умолчанию) | bge-m3 (H9-D7)",
     )
     args = parser.parse_args()
     tag = f"-{args.tag}" if args.tag else ""
@@ -137,7 +143,20 @@ def main() -> None:
     }
 
     print("phase gte-tokenizer: loading encoder", flush=True)
-    encoder = load_gte_encoder(layer=12)
+    from itersum.evaluation.gte import (
+        BGE_NUM_LAYERS,
+        GTE_NUM_LAYERS,
+        load_bge_encoder,
+        load_gte_encoder,
+    )
+
+    if args.encoder == "bge-m3":
+        encoder = load_bge_encoder(layer=0)
+        num_layers = BGE_NUM_LAYERS
+    else:
+        encoder = load_gte_encoder(layer=0)
+        num_layers = GTE_NUM_LAYERS
+    variant_prefix = "bge" if args.encoder == "bge-m3" else "gte"
 
     # Legacy tokenizers (E2 defaults) — H9-D1 item 3 measures both tokenizers.
     legacy_tokenizers: dict[str, Any] = {}
@@ -186,10 +205,7 @@ def main() -> None:
     # -- BERTScore sweep ------------------------------------------------------
     # Легаси — штатный путь compute_metrics; GTE — один проход модели на пару
     # и лимит с раскладкой по всем слоям (windowed_gte_match_layers, H9-D3).
-    from itersum.evaluation.windows import (
-        GTE_NUM_LAYERS,
-        windowed_gte_match_layers,
-    )
+    from itersum.evaluation.windows import windowed_gte_match_layers
 
     gte_encoder = encoder  # уже загружен для длин
     score_rows: list[dict[str, Any]] = []
@@ -233,31 +249,31 @@ def main() -> None:
             f"{timing[('legacy', None)]:.1f}s",
             flush=True,
         )
-        # GTE: оба лимита, все слои за один проход
+        # оконный энкодер: оба лимита, все слои за один проход
         for limit in (512, GTE_LIMIT):
             start = time.monotonic()
             for doc_id, cand_id, candidate, reference in lang_pairs:
                 layered = windowed_gte_match_layers(
                     candidate, reference, gte_encoder, limit=limit
                 )
-                for layer in range(GTE_NUM_LAYERS + 1):
+                for layer in range(num_layers + 1):
                     _, _, f1 = layered[layer]
                     score_rows.append(
                         {
                             "doc_id": doc_id,
                             "cand_id": cand_id,
                             "lang": language,
-                            "variant": f"gte-{limit}",
+                            "variant": f"{variant_prefix}-{limit}",
                             "layer": layer,
                             "f1_raw": round(f1, 6),
                         }
                     )
             elapsed = time.monotonic() - start
-            timing[(f"gte-{limit}", None)] = elapsed
-            for layer in range(GTE_NUM_LAYERS + 1):
-                timing[(f"gte-{limit}", layer)] = elapsed / (GTE_NUM_LAYERS + 1)
+            timing[(f"{variant_prefix}-{limit}", None)] = elapsed
+            for layer in range(num_layers + 1):
+                timing[(f"{variant_prefix}-{limit}", layer)] = elapsed / (num_layers + 1)
             print(
-                f"phase scores: {language} gte-{limit} all layers "
+                f"phase scores: {language} {variant_prefix}-{limit} all layers "
                 f"{len(lang_pairs)} pairs {elapsed:.1f}s",
                 flush=True,
             )
@@ -400,7 +416,9 @@ def main() -> None:
             for (lang, variant, layer), values in sorted(within.items())
         },
         "relabel_variability": variability,
-        "layer_choice": layer_choice(primary_correlation_rows, timing),
+        "layer_choice": layer_choice(
+            primary_correlation_rows, timing, f"{variant_prefix}-8192"
+        ),
     }
     (workdir / f"analysis{tag}.json").write_text(
         json.dumps(output, ensure_ascii=False, indent=2, sort_keys=True),

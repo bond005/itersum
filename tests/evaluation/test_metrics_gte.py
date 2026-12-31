@@ -210,6 +210,66 @@ def test_idf_cache_invalidated_by_table_content(
     assert encoder.model.forward_calls > calls_before
 
 
+# -- BGE-M3 (H9: альтернативный энкодер) --------------------------------------
+
+
+def test_bge_resolution_defaults() -> None:
+    from itersum.evaluation.gte import BGE_LIMIT, BGE_MODEL, BGE_REVISION
+
+    resolved = resolve_berts_config(BertsConfig(encoder="bge-m3", num_layers=7), "en")
+    assert resolved.model == BGE_MODEL
+    assert resolved.revision == BGE_REVISION
+    assert resolved.max_tokens == BGE_LIMIT
+    assert resolved.encoder == "bge-m3"
+    assert resolved.num_layers == 7
+
+
+def test_bge_layer_range_and_model_restriction() -> None:
+    with pytest.raises(InvalidConfigError, match="num_layers"):
+        resolve_berts_config(BertsConfig(encoder="bge-m3", num_layers=25), "en")
+    with pytest.raises(InvalidConfigError, match="model"):
+        resolve_berts_config(
+            BertsConfig(encoder="bge-m3", model="bert-base-uncased", num_layers=1),
+            "en",
+        )
+    with pytest.raises(InvalidConfigError, match="num_layers"):
+        resolve_berts_config(BertsConfig(encoder="bge-m3"), "en")
+
+
+def test_bge_hash_differs_from_gte() -> None:
+    gte = berts_config_hash(BertsConfig(encoder="gte", num_layers=1), "ru")
+    bge = berts_config_hash(BertsConfig(encoder="bge-m3", num_layers=1), "ru")
+    assert gte != bge
+
+
+def test_bge_routes_through_windowed_path(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """encoder='bge-m3' использует тот же оконный путь, что и GTE."""
+    encoder = make_encoder(layer=3)
+    loads: list[tuple[str, int]] = []
+
+    def fake_load(revision: str, layer: int, precision: str) -> Any:
+        loads.append((revision, layer))
+        assert precision == "fp32"
+        return encoder
+
+    monkeypatch.setattr(metrics, "_SCORERS", {})
+    monkeypatch.setattr(metrics, "_GTE_ENCODERS", {})
+    monkeypatch.setattr(metrics, "load_gte_encoder", lambda **kw: fake_load(**kw))
+    monkeypatch.setattr(metrics, "load_bge_encoder", fake_load)
+    result = metrics.compute_metrics(
+        "a b",
+        "a c",
+        "en",
+        metrics=("bertscore",),
+        berts_config=BertsConfig(encoder="bge-m3", num_layers=3),
+        cache_dir=tmp_path,
+    )
+    assert result["bertscore"] == pytest.approx(0.5)
+    assert loads == [("5617a9f61b028005a4858fdac845db406aefb181", 3)]
+
+
 # -- routing and cache behaviour in compute_metrics --------------------------
 
 

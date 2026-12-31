@@ -321,3 +321,43 @@ def test_real_gte_tokenizer_limit_recorded() -> None:
     encoder = load_gte_encoder(layer=12)
     assert getattr(encoder.tokenizer, "model_max_length", None) is not None
     assert encoder.model.config.max_position_embeddings == 8192
+
+
+# -- BGE-M3 (H9: альтернативный энкодер, модель) ------------------------------
+
+
+@pytest.mark.model
+def test_real_bge_encoder_contract() -> None:
+    """BGE-M3: стандартный XLM-RoBERTa, 25 скрытых состояний (0 — эмбеддинги),
+    fp32, без градиентов, лимит 8192 в конфигурации."""
+    import torch
+
+    from itersum.evaluation.gte import BGE_MODEL, load_bge_encoder
+
+    encoder = load_bge_encoder(layer=8)
+    ids, masks, vectors = encoder.encode(
+        ["Книга лежала на столе.", "The cat sat on the mat."]
+    )
+    assert len(ids) == 2
+    assert vectors[0].shape[1] == 1024
+    assert vectors[0].dtype == torch.float32
+    assert not vectors[0].requires_grad
+    assert encoder.special_token_count == 2
+    assert encoder.model.config.max_position_embeddings == 8192
+    assert encoder.model.config.name_or_path == BGE_MODEL
+    # все 25 слоёв доступны
+    layers = encoder.encode_ids_layers(
+        [encoder.tokenizer.encode("text", add_special_tokens=True)]
+    )
+    assert len(layers) == 25
+
+
+@pytest.mark.model
+def test_real_bge_identical_f1_near_one() -> None:
+    from itersum.evaluation.gte import load_bge_encoder
+    from itersum.evaluation.windows import windowed_gte_match
+
+    encoder = load_bge_encoder(layer=8)
+    text = "Раз, два, три, четыре, пять — вышел зайчик погулять."
+    _, _, f1 = windowed_gte_match(text, text, encoder, limit=8192)
+    assert f1 == pytest.approx(1.0, abs=1e-4)

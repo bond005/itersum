@@ -212,12 +212,46 @@ def write_dataset(rows: list[dict[str, Any]], output_dir: Path) -> None:
     import pyarrow.parquet as pq
 
     output_dir.mkdir(parents=True, exist_ok=True)
+    schema = pa.schema(
+        [
+            ("doc_id", pa.string()),
+            ("lang", pa.string()),
+            ("split", pa.string()),
+            ("source_dataset", pa.string()),
+            ("license", pa.string()),
+            ("cand_id", pa.string()),
+            ("generator", pa.string()),
+            ("document", pa.string()),
+            ("reference", pa.string()),
+            ("candidate", pa.string()),
+            ("doc_sha256", pa.string()),
+            ("ref_sha256", pa.string()),
+            ("cand_sha256", pa.string()),
+            ("s", pa.float64()),
+            ("f", pa.float64()),
+            ("h", pa.float64()),
+            ("s_mistral", pa.float64()),
+            ("f_mistral", pa.float64()),
+            ("h_mistral", pa.float64()),
+            ("n_questions", pa.int64()),
+            ("n_claims", pa.int64()),
+            ("status", pa.string()),
+            ("reason", pa.string()),
+            ("settings_hash", pa.string()),
+            ("gte_cand_tokens", pa.int64()),
+            ("gte_ref_tokens", pa.int64()),
+            ("bucket", pa.string()),
+            ("f1_legacy", pa.float64()),
+            ("f1_gte512_L", pa.float64()),
+            ("f1_gte8192_L", pa.float64()),
+        ]
+    )
     checksums: list[str] = []
     groups: dict[tuple[str, str], list[dict[str, Any]]] = {}
     for row in rows:
         groups.setdefault((row["lang"], row["split"]), []).append(row)
     for (lang, split), group in sorted(groups.items()):
-        table = pa.Table.from_pylist(group, schema=None)
+        table = pa.Table.from_pylist(group, schema=schema)
         path = output_dir / lang / f"{split}-00000-of-00001.parquet"
         path.parent.mkdir(parents=True, exist_ok=True)
         pq.write_table(table, path)

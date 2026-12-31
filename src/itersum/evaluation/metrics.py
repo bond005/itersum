@@ -23,10 +23,15 @@ from typing import Any
 
 from itersum.config import detect_language
 from itersum.evaluation.gte import (
+    BGE_LIMIT,
+    BGE_MODEL,
+    BGE_NUM_LAYERS,
+    BGE_REVISION,
     GTE_LIMIT,
     GTE_MODEL,
     GTE_NUM_LAYERS,
     GTE_REVISION,
+    load_bge_encoder,
     load_gte_encoder,
 )
 from itersum.evaluation.windows import (
@@ -146,24 +151,33 @@ def resolve_berts_config(berts_config: BertsConfig | None, lang: str) -> BertsCo
             rescale_with_baseline=berts_config.rescale_with_baseline,
             baseline_path=berts_config.baseline_path,
         )
-    if berts_config.encoder != "gte":
+    if berts_config.encoder not in ("gte", "bge-m3"):
         raise InvalidConfigError(
-            f"encoder: {berts_config.encoder!r}; expected 'bert-score' or 'gte'"
+            f"encoder: {berts_config.encoder!r}; expected 'bert-score', 'gte' "
+            "or 'bge-m3'"
         )
-    if berts_config.model not in (None, GTE_MODEL):
+    model_name = GTE_MODEL if berts_config.encoder == "gte" else BGE_MODEL
+    model_revision = GTE_REVISION if berts_config.encoder == "gte" else BGE_REVISION
+    model_layers = GTE_NUM_LAYERS if berts_config.encoder == "gte" else BGE_NUM_LAYERS
+    default_limit = GTE_LIMIT if berts_config.encoder == "gte" else BGE_LIMIT
+    if berts_config.model not in (None, model_name):
         raise InvalidConfigError(
-            f"GTE supports only model {GTE_MODEL!r}; got {berts_config.model!r}"
+            f"{berts_config.encoder} supports only model {model_name!r}; "
+            f"got {berts_config.model!r}"
         )
-    if berts_config.num_layers is None or not 0 <= berts_config.num_layers <= GTE_NUM_LAYERS:
+    if berts_config.num_layers is None or not 0 <= berts_config.num_layers <= model_layers:
         raise InvalidConfigError(
-            f"GTE requires an explicit num_layers in 0..{GTE_NUM_LAYERS} "
-            "(0 = embedding output, 1..12 = transformer layers)"
+            f"{berts_config.encoder} requires an explicit num_layers in "
+            f"0..{model_layers} (0 = embedding output)"
         )
     if berts_config.precision != "fp32":
         raise InvalidConfigError(
-            f"GTE precision: {berts_config.precision!r}; expected 'fp32'"
+            f"{berts_config.encoder} precision: {berts_config.precision!r}; "
+            "expected 'fp32'"
         )
-    max_tokens = berts_config.max_tokens if berts_config.max_tokens is not None else GTE_LIMIT
+    max_tokens = (
+        berts_config.max_tokens if berts_config.max_tokens is not None else default_limit
+    )
     if max_tokens <= 0:
         raise InvalidConfigError(f"max_tokens: {max_tokens}; expected a positive limit")
     if berts_config.overlap < 0:
@@ -179,12 +193,12 @@ def resolve_berts_config(berts_config: BertsConfig | None, lang: str) -> BertsCo
             "weighting='idf' requires idf_table (path to the JSON table)"
         )
     return BertsConfig(
-        model=GTE_MODEL,
+        model=model_name,
         num_layers=berts_config.num_layers,
         rescale_with_baseline=berts_config.rescale_with_baseline,
         baseline_path=berts_config.baseline_path,
-        encoder="gte",
-        revision=berts_config.revision or GTE_REVISION,
+        encoder=berts_config.encoder,
+        revision=berts_config.revision or model_revision,
         max_tokens=max_tokens,
         overlap=berts_config.overlap,
         precision=berts_config.precision,
@@ -226,7 +240,7 @@ def berts_config_hash(berts_config: BertsConfig | None, lang: str) -> str:
     версию реализации и параметры rescale с хешем файла бейзлайна.
     """
     resolved = resolve_berts_config(berts_config, lang)
-    if resolved.encoder == "gte":
+    if resolved.encoder in ("gte", "bge-m3"):
         return _gte_config_hash(resolved, lang)
     baseline: str | None = None
     if resolved.rescale_with_baseline:
@@ -573,18 +587,21 @@ def _load_idf_table(path: str | None) -> dict[int, float] | None:
 
 
 def _get_gte_encoder(berts_config: BertsConfig, lang: str) -> Any:
-    """Лениво загруженный GTE-энкодер, кэшированный по (ревизия, слой, точность)."""
-    key = (berts_config.revision, berts_config.num_layers, berts_config.precision)
+    """Лениво загруженный оконный энкодер (GTE или BGE-M3), кэшированный по
+    (модель, ревизия, слой, точность)."""
+    key = (
+        berts_config.model,
+        berts_config.revision,
+        berts_config.num_layers,
+        berts_config.precision,
+    )
     encoder = _GTE_ENCODERS.get(key)
     if encoder is None:
-        layer = (
-            GTE_NUM_LAYERS
-            if berts_config.num_layers is None
-            else berts_config.num_layers
-        )
-        encoder = load_gte_encoder(
+        loader = load_gte_encoder if berts_config.encoder == "gte" else load_bge_encoder
+        assert berts_config.num_layers is not None  # гарантировано resolve
+        encoder = loader(
             revision=berts_config.revision or GTE_REVISION,
-            layer=layer,
+            layer=berts_config.num_layers,
             precision=berts_config.precision,
         )
         _GTE_ENCODERS[key] = encoder
@@ -695,7 +712,7 @@ def compute_metrics(
     if "bertscore" in metric_names:
         resolved_berts = resolve_berts_config(berts_config, resolved_lang)
         pairs = list(zip(cand_texts, ref_texts, strict=False))
-        if resolved_berts.encoder == "gte":
+        if resolved_berts.encoder in ("gte", "bge-m3"):
             values["bertscore"] = _gte_bertscore_values(
                 pairs, resolved_berts, resolved_lang, cache, windowed
             )
