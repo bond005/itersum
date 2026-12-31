@@ -1,0 +1,13 @@
+{
+  "attempts": 653,
+  "cached": 0,
+  "completion_tokens": 464472,
+  "cost_usd_est": 0.4667,
+  "elapsed_seconds": 6814.5,
+  "errors": 0,
+  "judge": "glm-sel",
+  "missing": 24,
+  "model": "glm-5.3-flash",
+  "pairs": 209,
+  "prompt_tokens": 1563188
+}

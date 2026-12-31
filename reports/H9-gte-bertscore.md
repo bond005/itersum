@@ -2,7 +2,7 @@
 
 [Русский](H9-gte-bertscore_ru.md) · [Spec](specifications/H9-gte-bertscore.md) · [E2](specifications/E2-metrics.md) · [E3](specifications/E3-windows.md) · [E4](specifications/E4-ru-rescale.md) · [Plan](specifications/PLAN.md)
 
-**Status: pilot complete.** H9-D2 (encoder and computation) is implemented and verified against the real model. The H9-D1a pilot labelling with GLM-5.3-Flash is finished: 8 documents × 11 candidates (RU Gazeta, EN Multi-News), 73/88 valid labels, ≈ $0.19 total cost, judge variability |ΔH| ≈ 0.006. Layer selection and the holdout remain open: the pilot cannot freeze a layer by itself (H9-D1: “defer optimality claims if evidence is insufficient”). H9-D1b (Mistral-Small-4 on Cascade) infrastructure is prepared; the compute queue is occupied. Conclusions are limited to agreement with model judges; no human ratings are used.
+**Selection results (2026-12-31).** 1 210 pairs labelled (1 082 ok, $2.55 total): primary-group (513–8 192) Pearson with H_GLM per language — RU: legacy 0.088, GTE-512 L2 0.232, GTE-8192 L2 0.212; EN: legacy −0.206, GTE-512 L12 0.090, GTE-8192 L1 −0.016. **Layer frozen: L1** (common layer by the H9-D3 criterion — maximum mean primary-group Pearson across languages: RU 0.208, EN −0.016, mean 0.096), recorded before the holdout evaluation. Truncation-missing rate 0.7% (9/1 210, all with reasons); the designed `empty`/short-reference cases account for the rest of the missing labels. Holdout evaluation follows with the frozen layer.
 
 ## H9-D1. Protocol freeze (pilot scope)
 

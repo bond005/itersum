@@ -1,0 +1,1 @@
+{"cacheable": true, "cand_id": "drop_fact", "doc_id": "multinews-2751", "f": 0.8571428571428571, "h": 0.41739130434782606, "judge": "glm-sel", "n_claims": 21, "n_questions": 29, "reason": null, "s": 0.27586206896551724, "settings_hash": "279a14dba07075e652a13f3459bbcc48bc0a8605345feac6a6d0b28ecf7e516f", "status": "ok"}
