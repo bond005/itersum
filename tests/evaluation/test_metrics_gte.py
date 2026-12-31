@@ -147,6 +147,28 @@ def gte_env(monkeypatch: pytest.MonkeyPatch) -> GteEnv:
     return GteEnv(encoder=encoder, loads=loads)
 
 
+def test_gte_layer_zero_not_collapsed(gte_env: GteEnv, tmp_path: Path) -> None:
+    """Регрессия: num_layers=0 — валидный слой (выход эмбеддингов); ранняя
+    версия сворачивала его в 12 через ``num_layers or 12``."""
+    metrics.compute_metrics(
+        "a b",
+        "a c",
+        "en",
+        metrics=("bertscore",),
+        berts_config=BertsConfig(encoder="gte", num_layers=0),
+        cache_dir=tmp_path,
+    )
+    metrics.compute_metrics(
+        "a b",
+        "a c",
+        "en",
+        metrics=("bertscore",),
+        berts_config=BertsConfig(encoder="gte", num_layers=3),
+        cache_dir=tmp_path,
+    )
+    assert gte_env.loads == [0, 3]
+
+
 def test_gte_routes_through_windowed_path(gte_env: GteEnv, tmp_path: Path) -> None:
     config = BertsConfig(encoder="gte", num_layers=3, max_tokens=512)
     # 511 content tokens + 2 specials = 513 > 512 → windowed (H9-D4: 512/513)

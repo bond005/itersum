@@ -173,6 +173,7 @@ def main() -> None:
                 metrics=("bertscore",),
                 berts_config=config,
                 cache_dir=workdir / "berts-cache",
+                per_pair=True,
             )
             raw_values = results["bertscore"]
             values = list(raw_values) if isinstance(raw_values, list) else [raw_values]
@@ -254,7 +255,9 @@ def main() -> None:
                     [series_row["h"] for series_row in doc_rows],
                 )
                 if value is not None:
-                    within[(series_lang, series_variant, series_layer)].append(value)
+                    within.setdefault(
+                        (series_lang, series_variant, series_layer), []
+                    ).append(value)
 
     # -- relabel variability ---------------------------------------------------
     variability: dict[str, Any] = {}

@@ -224,7 +224,7 @@ def berts_config_hash(berts_config: BertsConfig | None, lang: str) -> str:
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
-_GTE_IMPLEMENTATION = "bertscore-gte:1"
+_GTE_IMPLEMENTATION = "bertscore-gte:2"
 
 
 def _gte_config_hash(resolved: BertsConfig, lang: str) -> str:
@@ -536,9 +536,14 @@ def _get_gte_encoder(berts_config: BertsConfig, lang: str) -> Any:
     key = (berts_config.revision, berts_config.num_layers, berts_config.precision)
     encoder = _GTE_ENCODERS.get(key)
     if encoder is None:
+        layer = (
+            GTE_NUM_LAYERS
+            if berts_config.num_layers is None
+            else berts_config.num_layers
+        )
         encoder = load_gte_encoder(
             revision=berts_config.revision or GTE_REVISION,
-            layer=berts_config.num_layers or GTE_NUM_LAYERS,
+            layer=layer,
             precision=berts_config.precision,
         )
         _GTE_ENCODERS[key] = encoder
