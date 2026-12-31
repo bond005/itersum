@@ -98,6 +98,18 @@ def main() -> None:
     results_path = workdir / f"labels-{args.judge}.jsonl"
     accounting_path = workdir / f"accounting-{args.judge}.jsonl"
     workdir.mkdir(parents=True, exist_ok=True)
+    # Возобновление: строки, уже записанные в результаты, не пишутся повторно
+    # (файл дополняется; кэш сам пропускает оплаченные оценки).
+    written_keys: set[tuple[str, str]] = set()
+    if results_path.exists():
+        for line in results_path.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            try:
+                existing = json.loads(line)
+                written_keys.add((str(existing["doc_id"]), str(existing["cand_id"])))
+            except (KeyError, ValueError):
+                continue
     results_handle = results_path.open("a", encoding="utf-8")
     accounting_handle = accounting_path.open("a", encoding="utf-8")
 
@@ -122,8 +134,11 @@ def main() -> None:
                 "status": "error",
                 "error": str(error)[:300],
             }
-            results_handle.write(json.dumps(record, ensure_ascii=False) + "\n")
-            results_handle.flush()
+            key = (str(row["doc_id"]), str(row["cand_id"]))
+            if key not in written_keys:
+                results_handle.write(json.dumps(record, ensure_ascii=False) + "\n")
+                results_handle.flush()
+                written_keys.add(key)
             print(f"[{index}/{len(pairs)}] error {row['doc_id']}/{row['cand_id']}: "
                   f"{str(error)[:120]}", flush=True)
             continue
@@ -133,8 +148,11 @@ def main() -> None:
             "lang": row["lang"],
             **label.to_dict(),
         }
-        results_handle.write(json.dumps(record, ensure_ascii=False) + "\n")
-        results_handle.flush()
+        key = (str(row["doc_id"]), str(row["cand_id"]))
+        if key not in written_keys:
+            results_handle.write(json.dumps(record, ensure_ascii=False) + "\n")
+            results_handle.flush()
+            written_keys.add(key)
         for attempt in labeler.client.attempts[before:]:
             accounting_handle.write(json.dumps(asdict_attempt(attempt)) + "\n")
         accounting_handle.flush()
