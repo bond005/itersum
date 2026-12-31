@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -280,3 +281,165 @@ def test_ragas_version_pinned() -> None:
     import ragas
 
     assert ragas.__version__ == H9_RAGAS_VERSION
+
+
+# -- ChatClient: classification, retries, accounting -------------------------
+
+
+def make_client(settings: JudgeSettings, monkeypatch: pytest.MonkeyPatch) -> Any:
+    from itersum.evaluation.h9_judge import ChatClient
+
+    client = ChatClient(settings)
+    fake_backend = FakeBackend()
+    monkeypatch.setattr(client, "_get_client", lambda: fake_backend)
+    monkeypatch.setattr("itersum.evaluation.h9_judge.time.sleep", lambda seconds: None)
+    return client, fake_backend
+
+
+class FakeBackend:
+    """Имитатор openai-клиента: сценарий ответов/ошибок по очереди."""
+
+    def __init__(self) -> None:
+        self.script: list[Any] = []
+        self.calls: list[dict[str, Any]] = []
+
+    def respond(self, item: Any) -> None:
+        self.script.append(item)
+
+    @property
+    def chat(self) -> "FakeBackend":
+        return self
+
+    @property
+    def completions(self) -> "FakeBackend":
+        return self
+
+    def create(self, **kwargs: Any) -> Any:
+        self.calls.append(kwargs)
+        item = self.script.pop(0)
+        if isinstance(item, Exception):
+            raise item
+        return item
+
+
+class FakeChoice:
+    def __init__(self, content: str, finish_reason: str = "stop") -> None:
+        self.message = SimpleNamespace(content=content)
+        self.finish_reason = finish_reason
+
+
+class FakeUsage:
+    prompt_tokens = 100
+    completion_tokens = 20
+
+
+class FakeResponse:
+    def __init__(self, content: str, finish_reason: str = "stop") -> None:
+        self.choices = [FakeChoice(content, finish_reason)]
+        self.usage = FakeUsage()
+
+
+def test_chat_client_success_records_usage(monkeypatch: pytest.MonkeyPatch) -> None:
+    settings = make_settings()
+    client, backend = make_client(settings, monkeypatch)
+    backend.respond(FakeResponse('{"answers": ["1"]}'))
+    assert client.complete("prompt") == '{"answers": ["1"]}'
+    assert len(client.attempts) == 1
+    attempt = client.attempts[0]
+    assert attempt.ok
+    assert attempt.prompt_tokens == 100
+    assert attempt.completion_tokens == 20
+    assert attempt.finish_reason == "stop"
+
+
+def test_chat_client_retries_transient_then_succeeds(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import openai
+
+    settings = make_settings()
+    client, backend = make_client(settings, monkeypatch)
+    import httpx
+
+    backend.respond(openai.APIConnectionError(request=httpx.Request("GET", "http://x")))
+    backend.respond(FakeResponse("ok"))
+    assert client.complete("prompt") == "ok"
+    assert len(client.attempts) == 2
+    assert client.attempts[0].status == "error"
+    assert "transient" in (client.attempts[0].error or "")
+
+
+def test_chat_client_truncation_not_retried(monkeypatch: pytest.MonkeyPatch) -> None:
+    from itersum.evaluation.h9_judge import JudgeTruncation
+
+    settings = make_settings()
+    client, backend = make_client(settings, monkeypatch)
+    backend.respond(FakeResponse("partial", finish_reason="length"))
+    with pytest.raises(JudgeTruncation, match="length"):
+        client.complete("prompt")
+    assert len(client.attempts) == 1  # усечение не повторяется
+    assert client.attempts[0].error is not None
+
+
+def test_chat_client_empty_content_retried_to_exhaustion(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from itersum.evaluation.h9_judge import JudgeError
+
+    settings = make_settings()
+    client, backend = make_client(settings, monkeypatch)
+    for _ in range(3):
+        backend.respond(FakeResponse("   "))
+    with pytest.raises(JudgeError, match="empty"):
+        client.complete("prompt")
+    assert len(client.attempts) == 3
+
+
+def test_chat_client_persistent_400_exhausts_attempts(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import openai
+
+    from itersum.evaluation.h9_judge import JudgeError
+
+    settings = make_settings()
+    client, backend = make_client(settings, monkeypatch)
+    import httpx
+
+    fake_response = httpx.Response(
+        400, request=httpx.Request("POST", "http://x"), json={"error": "bad"}
+    )
+    for _ in range(3):
+        backend.respond(openai.APIStatusError("bad", response=fake_response, body=None))
+    with pytest.raises(JudgeError, match="api 400"):
+        client.complete("prompt")
+    assert len(client.attempts) == 3  # исчерпаны все попытки
+
+
+def test_ragas_missing_names_h9_extra(monkeypatch: pytest.MonkeyPatch) -> None:
+    import importlib
+
+    from itersum.evaluation import h9_judge as h9_module
+
+    monkeypatch.setattr(importlib.util, "find_spec", lambda name: None)
+    with pytest.raises(ImportError, match="itersum\\[h9\\]"):
+        h9_module.load_ragas_prompts("low", "low", "en")
+
+
+def test_ragas_version_mismatch_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
+    import ragas
+
+    from itersum.evaluation import h9_judge as h9_module
+
+    monkeypatch.setattr(ragas, "__version__", "9.9.9")
+    with pytest.raises(InvalidConfigError, match="pinned"):
+        h9_module.load_ragas_prompts("low", "low", "en")
+
+
+def test_prompts_identity_deterministic_and_sensitive() -> None:
+    from itersum.evaluation.h9_judge import prompts_identity
+
+    bundle = make_prompts()
+    first = prompts_identity(*bundle)
+    second = prompts_identity(*bundle)
+    assert first == second == make_settings().prompts_hash
