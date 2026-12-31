@@ -57,14 +57,18 @@ Relabel variability (16 pairs, same settings): mean |ΔS| = 0.005, |ΔF| = 0.049
 
 Layer freeze: **not performed**. Selection data must be labelled first; the pilot layer sweeps serve only as sanity checks of the pipeline.
 
-## H9-D4. Acceptance and decision — pending
+## H9-D4. Acceptance and decision — criteria frozen before the holdout
 
-Layer freezing, short-pair noninferiority margins and resource limits are set before any holdout evaluation; the pilot alone cannot support a replacement recommendation. Gates still open:
+Prespecified (2026-12-31, before any holdout evaluation):
 
-- budget approval for the full selection labelling: pilot measured ≈ $0.0022 per labelled candidate (GLM-5.3-Flash) → ≈ $1.5–3 for ~600 selection candidates + questions, ≈ the same for the holdout;
-- sealed holdout preparation;
-- Mistral-Small-4 validation run (queue);
-- paired 95% correlation-difference intervals per E9 on the primary group.
+- **Useful effect (primary group 513–8 192):** the lower bound of the 95% paired bootstrap interval of the correlation difference (GTE-8192 at the chosen layer minus legacy) must exceed **+0.05**; the interval resamples documents with all their pairs (E9-style), 2 000 replicates, seed 42.
+- **Short-pair noninferiority (≤512):** GTE-8192 Pearson must not be worse than legacy by more than **0.05** per language (bootstrap lower bound of the difference ≥ −0.05).
+- **Long-context claim:** requires a separate comparison against GTE-512 on the primary group (lower bound > +0.05) — the GTE-8192 vs legacy gain alone does not establish a long-context benefit.
+- **Judges:** replacement is recommended per language only when both judges (GLM and Mistral) confirm the gain; Mistral never revises layers, prompts or thresholds.
+- **Resources:** warm time per pair ≤ 5 s (CPU, batch 1), peak encoder memory ≤ 8 GB, no silent context shrinking on OOM (failures are recorded as such). Logs flush per phase.
+- **Cost limits:** holdout labelling ≈ $0.6–0.8 per judge at the measured $0.0014/pair.
+
+Gates still open: selection labelling (running), layer freeze (from selection data), holdout labelling (GLM + Mistral), the acceptance comparison itself, and the final bilingual report update.
 
 ## Commands
 
