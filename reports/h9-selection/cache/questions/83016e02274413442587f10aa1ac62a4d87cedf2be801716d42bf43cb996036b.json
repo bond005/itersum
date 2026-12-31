@@ -1,0 +1,1 @@
+{"questions": ["Does the recurrence involve T(n) = T(floor(n/4)) + n?", "Is the recurrence to be solved by the substitution method?", "Does the recurrence use the floor of n divided by 4?", "Is n added in each step of the recurrence?"]}
