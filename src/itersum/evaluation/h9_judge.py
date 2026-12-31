@@ -30,7 +30,7 @@ import time
 from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Literal, cast
+from typing import Any, Literal, Protocol, cast
 
 from itersum.exceptions import InvalidConfigError
 
@@ -345,6 +345,14 @@ class ChatClient:
         return self._client
 
 
+class JudgeClient(Protocol):
+    """Структурный интерфейс клиента судьи (для подмены в тестах)."""
+
+    attempts: list[AttemptRecord]
+
+    def complete(self, prompt_text: str) -> str: ...
+
+
 def dataclasses_replace(value: Any, **changes: Any) -> Any:
     import dataclasses
 
@@ -482,7 +490,7 @@ class H9Labeler:
     def __init__(
         self,
         settings: JudgeSettings,
-        client: ChatClient,
+        client: JudgeClient,
         prompts: tuple[Any, Any, Any, Any, Any],
         label_cache: LabelCache,
         question_cache: QuestionCache,

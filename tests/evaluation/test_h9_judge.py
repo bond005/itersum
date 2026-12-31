@@ -5,7 +5,7 @@ judge responses — all offline with a fake chat client."""
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from types import SimpleNamespace
 from typing import Any
 
@@ -48,6 +48,7 @@ class FakeChatClient:
 
     responses: dict[str, str]
     calls: list[str]
+    attempts: list[Any] = field(default_factory=list)
 
     def complete(self, prompt_text: str) -> str:
         for marker, response in self.responses.items():
@@ -80,7 +81,7 @@ def make_labeler(
     client = FakeChatClient(responses=responses, calls=calls)
     return H9Labeler(
         settings,
-        client,  # type: ignore[arg-type]
+        client,
         make_prompts(),
         LabelCache(tmp_path / "labels", "glm"),
         QuestionCache(tmp_path / "questions"),
@@ -163,7 +164,7 @@ def test_transient_failure_not_cached(tmp_path: Any) -> None:
 
     labeler = H9Labeler(
         make_settings(),
-        FlakyClient(),  # type: ignore[arg-type]
+        FlakyClient(),
         make_prompts(),
         LabelCache(tmp_path / "labels", "glm"),
         QuestionCache(tmp_path / "questions"),
@@ -254,7 +255,7 @@ def test_parity_with_ragas_aggregation_on_fixed_responses(tmp_path: Any) -> None
     client = FakeChatClient(canned(), [])
     labeler = H9Labeler(
         settings,
-        client,  # type: ignore[arg-type]
+        client,
         make_prompts(),
         LabelCache(tmp_path / "labels", "glm"),
         QuestionCache(tmp_path / "questions"),
@@ -307,11 +308,11 @@ class FakeBackend:
         self.script.append(item)
 
     @property
-    def chat(self) -> "FakeBackend":
+    def chat(self) -> FakeBackend:
         return self
 
     @property
-    def completions(self) -> "FakeBackend":
+    def completions(self) -> FakeBackend:
         return self
 
     def create(self, **kwargs: Any) -> Any:
@@ -359,7 +360,7 @@ def test_chat_client_retries_transient_then_succeeds(
 
     settings = make_settings()
     client, backend = make_client(settings, monkeypatch)
-    import httpx
+    import httpx2 as httpx
 
     backend.respond(openai.APIConnectionError(request=httpx.Request("GET", "http://x")))
     backend.respond(FakeResponse("ok"))
@@ -404,7 +405,7 @@ def test_chat_client_persistent_400_exhausts_attempts(
 
     settings = make_settings()
     client, backend = make_client(settings, monkeypatch)
-    import httpx
+    import httpx2 as httpx
 
     fake_response = httpx.Response(
         400, request=httpx.Request("POST", "http://x"), json={"error": "bad"}
