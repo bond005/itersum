@@ -784,3 +784,155 @@ def test_check_state_detects_both_hash_orderings(tmp_path: Path) -> None:
     with pytest.raises(IntegrityError):
         _check_state(tmp_path, "sources", "9" * 64, True)
     _check_state(tmp_path, "sources", "a" * 64, True)
+
+
+# -- веха 3: этап score, фабрика адаптеров и подсчёты D5a -------------------
+
+
+def score_tables(tmp_path: Path) -> dict[str, Any]:
+    tasks = [
+        {
+            "task_id": "t1",
+            "track": "A",
+            "task": "grounded_qa",
+            "language": "en",
+            "domain": "science",
+            "topic_id": "top1",
+            "group_id": "g1",
+            "split": "development",
+            "instruction": "Q1",
+            "evidence_ids": [],
+            "reference_id": "r1",
+            "target_bin": "long",
+            "provenance": "expert",
+            "reserved": False,
+        }
+    ]
+    pairs = [
+        {
+            "pair_id": "p1",
+            "task_id": "t1",
+            "candidate_id": "c1",
+            "origin": "qwen",
+            "variant": "core",
+            "bin_ref": "long",
+            "bin_cand": "long",
+            "status": "ok",
+        }
+    ]
+    texts = [
+        {
+            "text_id": "c1",
+            "source_ids": [],
+            "language": "en",
+            "role": "candidate",
+            "text": "candidate one two",
+            "sha256": "a" * 64,
+            "sections": [],
+            "lengths": {},
+        },
+        {
+            "text_id": "r1",
+            "source_ids": [],
+            "language": "en",
+            "role": "reference",
+            "text": "reference one two",
+            "sha256": "b" * 64,
+            "sections": [],
+            "lengths": {},
+        },
+    ]
+    write_jsonl(tmp_path, "tasks.jsonl", tasks)
+    write_jsonl(tmp_path, "pairs.jsonl", pairs)
+    write_jsonl(tmp_path, "texts.jsonl", texts)
+    data = manifest(
+        tmp_path,
+        [
+            {"path": "tasks.jsonl", "type": "tasks"},
+            {"path": "pairs.jsonl", "type": "pairs"},
+            {"path": "texts.jsonl", "type": "texts"},
+        ],
+    )
+    data["analysis"]["models"] = ["gte:4:full", "mbert:9:window"]
+    path = write_manifest(tmp_path, data)
+    return {"data": data, "path": path}
+
+
+def test_score_end_to_end(tmp_path: Path) -> None:
+    bundle = score_tables(tmp_path)
+    assert run_stage(bundle["data"], bundle["path"], "score") == 0
+    assert (tmp_path / "scores.parquet").exists()
+    from itersum.evaluation.h10.tables import SCORE_FIELDS, SCORE_OPTIONAL, read_table
+
+    rows = read_table(tmp_path / "scores.parquet", SCORE_FIELDS, SCORE_OPTIONAL)
+    assert {row["status"] for row in rows} == {"ok"}
+    assert len(rows) == 2
+
+
+def test_score_injects_adapter_factory(tmp_path: Path) -> None:
+    from itersum.evaluation.h10.encoders import FakeAdapterFactory
+
+    bundle = score_tables(tmp_path)
+    assert (
+        run_stage(
+            bundle["data"],
+            bundle["path"],
+            "score",
+            adapter_factory=FakeAdapterFactory(seed=7),
+        )
+        == 0
+    )
+
+
+def test_score_live_switches_to_real_factory(tmp_path: Path) -> None:
+    from itersum.evaluation.h10.encoders import FakeAdapterFactory
+    from itersum.evaluation.h10.run import _score_factory
+
+    offline = _score_factory(False, None)
+    assert isinstance(offline, FakeAdapterFactory)
+    custom = object()
+    assert _score_factory(False, custom) is custom
+    live = _score_factory(True, None)
+    assert not isinstance(live, FakeAdapterFactory)
+    assert callable(getattr(live, "handle", None))
+
+
+def test_score_stage_known(tmp_path: Path) -> None:
+    from itersum.evaluation.h10.run import STAGE_NAMES
+
+    assert "score" in STAGE_NAMES
+    bundle = score_tables(tmp_path)
+    with pytest.raises(InvalidInputError):
+        run_stage(bundle["data"], bundle["path"], "bogus")
+
+
+def test_tokenizer_for_counts_with_fake_loader() -> None:
+    from itersum.evaluation.h10.run import tokenizer_for
+
+    class FakeLoaderTokenizer:
+        def build_inputs_with_special_tokens(self, ids):
+            return [0, *list(ids), 1]
+
+        def encode(self, text, add_special_tokens=False):
+            return [0, *[1] * len(text.split()), 1] if add_special_tokens else [1] * len(text.split())
+
+    def loader(_key: str):
+        return FakeLoaderTokenizer()
+
+    count = tokenizer_for("gte", loader=loader)
+    assert count("a b c") == 5  # 3 содержательных + CLS + SEP
+
+
+def test_cli_run_score_offline(tmp_path: Path) -> None:
+    bundle = score_tables(tmp_path)
+    repo = Path(__file__).resolve().parents[3]
+    result = subprocess.run(
+        [sys.executable, str(repo / "scripts" / "h10.py"), "run",
+         "--manifest", str(bundle["path"]), "--stage", "score", "--offline"],
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    assert (tmp_path / "scores.parquet").exists()

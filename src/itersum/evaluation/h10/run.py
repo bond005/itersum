@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from itersum.evaluation.h10.canonical import sha256_hex
-from itersum.evaluation.h10.contracts import validate_manifest
+from itersum.evaluation.h10.contracts import MODELS, validate_manifest
 from itersum.evaluation.h10.errors import BudgetError, IntegrityError, InvalidInputError
 from itersum.evaluation.h10.logs import EventLog
 from itersum.evaluation.h10.providers import TokenBudget
@@ -29,8 +29,18 @@ from itersum.evaluation.h10.stages import (
     run_split,
     run_translate,
 )
+from itersum.evaluation.h10.stages_score import run_score
 
-STAGE_NAMES = ("sources", "split", "generate", "translate", "compare", "review", "aggregate")
+STAGE_NAMES = (
+    "sources",
+    "split",
+    "generate",
+    "translate",
+    "compare",
+    "review",
+    "aggregate",
+    "score",
+)
 LIVE_ADAPTERS: dict[str, Any] = {}
 BIN_BUDGETS = (1024, 2048, 4096, 8192, 12288)
 STATE_FILE = "state.json"
@@ -149,6 +159,49 @@ def _check_state(base_dir: Path, stage: str, manifest_sha: str, resume: bool) ->
     del resume  # идемпотентность этапов даёт пропуск корректных записей
 
 
+def _score_factory(live: bool, adapter_factory: Any) -> Any:
+    """Фабрика адаптеров этапа score: фейки офлайн, реальные энкодеры при --live.
+
+    ``--live`` у score — это локальные веса D5a (офлайн-кэш HF, без сетевых
+    вызовов); живых провайдеров у этапа нет (H10-d6a-scoring).
+    """
+    from itersum.evaluation.h10.encoders import FakeAdapterFactory, load_handle
+
+    if not live:
+        return adapter_factory if adapter_factory is not None else FakeAdapterFactory()
+
+    class RealAdapterFactory:
+        def handle(self, key: str) -> Any:
+            return load_handle(key)
+
+    return RealAdapterFactory()
+
+
+def tokenizer_for(model_key: str, loader: Any = None) -> Any:
+    """Ленивый D5a-счётчик токенов по ключу модели (с обрамлением).
+
+    Считает ``content + specials`` токенизатором закреплённой ревизии;
+    ошибка при отсутствии ``itersum[eval]`` называет extra. ``loader`` — для
+    подмены в офлайн-тестах. Используется этапом score; generate/translate
+    перейдут на него с живыми адаптерами (веха 4) — заглушка
+    ``tokenizer_id="chars"`` остаётся до тех пор.
+    """
+    from itersum.evaluation.h10.encoders import load_tokenizer
+    from itersum.evaluation.windows import safe_token_ids
+
+    tokenizer = load_tokenizer(model_key) if loader is None else loader(model_key)
+    builder = getattr(tokenizer, "build_inputs_with_special_tokens", None)
+    if builder is not None:
+        specials = len(builder([]))
+    else:
+        specials = len(list(tokenizer.encode("", add_special_tokens=True)))
+
+    def count(text: str) -> int:
+        return len(safe_token_ids(tokenizer, text)) + int(specials)
+
+    return count
+
+
 def _record_state(base_dir: Path, stage: str, manifest_sha: str) -> None:
     state_path = base_dir / STATE_FILE
     state: dict[str, Any] = {}
@@ -176,6 +229,7 @@ def run_stage(
     resume: bool = False,
     live: bool = False,
     provider_factory: Callable[[dict[str, Any]], Any] | None = None,
+    adapter_factory: Any = None,
     sleep: Callable[[float], None] | None = None,
     clock: Callable[[], float] | None = None,
 ) -> int:
@@ -291,6 +345,17 @@ def run_stage(
             base_dir,
             run_id=run_id,
             clock=clock,
+        )
+    elif stage == "score":
+        factory = _score_factory(live, adapter_factory)
+        run_score(
+            artifacts["pairs"],
+            artifacts["texts"],
+            artifacts["tasks"],
+            base_dir,
+            run_id=run_id,
+            configs=[str(entry) for entry in analysis.get("models") or []],
+            adapter_factory=factory,
         )
     _record_state(base_dir, stage, manifest_sha)
     return 0

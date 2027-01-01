@@ -36,7 +36,7 @@ Work lives in `src/itersum/evaluation/h10/`, tests in `tests/evaluation/h10/`, t
 | `resampling.py` | Group map + per-replicate statistic → intervals and selection frequencies | `np.random.default_rng(42)`; 10,000 draws with replacement of the observed group count retaining all rows and multiplicities; identical index draws for paired differences; Bonferroni intervals at 0.625/99.375 (`linear`) for H1/H2, exploratory 2.5/97.5 otherwise; more than 1% undefined replicates invalidate confirmatory intervals; 2,000 cluster draws of development selection → family and layer frequencies; full precision until display |
 | `controls.py` | Texts + tasks → length ratio, Jaccard, TF-IDF cosine | Shorter-to-longer length ratio; Jaccard of casefolded `\w+` word sets; TF-IDF cosine via sklearn `TfidfVectorizer(lowercase, token_pattern=r"\w+", unigrams, smooth_idf=True, norm="l2")` with the vocabulary fit on unique development texts of that language (C adds titles and leads); zero variance or fewer than two groups give `undefined` with a reason; never select by edit type or sampling labels |
 | `selection.py` (extended) | + panels per judge and leave-one-family-out selection | D5b.2: repeat selection with `labels.mistral`/`labels.glm` targets and excluding each generator family in turn; frozen costs reused; fixed-layer correlations recorded alongside the winner |
-| `run.py`, `scripts/h10.py` (extended) | `run --stage score [--resume]`; `select --bootstrap N` | `score` dispatches through the shared stage machinery (events, exit codes, state hashes); a lazy `tokenizer_for(model_key)` factory supplies D5a counting; `--live` for `score`/`select` exits 2 (no live operations); `--bootstrap N` appends `selection_frequencies` to `selection.json` |
+| `run.py`, `scripts/h10.py` (extended) | `run --stage score [--resume]`; `select --bootstrap N` | `score` dispatches through the shared stage machinery (events, exit codes, state hashes); a lazy `tokenizer_for(model_key)` factory supplies D5a counting; `--live` for `score` switches fake adapters to the real D5a encoders (local weights, offline HF cache, no network calls), `select` has no live operations and exits 2; `--bootstrap N` appends `selection_frequencies` to `selection.json` |
 
 `matching.py` takes the pure planning helpers of `itersum.evaluation.windows` (`_chunk_spans`, `_dedup_provenance`, `_side_plan`, re-exposed as public `chunk_spans`/`dedup_provenance`/`side_plan` without behavior changes) and pairs them with a NumPy greedy matcher; adapter tensors are converted to FP32 NumPy rows once per chunk. The torch functions of `windows.py` stay byte-compatible and act as the H9 reference implementation; the model tests require the NumPy path to agree with them within 1e−4. Fake adapters return NumPy arrays.
 
@@ -70,7 +70,7 @@ python scripts/h10.py run --manifest runs/H10/pilot/manifest.json --stage score 
 python scripts/h10.py select --manifest runs/H10/main/manifest.json --language ru --task grounded_qa --bin long --bootstrap 2000
 ```
 
-Exit codes unchanged: 0 success, 2 invalid input or permissions, 3 budget/external failure, 4 integrity failure, 5 no eligible choice. Default offline; `--live` on `score`/`select` exits 2 before any work.
+Exit codes unchanged: 0 success, 2 invalid input or permissions, 3 budget/external failure, 4 integrity failure, 5 no eligible choice. Default offline; `--live` on `score` uses the real local D5a encoders (offline HF cache, no network), `--live` on `select` exits 2 before any work.
 
 ## Edge cases
 
