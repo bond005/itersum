@@ -908,3 +908,598 @@ def run_generate(
         )
     events.event("exit", **counts)
     return counts
+
+
+REVIEW_FIELDS = ("review_id", "item_id", "reviewer_id", "kind", "view", "order", "status")
+REVIEW_OPTIONAL = (
+    "score",
+    "coverage",
+    "support",
+    "choice",
+    "evidence",
+    "reason",
+    "request_id",
+)
+SPLIT_FIELDS_READ = ("group_id", "split", "reserved", "source_ids")
+TRANSLATE_INPUT_CAP = 4096
+TRANSLATE_RESERVE = 8192
+
+
+def _section_items(text_row: Mapping[str, Any]) -> list[dict[str, str]]:
+    """Разделы текста как {id,text} по полуоткрытым смещениям; без разделов —
+    один элемент с id ``0``."""
+    text = str(text_row["text"])
+    sections = text_row.get("sections")
+    items: list[dict[str, str]] = []
+    if isinstance(sections, list):
+        for section in sections:
+            if not isinstance(section, dict):
+                continue
+            start = int(section["start"])
+            end = int(section["end"])
+            items.append({"id": str(section["id"]), "text": text[start:end]})
+    if not items:
+        items = [{"id": "0", "text": text}]
+    return items
+
+
+def _split_paragraphs(
+    item: Mapping[str, str], tokenizer: Callable[[str], int], cap: int
+) -> list[dict[str, str]] | None:
+    """Разбить негабаритный элемент по границам абзацев; одиночный абзац
+    больше лимита — ``None`` (отказ)."""
+    if tokenizer(item["text"]) <= cap:
+        return [dict(item)]
+    parts = [part for part in item["text"].split("\n\n") if part.strip()]
+    if not parts:
+        parts = [item["text"]]
+    if any(tokenizer(part) > cap for part in parts):
+        return None
+    return [
+        {"id": f"{item['id']}#{index + 1}", "text": part}
+        for index, part in enumerate(parts)
+    ]
+
+
+def _render_translation_input(
+    system: str, items: Sequence[Mapping[str, str]]
+) -> str:
+    return system + "\n\n" + json.dumps(
+        [{"id": item["id"], "text": item["text"]} for item in items],
+        ensure_ascii=False,
+        separators=(",", ":"),
+    )
+
+
+def _parse_translation_output(output: str) -> list[dict[str, str]] | None:
+    """Разобрать JSON-массив {id,text}; невалидный формат — None."""
+    try:
+        items = json.loads(output)
+    except ValueError:
+        return None
+    if not isinstance(items, list):
+        return None
+    parsed: list[dict[str, str]] = []
+    for item in items:
+        if (
+            not isinstance(item, dict)
+            or not isinstance(item.get("id"), str)
+            or not isinstance(item.get("text"), str)
+            or not item["id"]
+            or not item["text"].strip()
+        ):
+            return None
+        parsed.append({"id": item["id"], "text": item["text"]})
+    return parsed
+
+
+def _translate_chunk(
+    *,
+    translator: Callable[[int, CallFingerprint, str], ProviderResult],
+    spec: Any,
+    system: str,
+    chunk: Sequence[dict[str, str]],
+    key: str,
+    run_id: str,
+    tokenizer: Callable[[str], int],
+    budget: Any,
+    attempts_log: Any,
+    sleeper: Callable[[float], None],
+) -> tuple[list[dict[str, str]] | None, str]:
+    """Перевести один сегмент; повторы D6a, проверка ID и список дефектов.
+
+    Возвращает (распарсенные элементы, причина провала или пустая строка).
+    """
+    base_rendered = _render_translation_input(system, chunk)
+    input_tokens = tokenizer(base_rendered)
+    expected = {item["id"] for item in chunk}
+    defects = ""
+
+    def call(
+        attempt: int,
+        _translator: Callable[[int, CallFingerprint, str], ProviderResult] = translator,
+        _spec: Any = spec,
+    ) -> ProviderResult:
+        nonlocal defects
+        if attempt == 0:
+            rendered = base_rendered
+        else:
+            rendered = system + "\n\n" + json.dumps(
+                {
+                    "items": [{"id": item["id"], "text": item["text"]} for item in chunk],
+                    "defects": defects,
+                },
+                ensure_ascii=False,
+                separators=(",", ":"),
+            )
+        fingerprint = CallFingerprint(
+            role="translator",
+            model=str(_spec.name),
+            revision=_spec.revision,
+            parameters=(
+                ("temperature", 0),
+                ("reasoning", "off"),
+            ),
+            view=None,
+            order=None,
+            limits=(input_tokens, TRANSLATE_RESERVE),
+            input_sha256=sha256_hex(rendered.encode("utf-8")),
+        )
+        request_id = canonical_sha256(
+            ["request", run_id, key, attempt, fingerprint.digest()]
+        )
+        try:
+            result = _translator(attempt, fingerprint, rendered)
+        except TransientFailure as exc:
+            attempts_log.attempt(
+                request_id=request_id,
+                key=key,
+                attempt=attempt,
+                finish_reason=exc.kind,
+                input_tokens=input_tokens,
+                output_tokens=0,
+                cost=0.0,
+                ok=False,
+            )
+            raise
+        usage = result.usage
+        cost = (
+            reservation_cost(
+                float(_spec.price_per_million),
+                usage.input_tokens,
+                usage.output_tokens,
+            )
+            if usage is not None
+            else reservation_cost(
+                float(_spec.price_per_million), input_tokens, TRANSLATE_RESERVE
+            )
+        )
+        attempts_log.attempt(
+            request_id=request_id,
+            key=key,
+            attempt=attempt,
+            finish_reason=result.finish_reason,
+            input_tokens=input_tokens,
+            output_tokens=usage.output_tokens if usage is not None else 0,
+            cost=cost,
+            ok=result.ok,
+        )
+        budget.settle(input_tokens, TRANSLATE_RESERVE, usage)
+        if not result.ok or not isinstance(result.output, str) or result.finish_reason == "length":
+            return ProviderResult(False, "malformed", None, None)
+        parsed = _parse_translation_output(result.output)
+        if parsed is None:
+            return ProviderResult(False, "malformed", None, None)
+        ids = [item["id"] for item in parsed]
+        missing = sorted(expected - set(ids))
+        duplicated = sorted({item_id for item_id in ids if ids.count(item_id) > 1})
+        extra = sorted(set(ids) - expected)
+        if missing or duplicated or extra:
+            defects = (
+                f"missing ids: {missing}; duplicated ids: {duplicated}; "
+                f"unexpected ids: {extra}"
+            )
+            return ProviderResult(False, "malformed", None, None)
+        return ProviderResult(True, "stop", parsed, usage)
+
+    def reserve_for(attempt: int) -> None:
+        budget.reserve(input_tokens, TRANSLATE_RESERVE * (2 if attempt else 1))
+
+    result = with_retries(call, sleep=sleeper, reserve=reserve_for)
+    if not result.ok:
+        return None, result.finish_reason
+    if not isinstance(result.output, list):
+        return None, "malformed"
+    return list(result.output), ""
+
+
+def run_translate(
+    tasks: Path,
+    texts: Path,
+    split: Path,
+    sources: Path,
+    run_root: Path,
+    *,
+    run_id: str,
+    providers: Mapping[str, Any],
+    every_nth: int = 10,
+    prompts: Mapping[str, Any],
+    tokenizer: Callable[[str], int],
+    budget: Any,
+    tokenizer_id: str = "tokens",
+    sleep: Callable[[float], None] | None = None,
+    clock: Callable[[], float] | None = None,
+) -> dict[str, int]:
+    """Этап translate: перевод изданий B с проверкой ID и списком дефектов.
+
+    Переводчику видна только исходная версия как JSON-массив ``{id,text}``;
+    целевая версия не показывается. Сегменты — по разделам, затем абзацам, до
+    4 096 токенов; одиночный негабаритный абзац отклоняется до вызовов.
+    Каждый ID обязан встретиться ровно один раз; ошибки дают один повтор со
+    списком дефектов, второй провал исключает задание из парного анализа.
+    На каждом ``every_nth``-м QID в порядке хешей перевод повторяется вторым
+    переводчиком. Внешним провайдерам запрещены источники без ``send_ok``.
+    """
+    from itersum.evaluation.h10.logs import AttemptLog
+
+    if not providers or "primary" not in providers:
+        raise InvalidInputError("translate requires a primary provider")
+    system_prompts = prompts.get("translator")
+    if not isinstance(system_prompts, dict):
+        raise InvalidInputError("prompts: missing translator section")
+    events = EventLog(run_root, run_id=run_id, stage="translate", clock=clock)
+    events.event("start")
+    attempts_log = AttemptLog(run_root, run_id=run_id, clock=clock)
+    task_rows = _read_rows(tasks, TASK_FIELDS, ())
+    if len({str(row["task_id"]) for row in task_rows}) != len(task_rows):
+        raise InvalidInputError(f"duplicate task_id in {tasks}")
+    text_rows = _read_rows(texts, TEXT_FIELDS, ())
+    by_text_id: dict[str, dict[str, Any]] = {}
+    for row in text_rows:
+        key = str(row["text_id"])
+        if key in by_text_id:
+            raise IntegrityError(f"duplicate text_id {key!r} in {texts}")
+        by_text_id[key] = row
+    split_rows = _read_rows(split, SPLIT_FIELDS_READ, ())
+    group_sources: dict[str, set[str]] = {}
+    for row in split_rows:
+        group = str(row["group_id"])
+        if group in group_sources:
+            raise IntegrityError(f"duplicate group_id {group!r} in {split}")
+        group_sources[group] = {str(s) for s in row["source_ids"]}
+    source_rows = _read_rows(sources, SOURCES_REQUIRED, SOURCES_OPTIONAL)
+    by_source_id: dict[str, dict[str, Any]] = {}
+    for row in source_rows:
+        key = str(row["source_id"])
+        if key in by_source_id:
+            raise IntegrityError(f"duplicate source_id {key!r} in {sources}")
+        by_source_id[key] = row
+    pairs_path = run_root / "pairs.jsonl"
+    existing_pairs: dict[str, dict[str, Any]] = {}
+    if pairs_path.exists():
+        for row in _read_rows(pairs_path, PAIR_FIELDS, PAIR_OPTIONAL):
+            existing_pairs[str(row["pair_id"])] = row
+    reviews_path = run_root / "reviews.jsonl"
+    existing_reviews: dict[str, dict[str, Any]] = {}
+    if reviews_path.exists():
+        for row in _read_rows(reviews_path, REVIEW_FIELDS, REVIEW_OPTIONAL):
+            existing_reviews[str(row["review_id"])] = row
+    existing_texts: dict[str, dict[str, Any]] = {}
+    run_texts_path = run_root / "texts.jsonl"
+    if run_texts_path.exists():
+        for row in _read_rows(run_texts_path, TEXT_FIELDS, ()):
+            existing_texts[str(row["text_id"])] = row
+    qids = sorted({str(row["qid"]) for row in source_rows if row.get("qid")})
+    nth_qids = {qids[index] for index in range(every_nth - 1, len(qids), every_nth)}
+    sleeper = sleep if sleep is not None else (lambda _delay: None)
+    counts = {
+        "rows_in": len(task_rows),
+        "rows_ok": 0,
+        "rows_excluded": 0,
+        "rows_failed": 0,
+        "rows_pending": 0,
+    }
+    pairs_out = [dict(row) for row in existing_pairs.values()]
+    reviews_out = [dict(row) for row in existing_reviews.values()]
+    for task in task_rows:
+        if task["track"] != "B":
+            counts["rows_excluded"] += 1
+            continue
+        if task["language"] not in ("en", "ru"):
+            raise InvalidInputError(f"task {task['task_id']!r}: language must be en or ru")
+        task_id = str(task["task_id"])
+        group = str(task["group_id"])
+        group_ids = group_sources.get(group)
+        if group_ids is None:
+            counts["rows_pending"] += 1
+            events.event("pending", item_id=task_id, reason="group missing from split")
+            continue
+        original = by_text_id.get(str(task["reference_id"]))
+        if (
+            original is None
+            or original["role"] != "reference"
+            or original["language"] != task["language"]
+        ):
+            counts["rows_pending"] += 1
+            pairs_out.append(
+                {
+                    "pair_id": _cell_pair_id(task_id, "primary", None),
+                    "task_id": task_id,
+                    "candidate_id": None,
+                    "origin": "primary",
+                    "variant": "translation",
+                    "bin_ref": task["target_bin"],
+                    "bin_cand": task["target_bin"],
+                    "status": "pending",
+                    "reason": "reference edition missing or language mismatch",
+                }
+            )
+            events.event("pending", item_id=task_id, reason="reference missing")
+            continue
+        edition_rows = [
+            row
+            for row in text_rows
+            if row["role"] == "source"
+            and row["language"] != task["language"]
+            and group_ids.intersection(str(s) for s in row["source_ids"])
+        ]
+        if len(edition_rows) != 1:
+            counts["rows_pending"] += 1
+            pairs_out.append(
+                {
+                    "pair_id": _cell_pair_id(task_id, "primary", None),
+                    "task_id": task_id,
+                    "candidate_id": None,
+                    "origin": "primary",
+                    "variant": "translation",
+                    "bin_ref": task["target_bin"],
+                    "bin_cand": task["target_bin"],
+                    "status": "pending",
+                    "reason": "translation source edition missing or ambiguous",
+                }
+            )
+            events.event("pending", item_id=task_id, reason="translation source missing")
+            continue
+        edition = edition_rows[0]
+        group_qids = sorted(
+            {
+                str(by_source_id[source]["qid"])
+                for source in group_ids
+                if source in by_source_id and by_source_id[source].get("qid")
+            }
+        )
+        qid = group_qids[0] if len(group_qids) == 1 else None
+        translators: list[tuple[str, Any]] = [("primary", providers["primary"])]
+        if qid is not None and qid in nth_qids and "second" in providers:
+            translators.append(("second", providers["second"]))
+        denied: dict[str, list[str]] = {}
+        for _name, translator in translators:
+            translator_spec = getattr(translator, "spec", None)
+            if translator_spec is None:
+                raise InvalidInputError(f"translator {_name!r} has no spec")
+            if translator_spec.provider not in LOCAL_PROVIDERS:
+                not_cleared = sorted(
+                    source
+                    for source in edition["source_ids"]
+                    if str(source) not in by_source_id
+                    or by_source_id[str(source)].get("send_ok") is not True
+                )
+                if not_cleared:
+                    denied[_name] = not_cleared
+        system = system_prompts.get(str(task["language"]))
+        if not isinstance(system, str):
+            raise InvalidInputError(
+                f"missing translator prompt for language {task['language']!r}"
+            )
+        items = _section_items(edition)
+        flat: list[dict[str, str]] = []
+        oversized = False
+        for item in items:
+            parts = _split_paragraphs(item, tokenizer, TRANSLATE_INPUT_CAP)
+            if parts is None:
+                oversized = True
+                break
+            flat.extend(parts)
+        if oversized:
+            for _name, translator in translators:
+                translator_spec = getattr(translator, "spec", None)
+                family = (
+                    translator_spec.family
+                    if translator_spec is not None
+                    else _name
+                )
+                pairs_out.append(
+                    {
+                        "pair_id": _cell_pair_id(task_id, family, None),
+                        "task_id": task_id,
+                        "candidate_id": None,
+                        "origin": family,
+                        "variant": "translation",
+                        "bin_ref": task["target_bin"],
+                        "bin_cand": task["target_bin"],
+                        "status": "failed",
+                        "reason": "oversized paragraph exceeds translation input cap",
+                    }
+                )
+            events.event("failed", item_id=task_id, reason="oversized paragraph")
+            counts["rows_failed"] += 1
+            continue
+        chunks: list[list[dict[str, str]]] = []
+        current: list[dict[str, str]] = []
+        for item in flat:
+            candidate = [*current, item]
+            if tokenizer(_render_translation_input(system, candidate)) <= TRANSLATE_INPUT_CAP:
+                current = candidate
+                continue
+            if current:
+                chunks.append(current)
+            if tokenizer(_render_translation_input(system, [item])) > TRANSLATE_INPUT_CAP:
+                oversized = True
+                break
+            current = [item]
+        if not oversized and current:
+            chunks.append(current)
+        if oversized:
+            events.event("failed", item_id=task_id, reason="oversized paragraph")
+            counts["rows_failed"] += 1
+            continue
+        task_failed = False
+        for _name, translator in translators:
+            translator_spec = getattr(translator, "spec", None)
+            assert translator_spec is not None
+            family = translator_spec.family
+            key = f"{task_id}:{family}"
+            if any(
+                pair["status"] == "ok"
+                and pair["task_id"] == task_id
+                and pair["origin"] == family
+                and pair["variant"] == "translation"
+                for pair in pairs_out
+            ):
+                continue
+            if _name in denied:
+                task_failed = True
+                pairs_out.append(
+                    {
+                        "pair_id": _cell_pair_id(task_id, family, None),
+                        "task_id": task_id,
+                        "candidate_id": None,
+                        "origin": family,
+                        "variant": "translation",
+                        "bin_ref": task["target_bin"],
+                        "bin_cand": task["target_bin"],
+                        "status": "failed",
+                        "reason": (
+                            "translation source not cleared for transmission: "
+                            + ", ".join(denied[_name])
+                        ),
+                    }
+                )
+                events.event("failed", item_id=key, reason="rights denied")
+                continue
+            collected: dict[str, str] = {}
+            chunk_failed = ""
+            for chunk_index, chunk in enumerate(chunks):
+                parsed, reason = _translate_chunk(
+                    translator=translator,
+                    spec=translator_spec,
+                    system=system,
+                    chunk=chunk,
+                    key=f"{key}:{chunk_index}",
+                    run_id=run_id,
+                    tokenizer=tokenizer,
+                    budget=budget,
+                    attempts_log=attempts_log,
+                    sleeper=sleeper,
+                )
+                if parsed is None:
+                    chunk_failed = reason
+                    break
+                for item in parsed:
+                    if item["id"] in collected:
+                        chunk_failed = "duplicated id across segments"
+                        break
+                    collected[item["id"]] = item["text"]
+                if chunk_failed:
+                    break
+            if chunk_failed:
+                task_failed = True
+                pair_id = _cell_pair_id(task_id, family, None)
+                pairs_out.append(
+                    {
+                        "pair_id": pair_id,
+                        "task_id": task_id,
+                        "candidate_id": None,
+                        "origin": family,
+                        "variant": "translation",
+                        "bin_ref": task["target_bin"],
+                        "bin_cand": task["target_bin"],
+                        "status": "failed",
+                        "reason": f"translation failed: {chunk_failed}",
+                    }
+                )
+                reviews_out.append(
+                    {
+                        "review_id": canonical_sha256(
+                            ["review", pair_id, "ids_exactness", "v1", "core", "RC"]
+                        ),
+                        "item_id": pair_id,
+                        "reviewer_id": "ids_exactness",
+                        "kind": "translation_check",
+                        "view": 0,
+                        "order": "RC",
+                        "status": "failed",
+                        "reason": chunk_failed,
+                    }
+                )
+                events.event("failed", item_id=key, reason=chunk_failed)
+                continue
+            ordered_ids = [item["id"] for item in flat]
+            joined = "\n\n".join(collected[item_id] for item_id in ordered_ids)
+            text_id = canonical_sha256(
+                [
+                    "text",
+                    "translation",
+                    sorted(str(s) for s in edition["source_ids"]),
+                    sha256_hex(joined.encode("utf-8")),
+                ]
+            )
+            translation_row: dict[str, Any] = {
+                "text_id": text_id,
+                "source_ids": sorted(str(s) for s in edition["source_ids"]),
+                "language": task["language"],
+                "role": "translation",
+                "text": joined,
+                "sha256": sha256_hex(joined.encode("utf-8")),
+                "sections": [],
+                "lengths": {tokenizer_id: tokenizer(joined)},
+            }
+            existing_texts[text_id] = translation_row
+            pair_id = _cell_pair_id(task_id, family, text_id)
+            pairs_out.append(
+                {
+                    "pair_id": pair_id,
+                    "task_id": task_id,
+                    "candidate_id": text_id,
+                    "origin": family,
+                    "variant": "translation",
+                    "bin_ref": task["target_bin"],
+                    "bin_cand": task["target_bin"],
+                    "status": "ok",
+                }
+            )
+            review_id = canonical_sha256(
+                ["review", text_id, "ids_exactness", "v1", "core", "RC"]
+            )
+            reviews_out.append(
+                {
+                    "review_id": review_id,
+                    "item_id": text_id,
+                    "reviewer_id": "ids_exactness",
+                    "kind": "translation_check",
+                    "view": 0,
+                    "order": "RC",
+                    "status": "ok",
+                    "reason": "pass",
+                }
+            )
+            events.event("item", item_id=key, status="ok")
+        if task_failed:
+            counts["rows_failed"] += 1
+        else:
+            counts["rows_ok"] += 1
+    pairs_out.sort(key=lambda row: str(row["pair_id"]))
+    if pairs_out:
+        _write_rows(pairs_path, pairs_out)
+    if reviews_out:
+        _write_rows(reviews_path, reviews_out)
+    merged_texts: dict[str, dict[str, Any]] = {
+        str(row["text_id"]): row for row in text_rows
+    }
+    merged_texts.update(existing_texts)
+    _write_rows(
+        run_texts_path,
+        [merged_texts[key] for key in sorted(merged_texts)],
+    )
+    events.event("exit", **counts)
+    return counts
