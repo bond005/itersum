@@ -36,6 +36,11 @@ def build_parser() -> argparse.ArgumentParser:
     mtrag.add_argument("--retrieved-utc", default="")
     mtrag.add_argument("--license", default="Apache-2.0")
     mtrag.add_argument("--attribution", default="IBM MTRAG (mt-rag-benchmark)")
+    mtrag.add_argument(
+        "--exclude-h9",
+        metavar="PATH",
+        help="H9 mtrag_tasks.csv: whole conversations to exclude (H10-corpus)",
+    )
     return parser
 
 
@@ -53,6 +58,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 retrieved_utc=args.retrieved_utc,
                 license=args.license,
                 attribution=args.attribution,
+                exclude_h9=Path(args.exclude_h9) if args.exclude_h9 else None,
             )
             write_register(Path(args.register), rows)
             print(

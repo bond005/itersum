@@ -95,18 +95,38 @@ def extract_mtrag(
     retrieved_utc: str,
     license: str = "Apache-2.0",
     attribution: str = "IBM MTRAG (mt-rag-benchmark)",
+    exclude_h9: Path | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, int]]:
     """Строки-кандидаты A из IBM MTRAG ``reference.jsonl`` (H10-corpus D4a).
 
     Допускаются только ``Answerability=["ANSWERABLE"]``, ровно один эталон и
     непустые свидетельства; ``instruction`` — текст последней реплики диалога.
-    Для каждой задачи в ``out_dir`` пишется файл-выгрузка (она же ``locator``);
-    строки несут права «по умолчанию запрещено».
+    Целиком исключаются диалоги из H9 ``mtrag_tasks.csv`` (``doc_id`` до
+    ``<::>``). Для каждой задачи в ``out_dir`` пишется файл-выгрузка (она же
+    ``locator``); строки несут права «по умолчанию запрещено».
     """
     try:
         lines = source.read_text(encoding="utf-8").splitlines()
     except OSError as exc:
         raise InvalidInputError(f"cannot read MTRAG source {source}: {exc}") from exc
+    h9_tasks: set[str] = set()
+    if exclude_h9 is not None:
+        try:
+            csv_lines = exclude_h9.read_text(encoding="utf-8").splitlines()
+        except OSError as exc:
+            raise InvalidInputError(f"cannot read H9 exclusions {exclude_h9}: {exc}") from exc
+        if csv_lines:
+            header = csv_lines[0].split(",")
+            try:
+                column = header.index("doc_id")
+            except ValueError as exc:
+                raise InvalidInputError(
+                    f"H9 exclusions {exclude_h9}: missing doc_id column"
+                ) from exc
+            for csv_line in csv_lines[1:]:
+                cells = csv_line.split(",")
+                if column < len(cells):
+                    h9_tasks.add(cells[column].split("<::>")[0])
     out_dir.mkdir(parents=True, exist_ok=True)
     rows: list[dict[str, Any]] = []
     skipped: dict[str, int] = {}
@@ -125,6 +145,9 @@ def extract_mtrag(
             skipped["duplicate_id"] = skipped.get("duplicate_id", 0) + 1
             continue
         seen.add(task_id)
+        if task_id.split("<::>")[0] in h9_tasks:
+            skipped["h9_excluded"] = skipped.get("h9_excluded", 0) + 1
+            continue
         answerability = raw.get("answerability", raw.get("Answerability"))
         targets = raw.get("targets")
         contexts = raw.get("contexts")

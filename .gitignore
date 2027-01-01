@@ -269,3 +269,6 @@ data/h9-holdout/gazeta-rows.json
 # H9 v3: raw pair texts include GovReport/Multi-News (research use only);
 # the manifest (pairs.meta.json) with hashes stays in Git.
 data/h9-v3/pairs.jsonl
+
+# H10 run roots stay outside version control (D4a)
+/runs/

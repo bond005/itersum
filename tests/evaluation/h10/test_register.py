@@ -205,3 +205,29 @@ def test_mtrag_two_targets_skipped(tmp_path: Path) -> None:
     )
     assert rows == []
     assert skipped == {"not_single_target": 1}
+
+
+def test_mtrag_excludes_h9_conversations(tmp_path: Path) -> None:
+    from itersum.evaluation.h10.register import extract_mtrag
+
+    h9 = tmp_path / "mtrag_tasks.csv"
+    h9.write_text(
+        "doc_id,split,answerability\n"
+        "conv1<::>2,holdout,ANSWERABLE\n"
+        "other<::>1,holdout,ANSWERABLE\n",
+        encoding="utf-8",
+    )
+    rows, skipped = extract_mtrag(
+        write_source(
+            tmp_path,
+            [mtrag_row("conv1<::>2"), mtrag_row("conv1<::>3"), mtrag_row("conv2<::>1")],
+        ),
+        tmp_path / "extracted",
+        revision="r",
+        reviewer="lead",
+        review_ref="r1",
+        retrieved_utc="2027-01-01T00:00:00Z",
+        exclude_h9=h9,
+    )
+    assert len(rows) == 1  # диалог conv1 исключён целиком
+    assert skipped == {"h9_excluded": 2}
