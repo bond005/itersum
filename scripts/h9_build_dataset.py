@@ -1,14 +1,8 @@
 #!/usr/bin/env python3
-"""H9-D5: собрать датасет подбора конфигурации BERTScore (parquet + карточка).
+"""H9-D5: build public BERTScore pairs / собрать открытые пары BERTScore.
 
-Читает артефакты прогонов: файлы пар (выборка/контрольная), разметку судей
-(GLM и Mistral) и строки анализа (F1 замороженных вариантов, длины GTE).
-Публикуемые тексты — только MIT-источники; строки с ограниченной лицензией
-(Multi-News, PAWS, QQP) попадают в конфиг ``restricted`` БЕЗ текстов.
-
-Выход: data/h9-dataset/bertscore-text-pairs/{ru,en,restricted}/*.parquet,
-checksums.sha256 и README.md (карточка, EN — README_ru.md дополняется
-отдельно). Запускать после финального анализа выборки и контрольной.
+Пары и оценки Mistral соединяются по ключу и хешам обоих текстов.
+Join Mistral ratings by pair ID and verify both texts before export.
 """
 
 from __future__ import annotations
@@ -16,14 +10,14 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 # doc_id → (источник, лицензия, публичный) — longest match first:
 # "enparan-" (PAWS) должно проверяться раньше "enpara-" (CoLA).
 _SOURCE_RULES: list[tuple[str, str, str, bool]] = [
-    ("gazeta-h", "IlyaGusev/gazeta", "MIT", True),
-    ("gazeta-", "IlyaGusev/gazeta", "MIT", True),
+    ("gazeta-", "IlyaGusev/gazeta", "personal non-commercial use", False),
     ("multinews-h", "alexfabbri/multi_news", "other (research use)", False),
     ("multinews-", "alexfabbri/multi_news", "other (research use)", False),
     ("ruparahn-", "merionum/ru_paraphraser (class=-1)", "MIT", True),
@@ -40,49 +34,6 @@ _SOURCE_RULES: list[tuple[str, str, str, bool]] = [
     ("quora-", "sentence-transformers/quora-duplicates (label=1)", "QQP terms", False),
 ]
 
-JUDGE_COLUMNS = (
-    "s",
-    "f",
-    "h",
-    "n_questions",
-    "n_claims",
-    "status",
-    "reason",
-    "settings_hash",
-)
-SCHEMA_COLUMNS = [
-    "doc_id",
-    "lang",
-    "split",
-    "source_dataset",
-    "license",
-    "cand_id",
-    "generator",
-    "document",
-    "reference",
-    "candidate",
-    "doc_sha256",
-    "ref_sha256",
-    "cand_sha256",
-    "s",
-    "f",
-    "h",
-    "s_mistral",
-    "f_mistral",
-    "h_mistral",
-    "n_questions",
-    "n_claims",
-    "status",
-    "reason",
-    "settings_hash",
-    "gte_cand_tokens",
-    "gte_ref_tokens",
-    "bucket",
-    "f1_legacy",
-    "f1_gte512_L",
-    "f1_gte8192_L",
-]
-
 
 def sha256_text(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
@@ -97,113 +48,20 @@ def source_of(doc_id: str) -> tuple[str, str, bool] | None:
 
 def load_jsonl(path: Path) -> list[dict[str, Any]]:
     return [
-        json.loads(line)
-        for line in path.read_text(encoding="utf-8").splitlines()
-        if line.strip()
+        json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()
     ]
 
 
-def load_labels(workdir: Path, judge: str) -> dict[tuple[str, str], dict[str, Any]]:
-    """Метки судьи по (doc_id, cand_id); пропуски по статусу сохраняются."""
-    result: dict[tuple[str, str], dict[str, Any]] = {}
-    direct = workdir / f"labels-{judge}.jsonl"
-    paths = [direct] if direct.exists() else sorted(workdir.glob(f"labels-{judge}-w*.jsonl"))
-    for path in paths:
-        for row in load_jsonl(path):
-            result[(row["doc_id"], row["cand_id"])] = row
-    return result
-
-
-def load_f1(analysis_dir: Path) -> dict[tuple[str, str], dict[str, Any]]:
-    """F1 замороженных вариантов по (doc_id, cand_id) из analysis-rows."""
-    result: dict[tuple[str, str], dict[str, Any]] = {}
-    path = analysis_dir / "analysis-rows.jsonl"
-    if not path.exists():
-        return result
-    for row in load_jsonl(path):
-        key = (row["doc_id"], row["cand_id"])
-        entry = result.setdefault(key, {})
-        if row["variant"] == "legacy" and row["layer"] is None:
-            entry["f1_legacy"] = float(row["f1_raw"])
-        elif row["variant"] == "gte-512" and row["layer"] == FROZEN_LAYER:
-            entry["f1_gte512_L"] = float(row["f1_raw"])
-        elif row["variant"] == "gte-8192" and row["layer"] == FROZEN_LAYER:
-            entry["f1_gte8192_L"] = float(row["f1_raw"])
-        entry["bucket"] = row.get("bucket", "")
-        entry["max_side"] = row.get("max_side")
-    return result
-
-
-FROZEN_LAYER = 1  # H9-D3: общий слой, зафиксированный до контрольной выборки
-
-
-def collect_rows(
-    pairs_files: list[Path],
-    label_sets: dict[str, dict[tuple[str, str], dict[str, Any]]],
-    f1_sets: dict[Path, dict[tuple[str, str], dict[str, float]]],
-) -> list[dict[str, Any]]:
-    rows: list[dict[str, Any]] = []
-    dropped = 0
-    seen: set[tuple[str, str, str]] = set()
-    for pairs_file in pairs_files:
-        split = "selection" if "selection" in str(pairs_file) else "holdout"
-        analysis_key = pairs_file.parent.parent / (
-            "h9-selection" if split == "selection" else "h9-holdout"
-        )
-        f1_lookup = f1_sets.get(analysis_key, {})
+def collect_rows(pairs_files: dict[str, Path]) -> list[dict[str, Any]]:
+    """Select open sources / отобрать пары из разрешённых источников."""
+    rows = []
+    for split, pairs_file in pairs_files.items():
         for pair in load_jsonl(pairs_file):
-            doc_id = pair["doc_id"]
-            cand_id = pair["cand_id"]
-            if (split, doc_id, cand_id) in seen:
-                continue
-            seen.add((split, doc_id, cand_id))
-            source = source_of(doc_id)
+            source = source_of(pair["doc_id"])
             if source is None:
-                raise ValueError(f"no source rule for doc_id {doc_id!r}")
-            source_dataset, license_name, public = source
-            if not public:
-                dropped += 1
-                continue
-            key = (doc_id, cand_id)
-            glm = label_sets["glm"].get(key, {})
-            mistral = label_sets["mistral"].get(key, {})
-            f1 = f1_lookup.get(key, {})
-            rows.append(
-                {
-                    "doc_id": doc_id,
-                    "lang": pair["lang"],
-                    "split": split,
-                    "source_dataset": source_dataset,
-                    "license": license_name,
-                    "cand_id": cand_id,
-                    "generator": pair.get("system", cand_id),
-                    "document": pair["document"],
-                    "reference": pair["reference"],
-                    "candidate": pair["candidate"],
-                    "doc_sha256": pair["doc_sha256"],
-                    "ref_sha256": pair["ref_sha256"],
-                    "cand_sha256": pair["cand_sha256"],
-                    "s": glm.get("s"),
-                    "f": glm.get("f"),
-                    "h": glm.get("h"),
-                    "s_mistral": mistral.get("s"),
-                    "f_mistral": mistral.get("f"),
-                    "h_mistral": mistral.get("h"),
-                    "n_questions": glm.get("n_questions"),
-                    "n_claims": glm.get("n_claims"),
-                    "status": glm.get("status"),
-                    "reason": glm.get("reason"),
-                    "settings_hash": glm.get("settings_hash"),
-                    "gte_cand_tokens": None,
-                    "gte_ref_tokens": None,
-                    "bucket": f1.get("bucket", ""),
-                    "f1_legacy": f1.get("f1_legacy"),
-                    "f1_gte512_L": f1.get("f1_gte512_L"),
-                    "f1_gte8192_L": f1.get("f1_gte8192_L"),
-                }
-            )
-    if dropped:
-        print(f"dropped {dropped} non-MIT rows (not in the release)")
+                raise ValueError(f"no source rule for doc_id {pair['doc_id']!r}")
+            if source[2]:
+                rows.append({**pair, "split": split})
     return rows
 
 
@@ -214,36 +72,11 @@ def write_dataset(rows: list[dict[str, Any]], output_dir: Path) -> None:
     output_dir.mkdir(parents=True, exist_ok=True)
     schema = pa.schema(
         [
-            ("doc_id", pa.string()),
-            ("lang", pa.string()),
-            ("split", pa.string()),
-            ("source_dataset", pa.string()),
-            ("license", pa.string()),
-            ("cand_id", pa.string()),
-            ("generator", pa.string()),
-            ("document", pa.string()),
             ("reference", pa.string()),
             ("candidate", pa.string()),
-            ("doc_sha256", pa.string()),
-            ("ref_sha256", pa.string()),
-            ("cand_sha256", pa.string()),
-            ("s", pa.float64()),
-            ("f", pa.float64()),
-            ("h", pa.float64()),
-            ("s_mistral", pa.float64()),
-            ("f_mistral", pa.float64()),
-            ("h_mistral", pa.float64()),
-            ("n_questions", pa.int64()),
-            ("n_claims", pa.int64()),
-            ("status", pa.string()),
-            ("reason", pa.string()),
-            ("settings_hash", pa.string()),
-            ("gte_cand_tokens", pa.int64()),
-            ("gte_ref_tokens", pa.int64()),
-            ("bucket", pa.string()),
-            ("f1_legacy", pa.float64()),
-            ("f1_gte512_L", pa.float64()),
-            ("f1_gte8192_L", pa.float64()),
+            ("q_mistral", pa.float64()),
+            ("doc_id", pa.string()),
+            ("cand_id", pa.string()),
         ]
     )
     checksums: list[str] = []
@@ -251,7 +84,10 @@ def write_dataset(rows: list[dict[str, Any]], output_dir: Path) -> None:
     for row in rows:
         groups.setdefault((row["lang"], row["split"]), []).append(row)
     for (lang, split), group in sorted(groups.items()):
-        table = pa.Table.from_pylist(group, schema=schema)
+        fields = schema
+        if lang.endswith("_long") and "quality" in group[0]:
+            fields = pa.schema([*schema, ("q_glm", pa.float64()), ("quality", pa.float64())])
+        table = pa.Table.from_pylist(group, schema=fields)
         path = output_dir / lang / f"{split}-00000-of-00001.parquet"
         path.parent.mkdir(parents=True, exist_ok=True)
         pq.write_table(table, path)
@@ -262,43 +98,70 @@ def write_dataset(rows: list[dict[str, Any]], output_dir: Path) -> None:
     (output_dir / "checksums.sha256").write_text("\n".join(checksums) + "\n")
 
 
+def attach_scores(rows: list[dict[str, Any]], path: Path) -> None:
+    """Join frozen scores by verified pair / добавить оценки после проверки текстов."""
+    scores = {(r["doc_id"], r["cand_id"]): r for r in load_jsonl(path)}
+    for row in rows:
+        key = row["doc_id"], row["cand_id"]
+        score = scores[key]
+        if score["ref_sha256"] != sha256_text(row["reference"]) or score[
+            "cand_sha256"
+        ] != sha256_text(row["candidate"]):
+            raise ValueError(f"score hash mismatch for {key}")
+        row["q_mistral"] = score["q_mistral"]
+
+
+def check_long_pair(row: dict[str, Any], count: Callable[[str], int]) -> None:
+    """Check both lengths / проверить длину обеих сторон."""
+    for field in ("reference", "candidate"):
+        if not 600 <= count(row[field]) <= 8192:
+            raise ValueError(f"invalid length for {row['doc_id']} {field}")
+
+
+def align_mtrag(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Keep translations together / Сохранить разбиение для переводов."""
+    languages: dict[tuple[str, str], set[str]] = {}
+    splits: dict[str, str] = {}
+    for row in rows:
+        doc = row["doc_id"]
+        conversation = doc.split("<::>")[0]
+        if splits.setdefault(conversation, row["split"]) != row["split"]:
+            raise ValueError(f"conversation alignment failed: {doc}")
+        languages.setdefault((doc, row["cand_id"]), set()).add(row["lang"])
+    if len(rows) != 2 * len(languages) or any(v != {"ru", "en"} for v in languages.values()):
+        raise ValueError("translation alignment failed")
+    return [{**r, "lang": r["lang"] + "_mtrag"} for r in rows]
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--selection-pairs", default="data/h9-selection/pairs.jsonl")
     parser.add_argument("--holdout-pairs", default="data/h9-holdout/pairs.jsonl")
-    parser.add_argument("--selection-workdir", default="reports/h9-selection")
-    parser.add_argument("--holdout-workdir", default="reports/h9-holdout")
     parser.add_argument("--output", default="data/h9-dataset/bertscore-text-pairs")
+    parser.add_argument("--scores", default="data/h9-public-scores.jsonl")
+    parser.add_argument("--long-pairs", default="data/h9-long-public.jsonl")
+    parser.add_argument("--mtrag", default="data/h9-mtrag-public.jsonl")
     args = parser.parse_args()
 
-    label_sets = {
-        "glm": {
-            **load_labels(Path(args.selection_workdir), "glm-sel"),
-            **load_labels(Path(args.holdout_workdir), "glm-holdout"),
-        },
-        "mistral": load_labels(Path(args.holdout_workdir), "mistral"),
-    }
-    f1_sets = {
-        Path(args.selection_workdir): load_f1(Path(args.selection_workdir)),
-        Path(args.holdout_workdir): load_f1(Path(args.holdout_workdir)),
-    }
     rows = collect_rows(
-        [Path(args.selection_pairs), Path(args.holdout_pairs)],
-        label_sets,
-        f1_sets,
+        {"selection": Path(args.selection_pairs), "holdout": Path(args.holdout_pairs)}
     )
-    if not rows:
-        raise SystemExit("no rows collected — run the analyses first")
+    attach_scores(rows, Path(args.scores))
+    if len(rows) != 600:
+        raise SystemExit(f"expected 600 pairs, got {len(rows)}")
+    from transformers import AutoTokenizer
 
-    # Длины сторон GTE (со спецтокенами, без усечения) — ленивый [eval]-энкодер.
-    from itersum.evaluation.gte import load_gte_encoder
-    from itersum.evaluation.windows import safe_token_count
-
-    encoder = load_gte_encoder(layer=FROZEN_LAYER)
-    for row in rows:
-        row["gte_cand_tokens"] = safe_token_count(encoder.tokenizer, row["candidate"] or "")
-        row["gte_ref_tokens"] = safe_token_count(encoder.tokenizer, row["reference"] or "")
-
+    tokenizer = AutoTokenizer.from_pretrained(
+        "Alibaba-NLP/gte-multilingual-base",
+        revision="9bbca17d9273fd0d03d5725c7a4b0f6b45142062",
+        trust_remote_code=False,
+    )
+    long_rows = load_jsonl(Path(args.long_pairs))
+    for row in long_rows:
+        check_long_pair(row, lambda text: len(tokenizer.encode(text)))
+        row["lang"] += "_long"
+    rows.extend(long_rows)
+    rows.extend(align_mtrag(load_jsonl(Path(args.mtrag))))
     write_dataset(rows, Path(args.output))
     print(f"total rows: {len(rows)}")
 

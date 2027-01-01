@@ -1,5 +1,5 @@
 """H9-D5: тесты сборщика и валидатора датасета подбора конфигурации —
-права по строкам, хеши, схема, restricted без текстов (офлайн)."""
+источники, хеши и схема (офлайн)."""
 
 from __future__ import annotations
 
@@ -31,8 +31,8 @@ validate = _VALIDATE.validate  # type: ignore[attr-defined]
 
 
 def test_source_rules() -> None:
-    assert source_of("gazeta-19") == ("IlyaGusev/gazeta", "MIT", True)
-    assert source_of("gazeta-h1999") == ("IlyaGusev/gazeta", "MIT", True)
+    assert source_of("gazeta-19")[2] is False
+    assert source_of("gazeta-h1999")[2] is False
     assert source_of("multinews-1")[2] is False  # restricted
     assert source_of("multinews-h184")[2] is False
     assert source_of("enpara-3")[2] is True  # CoLA — MIT
@@ -41,6 +41,30 @@ def test_source_rules() -> None:
     assert source_of("quora-9")[2] is False  # QQP — restricted
     assert source_of("quorahn-4")[2] is False
     assert source_of("unknown-doc") is None
+
+
+def test_release_scores(tmp_path: Path) -> None:
+    pair = _pair("rupara-0", "para")
+    scores = tmp_path / "scores.jsonl"
+    scores.write_text(json.dumps({**pair, "q_mistral": 0.9, "f1_bge24": 0.78}))
+    row = dict(pair)
+    _BUILD.attach_scores([row], scores)
+    assert row["q_mistral"] == 0.9
+    with pytest.raises(ValueError, match="mismatch"):
+        _BUILD.attach_scores([_pair("rupara-0", "para", "different")], scores)
+
+
+def test_public_projection(tmp_path: Path) -> None:
+    import pyarrow.parquet as pq
+
+    row = dict(_pair("rupara-0", "para"), q_mistral=0.0, split="selection")
+    write_dataset([row], tmp_path)
+    table = pq.read_table(next(tmp_path.glob("ru/*.parquet")))
+    assert table.column_names == ["reference", "candidate", "q_mistral", "doc_id", "cand_id"]
+    assert validate(tmp_path) == []
+    for invalid in [None, -0.1, 1.1, float("nan"), 0.43]:
+        write_dataset([{**row, "q_mistral": invalid}], tmp_path)
+        assert any("q_mistral" in error for error in validate(tmp_path))
 
 
 # -- сборка строк -------------------------------------------------------------
@@ -61,162 +85,106 @@ def _pair(doc_id: str, cand_id: str, text: str = "some text") -> dict[str, objec
     }
 
 
-def _label(s: float | None, f: float | None, h: float | None) -> dict[str, object]:
-    return {
-        "status": "ok" if h is not None else "missing",
-        "s": s,
-        "f": f,
-        "h": h,
-        "n_questions": 2,
-        "n_claims": 2,
-        "reason": None if h is not None else "no verifiable claims",
-        "settings_hash": "abc123",
-    }
-
-
-def _f1(f1: float) -> dict[str, object]:
-    return {
-        "f1_legacy": f1,
-        "f1_gte512_L": f1,
-        "f1_gte8192_L": f1,
-        "bucket": "<=512",
-        "max_side": 12,
-    }
-
-
-def test_collect_rows_joins_and_splits(tmp_path: Path) -> None:
-    selection = tmp_path / "h9-selection" / "pairs.jsonl"
-    selection.parent.mkdir(parents=True)
-    selection.write_text(
-        json.dumps(_pair("gazeta-19", "r"), ensure_ascii=False) + "\n"
-        + json.dumps(_pair("multinews-1", "r"), ensure_ascii=False) + "\n",
-        encoding="utf-8",
-    )
-    holdout = tmp_path / "h9-holdout" / "pairs.jsonl"
-    holdout.parent.mkdir(parents=True)
-    holdout.write_text(
-        json.dumps(_pair("enpara-2", "para"), ensure_ascii=False) + "\n",
-        encoding="utf-8",
-    )
-    rows = collect_rows(
-        [selection, holdout],
-        {
-            "glm": {
-                ("gazeta-19", "r"): _label(1.0, 1.0, 1.0),
-                ("multinews-1", "r"): _label(0.5, 0.5, 0.5),
-            },
-            "mistral": {("enpara-2", "para"): _label(0.5, 1.0, 2 / 3)},
-        },
-        {},
-    )
-    # multinews-строки исключаются из релиза (не-MIT) — остаются 2 строки
-    assert len(rows) == 2
-    gazeta = next(row for row in rows if row["doc_id"] == "gazeta-19")
-    assert gazeta["split"] == "selection"
-    assert gazeta["h"] == 1.0 and gazeta["s_mistral"] is None
-    assert all(row["doc_id"] != "multinews-1" for row in rows)
-    enpara = next(row for row in rows if row["doc_id"] == "enpara-2")
-    assert enpara["split"] == "holdout"
-    assert enpara["h_mistral"] == pytest.approx(2 / 3)
-
-
-def test_collect_rows_rejects_unknown_doc(tmp_path: Path) -> None:
-    selection = tmp_path / "h9-selection" / "pairs.jsonl"
-    selection.parent.mkdir(parents=True)
-    selection.write_text(
-        json.dumps(_pair("unknown-doc", "r"), ensure_ascii=False) + "\n",
-        encoding="utf-8",
-    )
+def test_collect_rows_excludes_restricted(tmp_path: Path) -> None:
+    pairs = tmp_path / "pairs.jsonl"
+    ids = ["gazeta-19", "multinews-1", "quora-1", "enparan-1", "rupara-0"]
+    pairs.write_text("".join(json.dumps(_pair(doc, "para")) + "\n" for doc in ids))
+    rows = collect_rows({"selection": pairs})
+    assert [(r["doc_id"], r["split"]) for r in rows] == [("rupara-0", "selection")]
+    pairs.write_text(json.dumps(_pair("unknown", "para")))
     with pytest.raises(ValueError, match="no source rule"):
-        collect_rows([selection], {"glm": {}, "mistral": {}}, {})
+        collect_rows({"selection": pairs})
 
 
-# -- write + validate roundtrip -------------------------------------------------
-
-
-def test_write_and_validate_roundtrip(tmp_path: Path) -> None:
-    # ручная сборка: одна публичная и одна restricted-строка
-    pairs = tmp_path / "h9-selection" / "pairs.jsonl"
-    pairs.parent.mkdir(parents=True)
-    pairs.write_text(
-        json.dumps(_pair("gazeta-19", "r", "Книга на столе."), ensure_ascii=False) + "\n"
-        + json.dumps(_pair("multinews-1", "r", "A book on the table."), ensure_ascii=False)
-        + "\n",
-        encoding="utf-8",
+def test_reject_bad_export(tmp_path: Path) -> None:
+    row = dict(_pair("rupara-0", "para"), split="selection", q_mistral=1.0)
+    write_dataset(
+        [
+            row,
+            row,
+            {**row, "doc_id": "gazeta-19", "candidate": ""},
+            {**row, "doc_id": "ruparah-0", "split": "holdout"},
+        ],
+        tmp_path,
     )
-    rows = collect_rows(
-        [pairs],
-        {"glm": {}, "mistral": {}},
-        {(tmp_path / "h9-selection"): {}},
-    )
-    output = tmp_path / "dataset"
-    write_dataset(rows, output)
-    assert validate(output) == []
+    (tmp_path / "checksums.sha256").write_text("")
+    errors = validate(tmp_path)
+    for expected in ("source", "duplicate", "empty", "shared", "checksum"):
+        assert any(expected in error for error in errors)
 
 
-def test_non_mit_rows_excluded_from_build(tmp_path: Path) -> None:
-    """Строки Multi-News/PAWS/QQP не попадают в релиз вообще (решение владельца)."""
-    pairs = tmp_path / "h9-selection" / "pairs.jsonl"
-    pairs.parent.mkdir(parents=True)
-    pairs.write_text(
-        json.dumps(_pair("multinews-1", "r", "A book on the table."), ensure_ascii=False)
-        + "\n"
-        + json.dumps(_pair("quora-1", "para", "How do I read comments?"), ensure_ascii=False)
-        + "\n"
-        + json.dumps(_pair("gazeta-19", "r", "Книга на столе."), ensure_ascii=False)
-        + "\n",
-        encoding="utf-8",
-    )
-    rows = collect_rows(
-        [pairs], {"glm": {}, "mistral": {}}, {(tmp_path / "h9-selection"): {}}
-    )
-    assert [row["doc_id"] for row in rows] == ["gazeta-19"]
-    output = tmp_path / "dataset"
-    write_dataset(rows, output)
-    assert not (output / "restricted").exists()
-    assert validate(output) == []
+def test_long_pairs(tmp_path: Path) -> None:
+    row = dict(_pair("long-en00", "rewrite"), lang="en_long", split="selection", q_mistral=0.8)
+    write_dataset([row], tmp_path)
+    assert validate(tmp_path) == []
+    for field in ("reference", "candidate"):
+        with pytest.raises(ValueError, match="length"):
+            _BUILD.check_long_pair({**row, field: "short"}, lambda x: 599 if x == "short" else 600)
+    _BUILD.check_long_pair(row, lambda x: 8192)
+    row.update(q_glm=0.5, quality=0.65)
+    write_dataset([row], tmp_path)
+    assert validate(tmp_path) == []
+    row["quality"] = 0.8
+    write_dataset([row], tmp_path)
+    assert any("quality" in e for e in validate(tmp_path))
 
 
-def test_validate_catches_hash_mismatch(tmp_path: Path) -> None:
-    pairs = tmp_path / "h9-selection" / "pairs.jsonl"
-    pairs.parent.mkdir(parents=True)
-    pairs.write_text(
-        json.dumps(_pair("gazeta-19", "r", "Книга на столе."), ensure_ascii=False) + "\n",
-        encoding="utf-8",
-    )
-    rows = collect_rows(
-        [pairs], {"glm": {}, "mistral": {}}, {(tmp_path / "h9-selection"): {}}
-    )
-    output = tmp_path / "dataset"
-    write_dataset(rows, output)
-    import pandas as pd  # type: ignore[import-untyped]
+def test_mtrag_alignment(tmp_path: Path) -> None:
+    row = dict(_pair("a" * 32 + "<::>1", "qwen3-8b"), lang="en", split="selection", q_mistral=0.5)
+    translated = {**row, "lang": "ru", "candidate": "Ответ", "reference": "Эталон"}
+    with pytest.raises(ValueError, match="alignment"):
+        _BUILD.align_mtrag([row])
+    with pytest.raises(ValueError, match="alignment"):
+        _BUILD.align_mtrag([row, {**translated, "split": "holdout"}])
+    write_dataset(_BUILD.align_mtrag([row, translated]), tmp_path)
+    assert validate(tmp_path) == []
+    assert len(list(tmp_path.glob("*_mtrag/*.parquet"))) == 2
+    group = [
+        {**x, "cand_id": name}
+        for x in [row, translated]
+        for name in ("qwen3-8b", "meno-lite-0.1-IQ3_M", "gemma-4-E4B-it-Q3_K_M")
+    ]
+    write_dataset(_BUILD.align_mtrag(group), tmp_path)
+    assert validate(tmp_path) == []
+    with pytest.raises(ValueError, match="alignment"):
+        _BUILD.align_mtrag(group[:-1])
 
-    parquet = output / "ru" / "selection-00000-of-00001.parquet"
-    frame = pd.read_parquet(parquet)
-    frame["candidate"] = "другой текст"
-    frame.to_parquet(parquet, index=False)
-    errors = validate(output)
-    assert any("hash mismatch" in error for error in errors)
+
+def test_mtrag_repeated_refusal_is_not_reference_leakage(tmp_path: Path) -> None:
+    row = dict(
+        _pair("a" * 32 + "<::>1", "qwen3-8b"),
+        lang="en_mtrag",
+        split="selection",
+        q_mistral=0.5,
+        candidate="I do not know.",
+    )
+    other = {**row, "split": "holdout", "doc_id": "b" * 32 + "<::>1", "reference": "other"}
+    write_dataset([row, other], tmp_path)
+    assert validate(tmp_path) == []
+    write_dataset([row, {**other, "reference": row["reference"]}], tmp_path)
+    assert any("shared" in e for e in validate(tmp_path))
 
 
-def test_validate_rejects_duplicates(tmp_path: Path) -> None:
-    pairs = tmp_path / "h9-selection" / "pairs.jsonl"
-    pairs.parent.mkdir(parents=True)
-    pairs.write_text(
-        json.dumps(_pair("gazeta-19", "r"), ensure_ascii=False) + "\n",
-        encoding="utf-8",
-    )
-    rows = collect_rows(
-        [pairs], {"glm": {}, "mistral": {}}, {(tmp_path / "h9-selection"): {}}
-    )
-    output = tmp_path / "dataset"
-    write_dataset(rows, output)
-    # дописать дубль в тот же parquet вручную
+def test_public_release():
     import pandas as pd
 
-    parquet = output / "ru" / "selection-00000-of-00001.parquet"
-    frame = pd.read_parquet(parquet)
-    frame = pd.concat([frame, frame], ignore_index=True)
-    frame.to_parquet(parquet, index=False)
-    errors = validate(output)
-    assert any("duplicate row" in error for error in errors)
+    folder = Path("data/h9-dataset/bertscore-text-pairs")
+    assert validate(folder) == []
+    for config, sizes in {
+        "en": (120, 120),
+        "ru": (180, 180),
+        "en_long": (72, 96),
+        "ru_long": (72, 96),
+        "en_mtrag": (279, 144),
+        "ru_mtrag": (279, 144),
+    }.items():
+        seen = set()
+        for split, size in zip(("selection", "holdout"), sizes, strict=True):
+            rows = pd.read_parquet(next((folder / config).glob(split + "-*.parquet")))
+            assert len(rows) == size and not rows.isna().any().any()
+            groups = set(rows.doc_id.str.split("<::>").str[0])
+            assert seen.isdisjoint(groups)
+            seen.update(groups)
+            if config.endswith(("_long", "_mtrag")):
+                assert rows.groupby("doc_id").candidate.nunique().eq(3).all()
+                assert rows.groupby("doc_id").reference.nunique().eq(1).all()

@@ -1,0 +1,113 @@
+doc_id,question
+long-en00,Why do leaves change color in autumn?
+long-en01,How does an electric train recover energy during braking?
+long-en02,How do historians date a manuscript?
+long-en03,Why does bread rise and then form a crust?
+long-en04,How do telescopes detect planets around other stars?
+long-en05,How can cities keep streets cool during heat waves?
+long-en06,How do musical instruments produce different timbres?
+long-en07,How does a river build a delta?
+long-en08,How do weather forecasts express uncertainty?
+long-en09,How do museums preserve old photographs?
+long-en10,How do ships pass through canal locks?
+long-en11,How do bees communicate the location of flowers?
+long-en12,How does a heat pump warm a house in winter?
+long-en13,Why are different map projections useful?
+long-en14,How do athletes adapt to high altitude?
+long-en15,How does a film editor create a sense of continuity?
+long-en16,How does the Moon influence ocean tides?
+long-en17,How do scientists reconstruct past climates from ice cores?
+long-en18,Why do cities develop traffic jams without accidents?
+long-en19,How does a piano tuner adjust a piano?
+long-en20,How do mountain ranges affect rainfall?
+long-en21,How do public libraries organize their collections?
+long-en22,How do noise-cancelling headphones work?
+long-en23,How does a wetland reduce flooding?
+long-ru00,Почему зимой на окнах появляются узоры изо льда?
+long-ru01,Как устроена работа маяка и как моряки используют его сигналы?
+long-ru02,Как археологи определяют возраст древнего поселения?
+long-ru03,Почему при обжиге меняются свойства глины?
+long-ru04,Как астрономы определяют расстояния до звёзд?
+long-ru05,Как спроектировать городской парк для разных групп жителей?
+long-ru06,Как возникает эхо и от чего зависит акустика зала?
+long-ru07,Как образуются пещеры в известняке?
+long-ru08,Почему прогнозы погоды в горах особенно сложны?
+long-ru09,"Как реставрируют картины, написанные маслом?"
+long-ru10,Как работает шлюзовая система космической станции?
+long-ru11,Как ориентируются перелётные птицы?
+long-ru12,Как работает солнечная электростанция в пасмурную погоду?
+long-ru13,Как картографы передают рельеф местности на бумаге?
+long-ru14,Как организуют подготовку к лыжному марафону?
+long-ru15,Как художник создаёт иллюзию глубины на плоскости?
+long-ru16,Как возникают полярные сияния?
+long-ru17,Как годичные кольца деревьев помогают изучать прошлое?
+long-ru18,Как планируют расписание поездов на однопутной дороге?
+long-ru19,Как скрипичный мастер подбирает древесину для инструмента?
+long-ru20,Как меняется течение реки от истока до устья?
+long-ru21,Как организуют работу архива исторических документов?
+long-ru22,Как передаётся звук по оптическому волокну?
+long-ru23,Как восстанавливают лес после пожара?
+long-en24,How does a mechanical clock keep time?
+long-en25,Why do coastal dunes move?
+long-en26,How do engineers design earthquake-resistant bridges?
+long-en27,What determines the color of a gemstone?
+long-en28,How does public transport ticket pricing affect ridership?
+long-en29,How does a library digitize rare books?
+long-en30,Why are there several kinds of clouds?
+long-en31,How do designers make buildings accessible to wheelchair users?
+long-en32,How does a textile mill turn cotton into cloth?
+long-en33,How do ocean currents redistribute heat?
+long-en34,How does an orchestra prepare for a premiere?
+long-en35,How do scientists measure the age of rocks?
+long-en36,How do wind turbines adjust to changing winds?
+long-en37,Why do languages develop different regional dialects?
+long-en38,How does a camera focus on a moving object?
+long-en39,How do engineers manage sediment in a reservoir?
+long-en40,How is recycled paper manufactured?
+long-en41,Why are some deserts cold?
+long-en42,How do surveyors determine property boundaries?
+long-en43,How does an induction cooktop heat a pan?
+long-en44,How do writers adapt a novel for the stage?
+long-en45,How do salt marshes respond to sea level rise?
+long-en46,How do railways cope with thermal expansion?
+long-en47,How does animation create the impression of weight?
+long-en48,How do supermarkets forecast demand for fresh produce?
+long-en49,What causes a solar eclipse and how is its path predicted?
+long-en50,What makes a concert hall suitable for speech as well as music?
+long-en51,How is an urban cycling network planned?
+long-en52,How do ships navigate through pack ice?
+long-en53,How are stained glass windows made?
+long-en54,Why do rivers sometimes change course abruptly?
+long-en55,How do observatories compensate for atmospheric turbulence?
+long-ru24,Как устроен механический ткацкий станок?
+long-ru25,Как формируется береговая линия озера?
+long-ru26,Как находят места для строительства тоннелей в горах?
+long-ru27,Почему одни минералы светятся в ультрафиолете?
+long-ru28,Как организуют пересадки между маршрутами общественного транспорта?
+long-ru29,Как готовят научное издание старинной рукописи?
+long-ru30,Почему в разных районах города температура воздуха различается?
+long-ru31,Как проектируют здания для людей с нарушениями зрения?
+long-ru32,Как на производстве получают листовое стекло?
+long-ru33,Как связаны океанические течения и климат побережья?
+long-ru34,Как готовят оперную постановку к премьере?
+long-ru35,Как геологи восстанавливают историю вулкана?
+long-ru36,Как регулируют выработку энергии на гидроэлектростанции?
+long-ru37,Почему меняется произношение слов в языке?
+long-ru38,Как устроена стабилизация изображения в видеокамере?
+long-ru39,Как защищают морские порты от волн?
+long-ru40,Как перерабатывают алюминиевые банки?
+long-ru41,Каким образом образуются солёные озёра?
+long-ru42,Как определяют высоту горных вершин?
+long-ru43,Как холодильник отводит тепло от продуктов?
+long-ru44,Как переводят стихи с сохранением ритма?
+long-ru45,Почему лесные озёра постепенно зарастают?
+long-ru46,Как устроены подвесные мосты и как распределяется нагрузка?
+long-ru47,Как театральные художники создают ощущение пространства на сцене?
+long-ru48,Как устроена логистика доставки свежих фруктов?
+long-ru49,Почему меняется продолжительность светового дня?
+long-ru50,Как уменьшают шум от автомобильной дороги в жилом районе?
+long-ru51,Как выбирают места для городских фонтанов?
+long-ru52,Как прокладывают маршрут экспедиции по леднику?
+long-ru53,Как изготавливают фарфоровую посуду?
+long-ru54,Почему происходят оползни и как укрепляют склоны?
+long-ru55,Как учёные измеряют расстояние до Луны?

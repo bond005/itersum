@@ -2,11 +2,82 @@
 
 [Русский](H9-gte-bertscore_ru.md) · [Spec](specifications/H9-gte-bertscore.md) · [E2](specifications/E2-metrics.md) · [E3](specifications/E3-windows.md) · [E4](specifications/E4-ru-rescale.md) · [Plan](specifications/PLAN.md)
 
+## H9-D5.1. Public release v3.0
+
+The [card](https://huggingface.co/datasets/bond005/bertscore-text-pairs/tree/v3.0) reports six tasks. We checked 213,840 F1 values. We replaced long-pair labels, moved 24 previous questions per language to selection and reserved 32 new ones for holdout. Correlations are not directly comparable across releases. On one long pair per language, F1 differed from `chunked_bertscore` by less than 0.000001 for RoBERTa-MNLI L19 and RoSBERTa L20.
+
+All three prompts agreed exactly on 113/336 pairs for Mistral and 86/336 for GLM. Ranges of at least three points occurred on 115 and 13 respectively. Both judges preferred rewrites to shortened answers and swapped endings on 64/64 holdout groups. This tests sensitivity to synthetic edits. The GLM API reported 1,008 requests, 2,227,357 input tokens (640 cached) and 76,897 output tokens. A JSON parsing failure in the initial Mistral pilot led to structured output for all Mistral ratings. Selecting with either judge separately picks GTE L8 for English. For Russian, Mistral picks RoSBERTa L24 and GLM picks GTE L8.
+
+| Model | Pearson (quality) | Mistral | GLM |
+|---|---:|---:|---:|
+| EN GTE L8 | .9341 | .8900 | .9068 |
+| EN MNLI L19 | .8611 | .8388 | .8164 |
+| EN BGE-M3 L1 | .8680 | .8298 | .8397 |
+| RU RoSBERTa L24 | .9244 | .8799 | .8970 |
+| RU RoSBERTa L20 | .8789 | .8349 | .8547 |
+| RU GTE L1 | .9257 | .8762 | .9036 |
+| RU BGE-M3 L24 | .8681 | .8356 | .8322 |
+
+Paired 95% Pearson difference intervals (2,000 resamples, `default_rng(42)`, 16 blocks of two linked questions per language). GTE L8 minus MNLI L19: [0.0384, 0.1076]; minus XLM-R L1: [0.0271, 0.0812]. GTE L1 minus RoSBERTa L24: [−0.0105, 0.0131]. Full context minus 512 at the same GTE layer: EN [0.0199, 0.0569], RU [0.00001, 0.00082]. Intervals are descriptive, unadjusted for multiple comparisons.
+
+## H9-D5. Version v2.0: task-specific selection
+
+Verified 1,590 pairs and 114,480 F1 scores. MTRAGEval B uses 93 MTRAG tasks (46 conversations) and 48 MTRAG-UN holdout tasks. IBM revision `e0970de1b1207c2a9506adf238e6e1a22037e38a`. The 45 edited examples in `llm-training` lacked IDs. We recovered 93 machine translations from `meno_stand/data/fewshots/source`: 89 matched by document IDs and history length and four ambiguous refusals by question and answer. Qwen3-8B translated holdout. Qwen3-8B and Mistral-Small-4 ran on Cascade. Meno-Lite 0.1 IQ3_M and Gemma 4 E4B-it Q3_K_M ran on RTX 3060 with llama.cpp b13880. The judge did not see generator names, histories or passages. No new GLM calls were made.
+
+### How the choice varies by task
+
+Each entry gives the layer and window limit selected for that encoder on `selection`, followed by Pearson correlation on `holdout`. Both limits give identical scores for short sentences. Most MTRAGEval answers also fit in one short window, so small differences between limits there say little about long-context performance.
+
+| Config | GTE: layer / limit → r | BGE-M3: layer / limit → r |
+| --- | --- | --- |
+| `en` | 7 / 512 → 0.907 | 24 / 512 → 0.910 |
+| `ru` | 11 / 512 → 0.788 | 24 / 512 → 0.799 |
+| `en_long` | 8 / 512 → 0.516 | 24 / 512 → 0.694 |
+| `ru_long` | 1 / 8192 → 0.449 | 24 / 512 → 0.576 |
+| `en_mtrag` | 4 / 512 → 0.726 | 2 / 512 → 0.654 |
+| `ru_mtrag` | 7 / 512 → 0.723 | 23 / 8192 → 0.654 |
+
+On Russian MTRAGEval, selection favored BGE-M3 (0.8088 vs 0.8075 for GTE). The order reversed on holdout. We retained the original selection. Small differences on a development sample can be unstable.
+
+We also tested whether the metric chose the same answer as the judge. Of 48 holdout questions per language, Mistral identified a unique winner for 29 English and 20 Russian questions. GTE agreed on 23/29 and 18/20 respectively; BGE-M3 agreed on 20/29 and 17/20. We exclude judge ties and award 1/k credit if the judge's winner is among k tied metric winners.
+## H9-D5. Long-answer methodology audit (local pilot before GLM)
+
+[Zhang et al., §§3–4, Appendix B, Figure 3](https://openreview.net/forum?id=SkeHuCVFDr) select a layer using Pearson correlation of F1 with segment-level human ratings on WMT16, separate from WMT18 evaluation. Hits@1 evaluates selection of a generation system. [Bruches, Baturova and Bondarenko, §§5–7, Table 6](https://doi.org/10.15514/ISPRAS-2025-37%283%29-10) cross-evaluate GigaChat and YandexGPT outputs with three prompts on a 1–5 scale. The average leaders ByT5-base L8 and ByT5-large L29 (both 0.442) apply to those tasks and cannot establish the optimum for long answers.
+
+Local pilot: 48 questions, 144 pairs, 616–1387 tokens per side. Among 72 configurations BGE-M3 L24 with 512-token windows won on selection. Holdout Pearson correlation with initial Mistral labels: EN 0.694 vs 0.674 at 8192, RU 0.576 vs 0.550. These are exploratory results. The holdout has been inspected. Six of 48 swapped endings and 34 of 48 shortened answers received maximum ratings. In `long-en08` a weather answer switches to photograph preservation. The rendered prompt includes the ending.
+
+Follow-up on 72 selection pairs only: changing the instruction, requesting both ending quotes and penalizing unrelated material explicitly ranked all 24 rewrites above swaps. Nine responses failed at least one exact quote check against the last 650 characters. Several changes were made together, so the cause cannot be isolated. No GLM annotation was launched.
+
+## H9-D5. Public release v1.1
+
+The [Hub release](https://huggingface.co/datasets/bond005/bertscore-text-pairs/tree/v1.1) contains 600 sentence pairs. We excluded 1,120 [Gazeta](https://huggingface.co/datasets/IlyaGusev/gazeta#licensing-information) rows from the original 1,720. The first repository was briefly public before the upstream check, then closed and moved to a private archive. The public release has independent history. The builder now joins scores by split instead of comparing unrelated analysis and input paths, which previously left F1 columns empty.
+
+We retained judge ratings, verified pair hashes and added the direct Mistral rating `q_mistral` (Q). Layers were fixed: baseline (RU L20, EN L19), GTE L1 and BGE-M3 L24. Each target excludes only its own missing labels. Cells give Pearson and Spearman correlations, respectively.
+
+| lang | split | target | n | baseline | GTE | BGE-M3 |
+|---|---|---|---:|---:|---:|---:|
+| en | selection | h | 119 | .869/.776 | .808/.753 | .887/.770 |
+| en | selection | Q | 120 | .835/.735 | .783/.734 | .858/.739 |
+| en | holdout | h | 119 | .906/.815 | .867/.804 | .911/.815 |
+| en | holdout | h_mistral | 118 | .872/.775 | .821/.761 | .889/.797 |
+| en | holdout | Q | 120 | .903/.816 | .842/.775 | .910/.820 |
+| ru | selection | h | 180 | .713/.709 | .668/.660 | .729/.752 |
+| ru | selection | Q | 180 | .766/.756 | .699/.699 | .796/.810 |
+| ru | holdout | h | 179 | .763/.742 | .735/.714 | .762/.775 |
+| ru | holdout | h_mistral | 180 | .767/.745 | .744/.722 | .773/.779 |
+| ru | holdout | Q | 180 | .790/.760 | .754/.730 | .799/.794 |
+
+For holdout Pearson correlation with Q, the 95% intervals for encoder minus baseline were BGE-M3 EN [−0.017, 0.028], RU [−0.018, 0.036]; GTE EN [−0.099, −0.031], RU [−0.064, −0.011]. We used 2,000 paired bootstrap samples by `doc_id`, NumPy `default_rng(42)` per language and percentiles 2.5 and 97.5. The data do not establish a BGE-M3 advantage. No long pairs remain for layer selection.
+
+[XL-Sum](https://huggingface.co/datasets/csebuetnlp/xlsum) restricts use to noncommercial research. An alternative is to pair [Russian Wikipedia](https://huggingface.co/datasets/wikimedia/wikipedia) leads with article bodies, retaining attribution and revision links. This requires new candidates, annotations and separate testing of transfer to news.
+
+## Original study on the broader corpus (outside the public release)
+
 **Status: study complete — negative result for GTE; BGE-M3 is the new candidate.** H9-D2 implemented and verified. Full v3 protocol (H9-D8) executed: 1 917 structurally comparable pairs (1 080 sentence, 518 short summary, 319 long–long), labelled by Mistral-Small-4 (Simple Criteria Scoring, reference-based pseudo-human labels). **Verdict: BGE-M3 at layer 24 beats legacy on every domain and language** (holdout: EN long–long 0.869 vs 0.580; RU 0.686 vs 0.650; short summary EN 0.850 vs 0.592). GTE-L1 not adopted (v2 verdict unchanged). The v2 pooled negative result and the v3 reference-based result are reported separately. H9-D5 (dataset `bond005/bertscore-text-pairs`) and H9-D6 (idf: negative, uniform stays) are complete. Conclusions are limited to agreement with model judges; no human ratings are used.
 
 ## H9-D1. Protocol freeze (pilot scope)
 
-1. **Triples.** RU: `IlyaGusev/gazeta` (MIT), indices 19, 21, 44, 53 of the E7-D1 frozen sample (`data/gazeta_sample.jsonl`). EN: `alexfabbri/multi_news` (license “other”, research use only), test-split lines 1, 7, 23, 41 fetched by ranged HTTP. Texts are sent to the judge for inference only; nothing is redistributed. Hashes: SHA-256 of D, C, R per row in `data/h9-pilot/pairs.jsonl`; manifest in `pairs.meta.json`.
+1. **Triples.** RU: `IlyaGusev/gazeta` (personal noncommercial use only), indices 19, 21, 44, 53 of the E7-D1 frozen sample (`data/gazeta_sample.jsonl`). EN: `alexfabbri/multi_news` (license “other”, research use only), test-split lines 1, 7, 23, 41 fetched by ranged HTTP. Texts are sent to the judge for inference only; nothing is redistributed. Hashes: SHA-256 of D, C, R per row in `data/h9-pilot/pairs.jsonl`; manifest in `pairs.meta.json`.
 2. **Candidates** (10 systems per document, deterministic seed 42, no model-generated text): `r` (reference), `lead510`, `rand3`, `drop_fact`, `swap_name`, `swap_number`, `negate`, `tail_swap`, `fabricated` (another document’s reference), `empty`. H9-D3 checks paraphrases, omissions, name/number substitutions, negation and tail changes.
 3. **Splits.** The pilot is open by definition: it calibrates variability and cost and does not consume selection/calibration/holdout documents. E6/E7 are reserved for a transfer check on saved predictions. A layer is frozen only after the full selection set is labelled; the holdout stays sealed until then.
 4. **Lengths.** Both tokenizers measure both sides with special tokens, no truncation. Buckets by the maximum GTE side: ≤512, 513–8 192, >8 192. Primary group for selection: 513–8 192.

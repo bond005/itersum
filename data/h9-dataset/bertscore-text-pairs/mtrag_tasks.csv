@@ -1,0 +1,142 @@
+doc_id,split,collection,answerability,question_type,reference_source,translation
+029f065ec99d358bbe432abc8d99c909<::>2,holdout,govt,ANSWERABLE,Composite|Factoid,MTRAG-UN,Qwen3-8B
+062dbd05393e5b5b5f3e218018650d9b<::>2,holdout,ibmcloud,UNANSWERABLE,Summarization,MTRAG-UN,Qwen3-8B
+0902b1f15c1a1f41ee68c52d0371ed6c<::>3,holdout,ibmcloud,ANSWERABLE,Composite|How-To|Summarization,MTRAG-UN,Qwen3-8B
+11bfb50eef1b00bcfac8a4b733405ce1<::>3,holdout,ibmcloud,UNDERSPECIFIED,Explanation,MTRAG-UN,Qwen3-8B
+12f390971f49e6721c70ac5c85301a87<::>7,holdout,govt,PARTIAL,Factoid,MTRAG-UN,Qwen3-8B
+13a81195c324c37f4546a9538103cdbd<::>2,holdout,clapnq,UNDERSPECIFIED,Summarization,MTRAG-UN,Qwen3-8B
+1b8731b16f93813ba2d9cd06b42886df<::>7,holdout,govt,UNANSWERABLE,Factoid,MTRAG-UN,Qwen3-8B
+24ecd67f930a4927f40ed7dae21ca600<::>2,holdout,clapnq,UNDERSPECIFIED,Factoid,MTRAG-UN,Qwen3-8B
+2a21c44476abafaa3a17b3bc973c4eb1<::>6,holdout,ibmcloud,UNANSWERABLE,How-To,MTRAG-UN,Qwen3-8B
+2b0205b49ac660267241707b7fabcb7a<::>3,holdout,govt,UNDERSPECIFIED,Factoid,MTRAG-UN,Qwen3-8B
+2c91fbe8e83e03b41b2653bca3f11c81<::>7,holdout,clapnq,PARTIAL,Comparative|Factoid,MTRAG-UN,Qwen3-8B
+3e4955e186c0b12c2fb44aecb52c46a8<::>2,holdout,clapnq,ANSWERABLE,Summarization,MTRAG-UN,Qwen3-8B
+3eecc1c28724476a2fe4196a3a42200f<::>6,holdout,clapnq,UNANSWERABLE,Composite|Factoid,MTRAG-UN,Qwen3-8B
+3f9ccd2a425913086e0727b0b290a597<::>4,holdout,clapnq,ANSWERABLE,Factoid,MTRAG-UN,Qwen3-8B
+48d159b32ca34a80d0ad232c63cdada4<::>1,holdout,clapnq,UNDERSPECIFIED,Explanation,MTRAG-UN,Qwen3-8B
+4b2632f63347fd8fe378dc9c8ab865a4<::>2,holdout,clapnq,PARTIAL,Composite|Factoid,MTRAG-UN,Qwen3-8B
+4cf48876b0ee5af5b8f1e35df5183165<::>7,holdout,ibmcloud,ANSWERABLE,Keyword,MTRAG-UN,Qwen3-8B
+514deeb00eb0aef56f5113bce69240ab<::>7,holdout,clapnq,UNANSWERABLE,Non-Question,MTRAG-UN,Qwen3-8B
+585e48f3470b067968f7a204a108ea29<::>7,holdout,clapnq,PARTIAL,How-To,MTRAG-UN,Qwen3-8B
+5c6fe37fcb387a5d23c98581b3bb44db<::>9,holdout,govt,UNANSWERABLE,Composite|Explanation,MTRAG-UN,Qwen3-8B
+5cef153748f1999ca71855ac3e8fd5b3<::>4,holdout,govt,PARTIAL,Composite|Explanation|Summarization,MTRAG-UN,Qwen3-8B
+66bc2d9f81c15c1ed843b4233e5d3c07<::>7,holdout,clapnq,ANSWERABLE,Composite|Factoid,MTRAG-UN,Qwen3-8B
+709075ff95308941d87f8c41d96e8a88<::>1,holdout,clapnq,PARTIAL,Summarization,MTRAG-UN,Qwen3-8B
+793e7c87965966532ec65309edf7e4c6<::>6,holdout,clapnq,UNDERSPECIFIED,Explanation,MTRAG-UN,Qwen3-8B
+7ebca416d6620df57addad25a27f2ce4<::>2,holdout,ibmcloud,ANSWERABLE,Summarization,MTRAG-UN,Qwen3-8B
+81151c6de1a58514648334370d0ef424<::>5,holdout,clapnq,UNDERSPECIFIED,Conversational,MTRAG-UN,Qwen3-8B
+81595fbce3b3bc2ab66ebebc01346539<::>7,holdout,clapnq,UNANSWERABLE,Factoid,MTRAG-UN,Qwen3-8B
+8d962dabef135d1d95aea85f33dddb12<::>8,holdout,fiqa,PARTIAL,How-To|Summarization,MTRAG-UN,Qwen3-8B
+9314dde015b7356429ad847bbb37fdb0<::>5,holdout,ibmcloud,UNANSWERABLE,Comparative,MTRAG-UN,Qwen3-8B
+967ed6bb1b44e1985f94e54d88d2d1dd<::>8,holdout,govt,ANSWERABLE,Explanation|Summarization,MTRAG-UN,Qwen3-8B
+9e330add44f83096b9f48d5607728f88<::>4,holdout,fiqa,ANSWERABLE,Factoid|Opinion|Summarization,MTRAG-UN,Qwen3-8B
+a3baa1728ac1d8a2e75aa12d2f154dac<::>6,holdout,govt,UNANSWERABLE,Factoid|Non-Question,MTRAG-UN,Qwen3-8B
+a51f309e782dea735f433c8f91dc14cf<::>1,holdout,govt,PARTIAL,Factoid,MTRAG-UN,Qwen3-8B
+aaac235809761fe524241f5beea123b5<::>3,holdout,govt,UNDERSPECIFIED,Explanation,MTRAG-UN,Qwen3-8B
+bfc97bdf93020c17d868f2a40d4d499d<::>2,holdout,clapnq,UNDERSPECIFIED,Explanation,MTRAG-UN,Qwen3-8B
+c5d49cde47e87ae3cb0ff7b0b1339ef9<::>4,holdout,clapnq,UNDERSPECIFIED,Factoid,MTRAG-UN,Qwen3-8B
+c7234a8de930d3965f5254122c40800d<::>6,holdout,govt,UNANSWERABLE,Explanation|Summarization,MTRAG-UN,Qwen3-8B
+d32824d2cf088c04a62177a6236ff1ca<::>5,holdout,fiqa,UNDERSPECIFIED,Factoid,MTRAG-UN,Qwen3-8B
+d45ecc2381f2d29f517f9edb69048db7<::>1,holdout,govt,PARTIAL,Factoid,MTRAG-UN,Qwen3-8B
+e0e1bb82aa8906246e0619d180b9b83b<::>5,holdout,ibmcloud,ANSWERABLE,Keyword,MTRAG-UN,Qwen3-8B
+e34b083a9b5c1f66eefd69b94c5bc139<::>7,holdout,govt,PARTIAL,Factoid,MTRAG-UN,Qwen3-8B
+e37df97e4f68a4bec89279b09ffe447e<::>6,holdout,govt,PARTIAL,Opinion,MTRAG-UN,Qwen3-8B
+e5c9c1af197c0c3c70762a7885d55752<::>7,holdout,ibmcloud,UNANSWERABLE,Factoid,MTRAG-UN,Qwen3-8B
+ee06e2cc82ff4982cf3e8d121e9cab21<::>4,holdout,clapnq,PARTIAL,Explanation|Factoid,MTRAG-UN,Qwen3-8B
+efd7ad3060f67b92cd2246a3129fd494<::>6,holdout,ibmcloud,ANSWERABLE,Composite|Explanation|Troubleshooting,MTRAG-UN,Qwen3-8B
+f2658f42ae7dd6ea374c1c32c74429ae<::>6,holdout,govt,UNANSWERABLE,Explanation|Summarization,MTRAG-UN,Qwen3-8B
+f2f798e73306744474f361ec0be66e5e<::>4,holdout,fiqa,UNDERSPECIFIED,Comparative,MTRAG-UN,Qwen3-8B
+f733c9e975d1566dbb0cb1559d3200eb<::>2,holdout,clapnq,ANSWERABLE,Composite|Factoid,MTRAG-UN,Qwen3-8B
+04f83f1199c7ce4d7bef50be70f2db73<::>5,selection,mt-rag-govt-elser-512-100-20240611,ANSWERABLE,How-To,MTRAG,existing machine translation
+124e27c3861eff7dadd17993719a0beb<::>5,selection,mt-rag-govt-elser-512-100-20240611,ANSWERABLE,Summarization,MTRAG,existing machine translation
+13a398b30067d58d179fa8cbc2592449<::>1,selection,mt-rag-clapnq-elser-512-100-20240503,ANSWERABLE,Factoid|Summarization,MTRAG,existing machine translation
+1c041ce47a81941c26899fdf08bde961<::>4,selection,mt-rag-ibmcloud-elser-512-100-20240502,ANSWERABLE,Summarization,MTRAG,existing machine translation
+1dcbbeb35d4d25ba1ffb787a9f2080e2<::>1,selection,mt-rag-ibmcloud-elser-512-100-20240502,ANSWERABLE,How-To,MTRAG,existing machine translation
+1dcbbeb35d4d25ba1ffb787a9f2080e2<::>2,selection,mt-rag-ibmcloud-elser-512-100-20240502,ANSWERABLE,Explanation,MTRAG,existing machine translation
+1dcbbeb35d4d25ba1ffb787a9f2080e2<::>3,selection,mt-rag-ibmcloud-elser-512-100-20240502,ANSWERABLE,How-To,MTRAG,existing machine translation
+1dcbbeb35d4d25ba1ffb787a9f2080e2<::>4,selection,mt-rag-ibmcloud-elser-512-100-20240502,ANSWERABLE,Explanation,MTRAG,existing machine translation
+1dcbbeb35d4d25ba1ffb787a9f2080e2<::>5,selection,mt-rag-ibmcloud-elser-512-100-20240502,ANSWERABLE,Factoid,MTRAG,existing machine translation
+1dcbbeb35d4d25ba1ffb787a9f2080e2<::>6,selection,mt-rag-ibmcloud-elser-512-100-20240502,UNANSWERABLE,How-To,MTRAG,existing machine translation
+20c2cbd18c16c12c9c2bbead6aef1a21<::>1,selection,mt-rag-ibmcloud-elser-512-100-20240502,ANSWERABLE,Summarization,MTRAG,existing machine translation
+20c2cbd18c16c12c9c2bbead6aef1a21<::>3,selection,mt-rag-ibmcloud-elser-512-100-20240502,ANSWERABLE,How-To,MTRAG,existing machine translation
+20c2cbd18c16c12c9c2bbead6aef1a21<::>6,selection,mt-rag-ibmcloud-elser-512-100-20240502,ANSWERABLE,Opinion,MTRAG,existing machine translation
+20c2cbd18c16c12c9c2bbead6aef1a21<::>8,selection,mt-rag-ibmcloud-elser-512-100-20240502,ANSWERABLE,How-To,MTRAG,existing machine translation
+258193fc88e0e73322e288aa03719260<::>3,selection,mt-rag-fiqa-beir-elser-512-100-20240501,ANSWERABLE,Opinion|Summarization,MTRAG,existing machine translation
+2cc753bcef23767c18aedad06c4405c4<::>6,selection,mt-rag-govt-elser-512-100-20240611,ANSWERABLE,Summarization,MTRAG,existing machine translation
+2f484ad8f3baf91136f040855892c82e<::>1,selection,mt-rag-govt-elser-512-100-20240611,ANSWERABLE,Summarization,MTRAG,existing machine translation
+2f484ad8f3baf91136f040855892c82e<::>2,selection,mt-rag-govt-elser-512-100-20240611,ANSWERABLE,Explanation|Factoid,MTRAG,existing machine translation
+2f484ad8f3baf91136f040855892c82e<::>4,selection,mt-rag-govt-elser-512-100-20240611,ANSWERABLE,Factoid,MTRAG,existing machine translation
+2f484ad8f3baf91136f040855892c82e<::>5,selection,mt-rag-govt-elser-512-100-20240611,ANSWERABLE,Factoid|Summarization,MTRAG,existing machine translation
+2f484ad8f3baf91136f040855892c82e<::>7,selection,mt-rag-govt-elser-512-100-20240611,ANSWERABLE,Factoid,MTRAG,existing machine translation
+2f94b6fb4c6f941decd0609eb126610b<::>1,selection,mt-rag-fiqa-beir-elser-512-100-20240501,ANSWERABLE,Summarization,MTRAG,existing machine translation
+2f94b6fb4c6f941decd0609eb126610b<::>2,selection,mt-rag-fiqa-beir-elser-512-100-20240501,ANSWERABLE,Factoid,MTRAG,existing machine translation
+2f94b6fb4c6f941decd0609eb126610b<::>4,selection,mt-rag-fiqa-beir-elser-512-100-20240501,UNANSWERABLE,How-To,MTRAG,existing machine translation
+3f5fa378239f7475baac89fa40288aaa<::>3,selection,mt-rag-clapnq-elser-512-100-20240503,ANSWERABLE,Explanation,MTRAG,existing machine translation
+3f5fa378239f7475baac89fa40288aaa<::>4,selection,mt-rag-clapnq-elser-512-100-20240503,UNANSWERABLE,Factoid,MTRAG,existing machine translation
+3f5fa378239f7475baac89fa40288aaa<::>6,selection,mt-rag-clapnq-elser-512-100-20240503,ANSWERABLE,Factoid,MTRAG,existing machine translation
+4c86c8740c3d49e06b7aca9d308119fa<::>1,selection,mt-rag-ibmcloud-elser-512-100-20240502,ANSWERABLE,How-To,MTRAG,existing machine translation
+4fb9958d3e2694c9076e696f5ac9628e<::>3,selection,mt-rag-fiqa-beir-elser-512-100-20240501,ANSWERABLE,Non-Question|Opinion|Summarization,MTRAG,existing machine translation
+5600fe1c05a1fc415416d9dee6347000<::>2,selection,mt-rag-govt-elser-512-100-20240611,ANSWERABLE,Keyword,MTRAG,existing machine translation
+5600fe1c05a1fc415416d9dee6347000<::>3,selection,mt-rag-govt-elser-512-100-20240611,UNANSWERABLE,Factoid,MTRAG,existing machine translation
+5600fe1c05a1fc415416d9dee6347000<::>4,selection,mt-rag-govt-elser-512-100-20240611,ANSWERABLE,Factoid,MTRAG,existing machine translation
+5600fe1c05a1fc415416d9dee6347000<::>6,selection,mt-rag-govt-elser-512-100-20240611,ANSWERABLE,How-To,MTRAG,existing machine translation
+5600fe1c05a1fc415416d9dee6347000<::>8,selection,mt-rag-govt-elser-512-100-20240611,ANSWERABLE,Explanation,MTRAG,existing machine translation
+5600fe1c05a1fc415416d9dee6347000<::>9,selection,mt-rag-govt-elser-512-100-20240611,ANSWERABLE,Non-Question|Opinion,MTRAG,existing machine translation
+5f9ccf0a4ff691fc482432af64cc3c9d<::>2,selection,mt-rag-govt-elser-512-100-20240611,ANSWERABLE,How-To,MTRAG,existing machine translation
+5f9ccf0a4ff691fc482432af64cc3c9d<::>4,selection,mt-rag-govt-elser-512-100-20240611,ANSWERABLE,Keyword,MTRAG,existing machine translation
+5f9ccf0a4ff691fc482432af64cc3c9d<::>5,selection,mt-rag-govt-elser-512-100-20240611,ANSWERABLE,Factoid,MTRAG,existing machine translation
+6495c82abb6bef2d8efd06020cde3adf<::>5,selection,mt-rag-govt-elser-512-100-20240611,PARTIAL,Keyword,MTRAG,existing machine translation
+6528deeee4180c1b2b770a2929482e82<::>1,selection,mt-rag-clapnq-elser-512-100-20240503,ANSWERABLE,Factoid,MTRAG,existing machine translation
+694e275f1a01ad0e8ac448ad809f7930<::>2,selection,mt-rag-clapnq-elser-512-100-20240503,ANSWERABLE,Composite|Factoid,MTRAG,existing machine translation
+717ca9138f07b4621887812f47499d74<::>4,selection,mt-rag-clapnq-elser-512-100-20240503,ANSWERABLE,Factoid|Summarization,MTRAG,existing machine translation
+717ca9138f07b4621887812f47499d74<::>8,selection,mt-rag-clapnq-elser-512-100-20240503,ANSWERABLE,How-To|Summarization,MTRAG,existing machine translation
+79f0d0539d9ec0acbf90cb3388b30c17<::>3,selection,mt-rag-clapnq-elser-512-100-20240503,ANSWERABLE,Non-Question|Summarization,MTRAG,existing machine translation
+7cb06b3f8068674fce61a11e9777f708<::>4,selection,mt-rag-fiqa-beir-elser-512-100-20240501,ANSWERABLE,Explanation|Keyword,MTRAG,existing machine translation
+7cb06b3f8068674fce61a11e9777f708<::>5,selection,mt-rag-fiqa-beir-elser-512-100-20240501,ANSWERABLE,Keyword|Summarization,MTRAG,existing machine translation
+81afaf82a0d9a5fad6eaa196f8d9641c<::>9,selection,mt-rag-ibmcloud-elser-512-100-20240502,ANSWERABLE,Keyword,MTRAG,existing machine translation
+8a19ee37ca7d97eaddbe2e19ca600556<::>4,selection,mt-rag-govt-elser-512-100-20240611,ANSWERABLE,Opinion,MTRAG,existing machine translation
+91204c45fc829e328f9a3643d9dd4c2b<::>2,selection,mt-rag-clapnq-elser-512-100-20240503,ANSWERABLE,Composite|Factoid,MTRAG,existing machine translation
+91204c45fc829e328f9a3643d9dd4c2b<::>3,selection,mt-rag-clapnq-elser-512-100-20240503,PARTIAL,Factoid,MTRAG,existing machine translation
+91204c45fc829e328f9a3643d9dd4c2b<::>4,selection,mt-rag-clapnq-elser-512-100-20240503,ANSWERABLE,Factoid,MTRAG,existing machine translation
+91204c45fc829e328f9a3643d9dd4c2b<::>6,selection,mt-rag-clapnq-elser-512-100-20240503,ANSWERABLE,Factoid,MTRAG,existing machine translation
+91204c45fc829e328f9a3643d9dd4c2b<::>7,selection,mt-rag-clapnq-elser-512-100-20240503,ANSWERABLE,Factoid,MTRAG,existing machine translation
+91204c45fc829e328f9a3643d9dd4c2b<::>8,selection,mt-rag-clapnq-elser-512-100-20240503,ANSWERABLE,Factoid|Non-Question,MTRAG,existing machine translation
+91715ec6ec7e9a11925e58e707b6626e<::>2,selection,mt-rag-govt-elser-512-100-20240611,ANSWERABLE,Factoid,MTRAG,existing machine translation
+9c52934a9aea1c3647d4b558d8afdf1c<::>6,selection,mt-rag-fiqa-beir-elser-512-100-20240501,PARTIAL,Opinion,MTRAG,existing machine translation
+a2698b2973ea7db1ee5adb5e70ec02e4<::>4,selection,mt-rag-clapnq-elser-512-100-20240503,ANSWERABLE,Composite|Opinion,MTRAG,existing machine translation
+a3f07e9ed5f257db6aecd30511f03af1<::>7,selection,mt-rag-clapnq-elser-512-100-20240503,UNANSWERABLE,Factoid,MTRAG,existing machine translation
+adf9b1f61c73d715809bc7b37ac02724<::>1,selection,mt-rag-ibmcloud-elser-512-100-20240502,ANSWERABLE,Comparative|Composite,MTRAG,existing machine translation
+aea2634b0e5f1c2444550d31c41adc94<::>4,selection,mt-rag-clapnq-elser-512-100-20240503,ANSWERABLE,Explanation,MTRAG,existing machine translation
+aea2634b0e5f1c2444550d31c41adc94<::>6,selection,mt-rag-clapnq-elser-512-100-20240503,UNANSWERABLE,Summarization,MTRAG,existing machine translation
+b2805ee4c478194c234e2384ffb0a6bf<::>3,selection,mt-rag-clapnq-elser-512-100-20240503,ANSWERABLE,Summarization,MTRAG,existing machine translation
+b4614daadceeecb400f7baf0aa48dcb8<::>8,selection,mt-rag-ibmcloud-elser-512-100-20240502,ANSWERABLE,Troubleshooting,MTRAG,existing machine translation
+be461bfeda2d4826cdb663dcaa7d1ced<::>6,selection,mt-rag-ibmcloud-elser-512-100-20240502,ANSWERABLE,Keyword|Summarization,MTRAG,existing machine translation
+c1e53df98a28f19448f4af244304b89a<::>2,selection,mt-rag-clapnq-elser-512-100-20240503,ANSWERABLE,Factoid,MTRAG,existing machine translation
+c5518952b78b171de2d5b9317103ba62<::>1,selection,mt-rag-fiqa-beir-elser-512-100-20240501,ANSWERABLE,Opinion,MTRAG,existing machine translation
+c5518952b78b171de2d5b9317103ba62<::>4,selection,mt-rag-fiqa-beir-elser-512-100-20240501,ANSWERABLE,Explanation,MTRAG,existing machine translation
+c5518952b78b171de2d5b9317103ba62<::>5,selection,mt-rag-fiqa-beir-elser-512-100-20240501,ANSWERABLE,Opinion,MTRAG,existing machine translation
+c5518952b78b171de2d5b9317103ba62<::>7,selection,mt-rag-fiqa-beir-elser-512-100-20240501,ANSWERABLE,Explanation,MTRAG,existing machine translation
+c5518952b78b171de2d5b9317103ba62<::>8,selection,mt-rag-fiqa-beir-elser-512-100-20240501,ANSWERABLE,Non-Question,MTRAG,existing machine translation
+c6c3b02ca32795af64c903dd76700517<::>5,selection,mt-rag-ibmcloud-elser-512-100-20240502,ANSWERABLE,Comparative,MTRAG,existing machine translation
+ccdfb6b6f98c55047ae81b705104dbd6<::>5,selection,mt-rag-govt-elser-512-100-20240611,ANSWERABLE,Explanation,MTRAG,existing machine translation
+cfbcfa3e382f12aed450b10f87a72aeb<::>2,selection,mt-rag-clapnq-elser-512-100-20240503,ANSWERABLE,Composite,MTRAG,existing machine translation
+d2432696b32af73cf3dabd7090997afb<::>5,selection,mt-rag-govt-elser-512-100-20240611,ANSWERABLE,Factoid|Summarization,MTRAG,existing machine translation
+d2432696b32af73cf3dabd7090997afb<::>8,selection,mt-rag-govt-elser-512-100-20240611,PARTIAL,Composite,MTRAG,existing machine translation
+d44c3196b3d832f85160b5b4fbee1332<::>2,selection,mt-rag-govt-elser-512-100-20240611,ANSWERABLE,How-To,MTRAG,existing machine translation
+d4d8edb3e0c456d11033b14b28e99470<::>2,selection,mt-rag-fiqa-beir-elser-512-100-20240501,ANSWERABLE,How-To,MTRAG,existing machine translation
+d4d8edb3e0c456d11033b14b28e99470<::>4,selection,mt-rag-fiqa-beir-elser-512-100-20240501,ANSWERABLE,Comparative,MTRAG,existing machine translation
+d4d8edb3e0c456d11033b14b28e99470<::>6,selection,mt-rag-fiqa-beir-elser-512-100-20240501,ANSWERABLE,Factoid|Non-Question,MTRAG,existing machine translation
+dd82f0f978316e73618cf0addd369cd8<::>5,selection,mt-rag-clapnq-elser-512-100-20240503,ANSWERABLE,Summarization,MTRAG,existing machine translation
+e1b602e47ded79a35d8df4eefe194e39<::>1,selection,mt-rag-ibmcloud-elser-512-100-20240502,ANSWERABLE,Factoid,MTRAG,existing machine translation
+e1b602e47ded79a35d8df4eefe194e39<::>2,selection,mt-rag-ibmcloud-elser-512-100-20240502,ANSWERABLE,Composite|Factoid,MTRAG,existing machine translation
+e1b602e47ded79a35d8df4eefe194e39<::>3,selection,mt-rag-ibmcloud-elser-512-100-20240502,ANSWERABLE,Summarization,MTRAG,existing machine translation
+e1b602e47ded79a35d8df4eefe194e39<::>4,selection,mt-rag-ibmcloud-elser-512-100-20240502,ANSWERABLE,Factoid|Summarization,MTRAG,existing machine translation
+e1b602e47ded79a35d8df4eefe194e39<::>5,selection,mt-rag-ibmcloud-elser-512-100-20240502,ANSWERABLE,Factoid,MTRAG,existing machine translation
+e1b602e47ded79a35d8df4eefe194e39<::>7,selection,mt-rag-ibmcloud-elser-512-100-20240502,ANSWERABLE,How-To,MTRAG,existing machine translation
+f0d30863222ebd30fc68c43ac3ae94bb<::>1,selection,mt-rag-fiqa-beir-elser-512-100-20240501,ANSWERABLE,Comparative|Non-Question|Opinion,MTRAG,existing machine translation
+f0d30863222ebd30fc68c43ac3ae94bb<::>2,selection,mt-rag-fiqa-beir-elser-512-100-20240501,ANSWERABLE,Opinion,MTRAG,existing machine translation
+f0d30863222ebd30fc68c43ac3ae94bb<::>4,selection,mt-rag-fiqa-beir-elser-512-100-20240501,ANSWERABLE,Factoid,MTRAG,existing machine translation
+f0d30863222ebd30fc68c43ac3ae94bb<::>6,selection,mt-rag-fiqa-beir-elser-512-100-20240501,ANSWERABLE,Opinion,MTRAG,existing machine translation
+f0d30863222ebd30fc68c43ac3ae94bb<::>7,selection,mt-rag-fiqa-beir-elser-512-100-20240501,ANSWERABLE,Explanation,MTRAG,existing machine translation
+f1121a39d8a9e36eaef4c2367bd43532<::>6,selection,mt-rag-fiqa-beir-elser-512-100-20240501,ANSWERABLE,Factoid|Summarization,MTRAG,existing machine translation
+fdee20f7fd677e420742b09989623d68<::>8,selection,mt-rag-ibmcloud-elser-512-100-20240502,ANSWERABLE,How-To|Summarization,MTRAG,existing machine translation
