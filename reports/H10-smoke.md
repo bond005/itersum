@@ -15,7 +15,7 @@
 | Stage | Outcome |
 |---|---|
 | `generate --live` | 2 tasks × 3 generators = 6 pairs, all `ok`, three distinct answers per task (qwen3-8b via the cluster, meno-lite and gemma-4 via llama-server) |
-| `review --live` | 6 pairs × 3 views × 2 judges = 36 reviews, all valid: 18 mistral + 18 glm53, scores spread over 0–10, `rows_in=6, rows_ok=6` |
+| `review --live` | 6 pairs × 3 views × 2 judges = 36 reviews, all valid: 18 mistral + 18 glm (family `glm53` in the first smoke revision, renamed to `glm` — the aggregate panel key), scores spread over 0–10, `rows_in=6, rows_ok=6` |
 | I1 rendering | GLM: the counter's `count_chat` equals the server-reported prompt tokens exactly (569 = 569 on the sampled call); vLLM and llama-server returned usage as well |
 | Cost | Paid calls (glm-5.3-flash) recorded ≈ **1.20 ₽** total from server usage; cluster and GGUF calls are free. Well inside the 1 000 ₽ ceiling |
 

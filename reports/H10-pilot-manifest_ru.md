@@ -9,7 +9,7 @@
 | Роль | Семейство | Модель | Провайдер / served id | Окно / лимит выхода | Закрепления |
 |---|---|---|---|---|---|
 | судья | mistral | `mistralai/Mistral-Small-4-119B-2603` | vLLM «Каскада», `mistral-small-4` (18212) | 32 768 / 4 096 | ревизия `7ecb947b…`, шаблон `e1ac482f…`, bf16, `reasoning_effort=none`, seed |
-| судья | glm53 | `glm-5.3-flash` | Z.AI | 1 048 576 / 4 096 | токенизатор `46a050be…`, шаблон `2614a3c8…`, thinking включён + `reasoning_effort=low`, 41,50 ₽/1M |
+| судья | glm | `glm-5.3-flash` | Z.AI | 1 048 576 / 4 096 | токенизатор `46a050be…`, шаблон `2614a3c8…`, thinking включён + `reasoning_effort=low`, 41,50 ₽/1M |
 | генератор | qwen38 | `Qwen/Qwen3-8B` | vLLM «Каскада», `qwen3-8b` (18122) | 32 768 / 12 288 | ревизия `b968826d…`, шаблон `a55ee1b1…`, bfloat16, `chat_template_kwargs={"enable_thinking": false}`, seed |
 | генератор | meno | `bond005/meno-lite-0.1-gguf` | llama-server, `meno-lite` | 16 384 / 12 288 | gguf `c3fa942e…` (`271223b4…`), токенизатор `a1c712fb…`, шаблон `c65f64c2…`, IQ3_M, seed |
 | генератор | gemma4 | `unsloth/gemma-4-E4B-it-GGUF` | llama-server, `gemma-4` | 16 384 / 12 288 | gguf `bfc15c38…` (`0980898d…`), токенизатор `4ecc2ba6…`, шаблон `0a2c8073…`, Q3_K_M, seed |

@@ -9,7 +9,7 @@
 | Role | Family | Model | Provider / served id | Context / output cap | Pins |
 |---|---|---|---|---|---|
 | judge | mistral | `mistralai/Mistral-Small-4-119B-2603` | cascade vLLM, `mistral-small-4` (18212) | 32 768 / 4 096 | revision `7ecb947b…`, template `e1ac482f…`, bf16, `reasoning_effort=none`, seed |
-| judge | glm53 | `glm-5.3-flash` | Z.AI | 1 048 576 / 4 096 | tokenizer `46a050be…`, template `2614a3c8…`, thinking enabled + `reasoning_effort=low`, 41.50 ₽/1M |
+| judge | glm | `glm-5.3-flash` | Z.AI | 1 048 576 / 4 096 | tokenizer `46a050be…`, template `2614a3c8…`, thinking enabled + `reasoning_effort=low`, 41.50 ₽/1M |
 | generator | qwen38 | `Qwen/Qwen3-8B` | cascade vLLM, `qwen3-8b` (18122) | 32 768 / 12 288 | revision `b968826d…`, template `a55ee1b1…`, bfloat16, `chat_template_kwargs={"enable_thinking": false}`, seed |
 | generator | meno | `bond005/meno-lite-0.1-gguf` | llama-server, `meno-lite` | 16 384 / 12 288 | gguf `c3fa942e…` (`271223b4…`), tokenizer `a1c712fb…`, template `c65f64c2…`, IQ3_M, seed |
 | generator | gemma4 | `unsloth/gemma-4-E4B-it-GGUF` | llama-server, `gemma-4` | 16 384 / 12 288 | gguf `bfc15c38…` (`0980898d…`), tokenizer `4ecc2ba6…`, template `0a2c8073…`, Q3_K_M, seed |
