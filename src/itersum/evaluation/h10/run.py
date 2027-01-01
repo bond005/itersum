@@ -43,6 +43,7 @@ STAGE_NAMES = (
     "review",
     "aggregate",
     "score",
+    "trial",
     "validate",
     "freeze",
     "test",
@@ -371,6 +372,34 @@ def run_stage(
             run_id=run_id,
             configs=[str(entry) for entry in analysis.get("models") or []],
             adapter_factory=factory,
+        )
+    elif stage == "trial":
+        if not live:
+            raise InvalidInputError("stage 'trial' requires --live (H10-D6a)")
+        providers = _providers(
+            manifest, "translator", live=live, factory=provider_factory,
+            artifacts=artifacts,
+        )
+        families = sorted(providers)
+        if len(families) != 2:
+            raise InvalidInputError("trial needs exactly two translator models (H10-D6a)")
+        from itersum.evaluation.h10.trial import run_trial
+
+        run_trial(
+            tasks=artifacts["tasks"],
+            texts=artifacts["texts"],
+            split=artifacts["split"],
+            sources=artifacts["sources"],
+            run_root=base_dir,
+            run_id=run_id,
+            providers={
+                "primary": providers[families[0]],
+                "second": providers[families[1]],
+            },
+            prompts=_load_prompts(artifacts["prompts"]),
+            budget=_build_budget(manifest, _models_for_role(manifest, "translator")),
+            sleep=sleep,
+            clock=clock,
         )
     elif stage in ("validate", "freeze", "test"):
         if live:
