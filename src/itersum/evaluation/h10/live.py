@@ -103,8 +103,10 @@ class UrllibTransport:
             return self._classified(
                 status, _decode_body(body), exc.headers.get("X-Request-Id"), exc.headers
             )
-        except (urllib.error.URLError, socket.timeout, TimeoutError) as exc:
-            raise TransientFailure("timeout" if isinstance(exc, (socket.timeout, TimeoutError)) else "network") from exc
+        except (urllib.error.URLError, TimeoutError) as exc:
+            raise TransientFailure(
+                "timeout" if isinstance(exc, (socket.timeout, TimeoutError)) else "network"
+            ) from exc
         return TransportResponse(
             status, _decode_body(body), response.headers.get("X-Request-Id"), None
         )
@@ -221,16 +223,22 @@ class LiveProvider:
         if response.status in (429,) or 500 <= response.status < 600:
             raise TransientFailure(str(response.status), retry_after=response.retry_after)
         if response.status != 200:
-            raise BudgetError(
-                f"provider http {response.status} (request {response.request_id})"
-            )
+            raise BudgetError(f"provider http {response.status} (request {response.request_id})")
         body = response.body
-        if not isinstance(body, dict) or not isinstance(body.get("choices"), list) or not body["choices"]:
+        if (
+            not isinstance(body, dict)
+            or not isinstance(body.get("choices"), list)
+            or not body["choices"]
+        ):
             return ProviderResult(False, "malformed", None, None)
         choice = body["choices"][0]
         if not isinstance(choice, dict):
             return ProviderResult(False, "malformed", None, None)
-        content = (choice.get("message") or {}).get("content") if isinstance(choice.get("message"), dict) else None
+        content = (
+            (choice.get("message") or {}).get("content")
+            if isinstance(choice.get("message"), dict)
+            else None
+        )
         finish = choice.get("finish_reason")
         usage = _extract_usage(body.get("usage"))
         if not isinstance(content, str) or not content:
@@ -293,14 +301,11 @@ def build_live_provider(
     kind = entry.get("provider")
     if kind not in LIVE_PROVIDER_KINDS:
         raise InvalidInputError(
-            f"unknown live provider kind {kind!r}; expected one of "
-            f"{', '.join(LIVE_PROVIDER_KINDS)}"
+            f"unknown live provider kind {kind!r}; expected one of {', '.join(LIVE_PROVIDER_KINDS)}"
         )
     endpoint = DEFAULT_BASE_URLS.get(str(kind)) or environment.get(str(BASE_ENV[kind]))
     if not isinstance(endpoint, str) or not endpoint:
-        raise InvalidInputError(
-            f"no base URL for provider kind {kind!r}: set {BASE_ENV[kind]}"
-        )
+        raise InvalidInputError(f"no base URL for provider kind {kind!r}: set {BASE_ENV[kind]}")
     auth_var = AUTH_ENV[kind]
     api_key = environment.get(auth_var) if auth_var is not None else None
     decoding = entry.get("decoding") or {}

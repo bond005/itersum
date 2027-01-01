@@ -16,7 +16,6 @@ import pytest
 from itersum.evaluation.h10.errors import BudgetError, InvalidInputError
 from itersum.evaluation.h10.providers import (
     CallFingerprint,
-    ProviderResult,
     ProviderSpec,
     TransientFailure,
     Usage,
@@ -26,7 +25,9 @@ from itersum.evaluation.h10.providers import (
 class FakeTransport:
     """Записывает запросы и возвращает запрограммированные ответы."""
 
-    def __init__(self, response: Any = None, status: int = 200, retry_after: float | None = None) -> None:
+    def __init__(
+        self, response: Any = None, status: int = 200, retry_after: float | None = None
+    ) -> None:
         self.posts: list[tuple[str, bytes, dict[str, str], float]] = []
         self.response = (
             response
@@ -191,9 +192,7 @@ def test_build_decoding_whitelist_strict() -> None:
 def test_payload_temperature_max_tokens_and_parameters() -> None:
     transport = FakeTransport()
     provider = make_provider(transport=transport)
-    result = provider(
-        0, make_fingerprint(), system="System EN", user="User question"
-    )
+    result = provider(0, make_fingerprint(), system="System EN", user="User question")
     assert result.ok
     url, payload_bytes, headers, timeout = transport.posts[0]
     assert url == "http://127.0.0.1:8011/v1/chat/completions"
@@ -213,9 +212,7 @@ def test_payload_temperature_max_tokens_and_parameters() -> None:
 
 def test_seed_forwarded_only_when_supported() -> None:
     transport = FakeTransport()
-    provider = make_provider(
-        make_entry(decoding={"seed_supported": True}), transport=transport
-    )
+    provider = make_provider(make_entry(decoding={"seed_supported": True}), transport=transport)
     provider(0, make_fingerprint(), system=None, user="question")
     payload = json.loads(transport.posts[0][1].decode("utf-8"))
     assert payload["seed"] == 42
@@ -334,7 +331,9 @@ def test_non_object_body_is_malformed() -> None:
 
 def test_judge_parses_strict_json() -> None:
     transport = FakeTransport(response=ok_body(content='{"score": 7}'))
-    provider = make_provider(make_entry(role="judge", family="glm", id="glm-5.3-flash"), transport=transport)
+    provider = make_provider(
+        make_entry(role="judge", family="glm", id="glm-5.3-flash"), transport=transport
+    )
     result = provider(0, make_fingerprint(role="judge"), system=None, user="review")
     assert result.ok
     assert result.output == {"score": 7}
@@ -342,7 +341,9 @@ def test_judge_parses_strict_json() -> None:
 
 def test_judge_extracts_json_from_prose() -> None:
     transport = FakeTransport(response=ok_body(content='Sure: {"score": 7, "reason": "ok"}'))
-    provider = make_provider(make_entry(role="judge", family="glm", id="glm-5.3-flash"), transport=transport)
+    provider = make_provider(
+        make_entry(role="judge", family="glm", id="glm-5.3-flash"), transport=transport
+    )
     result = provider(0, make_fingerprint(role="judge"), system=None, user="review")
     assert result.ok
     assert result.output == {"score": 7, "reason": "ok"}
@@ -350,7 +351,9 @@ def test_judge_extracts_json_from_prose() -> None:
 
 def test_judge_unparseable_output_not_ok() -> None:
     transport = FakeTransport(response=ok_body(content="no json at all"))
-    provider = make_provider(make_entry(role="judge", family="glm", id="glm-5.3-flash"), transport=transport)
+    provider = make_provider(
+        make_entry(role="judge", family="glm", id="glm-5.3-flash"), transport=transport
+    )
     result = provider(0, make_fingerprint(role="judge"), system=None, user="review")
     assert not result.ok
     assert result.finish_reason == "malformed"
