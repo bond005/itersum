@@ -1,0 +1,32 @@
+"""H10-D3a: page_props → QID (wikidata.py)."""
+
+from __future__ import annotations
+
+import gzip
+from pathlib import Path
+
+from itersum.evaluation.h10.wikidata import load_page_props
+
+
+def test_load_page_props(tmp_path: Path) -> None:
+    path = tmp_path / "page_props.sql.gz"
+    with gzip.open(path, "wt", encoding="utf-8") as handle:
+        handle.write(
+            "INSERT INTO `page_props` VALUES "
+            "(1,'wikibase_item','Q42'),"
+            "(2,'wikibase_item','Q7'),"
+            "(3,'disambiguation','x'),"
+            "(4,'wikibase_item','Q1');\n"
+            "INSERT INTO `page_props` VALUES (5,'wikibase_item','Q99'),(6,'other','v');\n"
+        )
+    qids = load_page_props(path)
+    assert qids == {1: "Q42", 2: "Q7", 4: "Q1", 5: "Q99"}
+
+
+def test_load_page_props_missing_file(tmp_path: Path) -> None:
+    from itersum.evaluation.h10.errors import InvalidInputError
+
+    import pytest
+
+    with pytest.raises(InvalidInputError):
+        load_page_props(tmp_path / "absent.sql.gz")

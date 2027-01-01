@@ -35,6 +35,19 @@ REGISTER_FIELDS = (
 REGISTER_OPTIONAL = ("page_id", "qid", "parent_ids", "domain", "topic_id")
 MTRAG_ANSWERABLE = ["ANSWERABLE"]
 
+WIKI_SKIP_SECTIONS = (
+    "references",
+    "bibliography",
+    "further reading",
+    "external links",
+    "notes",
+    "see also",
+    "примечания",
+    "литература",
+    "ссылки",
+    "см. также",
+)
+
 
 def register_row(
     *,
@@ -47,9 +60,16 @@ def register_row(
     reviewer: str,
     review_ref: str,
     retrieved_utc: str,
+    use_ok: bool = False,
+    send_ok: bool = False,
+    redistribute_ok: bool = False,
     **optional: Any,
 ) -> dict[str, Any]:
-    """Строка реестра D4a; права по умолчанию запрещены, поля проверяются."""
+    """Строка реестра D4a; права по умолчанию запрещены, поля проверяются.
+
+    Права включаются только решением руководителя, переданным вызывающей
+    стороной (``review_ref`` фиксирует решение).
+    """
     for field in ("dataset", "revision", "locator", "language", "license", "attribution",
                   "reviewer", "review_ref", "retrieved_utc"):
         if field not in locals() or not locals()[field]:
@@ -61,9 +81,9 @@ def register_row(
         "language": language,
         "license": license,
         "attribution": attribution,
-        "use_ok": False,
-        "send_ok": False,
-        "redistribute_ok": False,
+        "use_ok": bool(use_ok),
+        "send_ok": bool(send_ok),
+        "redistribute_ok": bool(redistribute_ok),
         "reviewer": reviewer,
         "review_ref": review_ref,
         "retrieved_utc": retrieved_utc,
@@ -202,4 +222,213 @@ def extract_mtrag(
                 retrieved_utc=retrieved_utc,
             )
         )
+    return rows, skipped
+
+
+def clean_wikitext(wikitext: str) -> dict[str, Any]:
+    """Очистить викитекст: разделы с заголовками, проза, внутренние ссылки.
+
+    Шаблоны, таблицы, сноски и секции «Литература/Ссылки/Примечания»
+    опускаются (H10-corpus D3); внутренние ссылки собираются отдельно.
+    Возвращает ``{"sections": [{"id","title","text"}], "links": [str]}``.
+    """
+    import mwparserfromhell
+    from mwparserfromhell.nodes import Comment, Heading, Tag, Template, Wikilink
+
+    code = mwparserfromhell.parse(wikitext)
+    sections: list[dict[str, str]] = []
+    links: list[str] = []
+    current_title = "lead"
+    current: list[str] = []
+
+    def flush() -> None:
+        text = "".join(current).strip()
+        if text:
+            sections.append(
+                {
+                    "id": f"s{len(sections) + 1}",
+                    "title": current_title,
+                    "text": text,
+                }
+            )
+        current.clear()
+
+    for node in code.nodes:
+        if isinstance(node, Heading) and 2 <= node.level <= 6:
+            flush()
+            current_title = node.title.strip_code().strip()
+            continue
+        if isinstance(node, (Comment, Template)):
+            continue
+        if isinstance(node, Tag):
+            if node.tag in ("ref", "references", "table"):
+                continue
+            try:
+                current.append(node.contents.strip_code())
+            except Exception:  # pragma: no cover — дефектные узлы
+                continue
+            continue
+        if isinstance(node, Wikilink):
+            links.append(str(node.title).strip())
+            current.append(str(node.text or node.title))
+            continue
+        current.append(str(node))
+    flush()
+    kept = [
+        section
+        for section in sections
+        if section["title"].strip().lower() not in WIKI_SKIP_SECTIONS
+    ]
+    return {"sections": kept, "links": sorted(set(links))}
+
+
+def extract_wikipedia(
+    dump: Path,
+    out_dir: Path,
+    *,
+    language: str,
+    revision: str,
+    reviewer: str,
+    review_ref: str,
+    retrieved_utc: str,
+    qid_by_page_id: Mapping[int, str] | None = None,
+    min_chars: int = 3000,
+    max_rows: int | None = None,
+) -> tuple[list[dict[str, Any]], dict[str, int]]:
+    """Строки-кандидаты B/C и A из дампа Википедии (H10-corpus D3/D4a).
+
+    Потоково читает ``*-pages-articles-multistream.xml.bz2``, пропускает не
+    основной namespace, перенаправления, страницы неоднозначности и списки,
+    очищает викитекст (``clean_wikitext``) и пишет файл-выгрузку на страницу
+    (``locator``) с разделами, ссылками и провенансом (``page_id``, ``oldid``,
+    постоянная ссылка, лицензия, атрибуция). ``qid_by_page_id`` привязывает
+    QID из page_props; права — по решению руководителя в ``review_ref``.
+    Возвращает ``(rows, skipped)`` со счётчиками причин пропуска.
+    """
+    import bz2
+    import xml.etree.ElementTree as ET
+
+    def local_name(tag: str) -> str:
+        return tag.rsplit("}", 1)[-1]
+
+    def child(element: Any, name: str) -> Any:
+        for node in element:
+            if local_name(node.tag) == name:
+                return node
+        return None
+
+    qids = qid_by_page_id or {}
+    out_dir.mkdir(parents=True, exist_ok=True)
+    rows: list[dict[str, Any]] = []
+    skipped: dict[str, int] = {}
+    try:
+        with bz2.open(dump, "rt", encoding="utf-8") as handle:
+            try:
+                for _event, page in ET.iterparse(handle, events=("end",)):
+                    if local_name(page.tag) != "page":
+                        continue
+                    title = child(page, "title")
+                    ns_node = child(page, "ns")
+                    id_node = child(page, "id")
+                    revision_node = child(page, "revision")
+                    ns_text = ns_node.text if ns_node is not None else ""
+                    title_text = title.text if title is not None else ""
+                    page_id = id_node.text if id_node is not None else ""
+                    if ns_text.strip() != "0":
+                        skipped["namespace"] = skipped.get("namespace", 0) + 1
+                        page.clear()
+                        continue
+                    if child(page, "redirect") is not None:
+                        skipped["redirect"] = skipped.get("redirect", 0) + 1
+                        page.clear()
+                        continue
+                    if title_text.endswith("(disambiguation)") or title_text.startswith(
+                        "List of"
+                    ):
+                        skipped["disambig_or_list"] = skipped.get("disambig_or_list", 0) + 1
+                        page.clear()
+                        continue
+                    oldid_node = child(revision_node, "id") if revision_node is not None else None
+                    timestamp_node = (
+                        child(revision_node, "timestamp") if revision_node is not None else None
+                    )
+                    text_node = child(revision_node, "text") if revision_node is not None else None
+                    oldid = oldid_node.text if oldid_node is not None else ""
+                    timestamp = timestamp_node.text if timestamp_node is not None else ""
+                    wikitext = text_node.text if text_node is not None else ""
+                    wikitext = wikitext or ""
+                    if "{{disambig" in wikitext or "{{неоднозначность" in wikitext:
+                        skipped["disambig_or_list"] = skipped.get("disambig_or_list", 0) + 1
+                        page.clear()
+                        continue
+                    if len(wikitext.strip()) < min_chars:
+                        skipped["too_short"] = skipped.get("too_short", 0) + 1
+                        page.clear()
+                        continue
+                    if max_rows is not None and len(rows) >= max_rows:
+                        skipped["cap"] = skipped.get("cap", 0) + 1
+                        page.clear()
+                        break
+                    try:
+                        cleaned = clean_wikitext(wikitext)
+                    except Exception:  # pragma: no cover — дефектный викитекст
+                        skipped["parse_error"] = skipped.get("parse_error", 0) + 1
+                        page.clear()
+                        continue
+                    body = "".join(section["text"] for section in cleaned["sections"])
+                    if len(body) < min_chars:
+                        skipped["too_short"] = skipped.get("too_short", 0) + 1
+                        page.clear()
+                        continue
+                    if not cleaned["sections"]:
+                        skipped["empty_after_cleaning"] = (
+                            skipped.get("empty_after_cleaning", 0) + 1
+                        )
+                        page.clear()
+                        continue
+                    safe_title = title_text.replace("/", "_").replace(" ", "_")
+                    extraction_path = out_dir / f"{language}-{safe_title[:120]}-{page_id}.json"
+                    permalink = f"https://{language}.wikipedia.org/?oldid={oldid}"
+                    extraction = {
+                        "title": title_text,
+                        "page_id": page_id,
+                        "oldid": oldid,
+                        "revision_utc": timestamp,
+                        "language": language,
+                        "license": "CC BY-SA 4.0 and GFDL",
+                        "permalink": permalink,
+                        "sections": cleaned["sections"],
+                        "links": cleaned["links"],
+                    }
+                    extraction_path.write_text(
+                        json.dumps(extraction, ensure_ascii=False, separators=(",", ":"))
+                        + "\n",
+                        encoding="utf-8",
+                    )
+                    optional: dict[str, Any] = {"page_id": page_id}
+                    qid = qids.get(int(page_id)) if page_id.isdigit() else None
+                    if qid is not None:
+                        optional["qid"] = qid
+                    rows.append(
+                        register_row(
+                            dataset="wikipedia",
+                            revision=revision,
+                            locator=str(extraction_path),
+                            language=language,
+                            license="CC BY-SA 4.0 and GFDL",
+                            attribution=f"Wikipedia contributors, «{title_text}», {permalink}",
+                            reviewer=reviewer,
+                            review_ref=review_ref,
+                            retrieved_utc=retrieved_utc,
+                            use_ok=True,
+                            send_ok=True,
+                            redistribute_ok=True,
+                            **optional,
+                        )
+                    )
+                    page.clear()
+            except ET.ParseError as exc:  # pragma: no cover
+                raise InvalidInputError(f"invalid Wikipedia dump {dump}: {exc}") from exc
+    except OSError as exc:
+        raise InvalidInputError(f"cannot open Wikipedia dump {dump}: {exc}") from exc
     return rows, skipped

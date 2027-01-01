@@ -231,3 +231,153 @@ def test_mtrag_excludes_h9_conversations(tmp_path: Path) -> None:
     )
     assert len(rows) == 1  # диалог conv1 исключён целиком
     assert skipped == {"h9_excluded": 2}
+
+
+def wiki_dump(tmp_path: Path, pages: list[dict[str, Any]]) -> Path:
+    """Собрать мини-дамп страниц-статей в формате Wikimedia XML (bz2)."""
+    import bz2
+
+    chunks = ['<mediawiki xmlns="http://www.mediawiki.org/xml/export-0.10/">']
+    for page in pages:
+        chunks.append("<page>")
+        chunks.append(f"<title>{page['title']}</title>")
+        chunks.append(f"<ns>{page.get('ns', 0)}</ns>")
+        chunks.append(f"<id>{page.get('page_id', 1)}</id>")
+        if page.get("redirect"):
+            chunks.append(f'<redirect title="{page["redirect"]}" />')
+        else:
+            chunks.append("<revision>")
+            chunks.append(f"<id>{page.get('oldid', 100)}</id>")
+            chunks.append("<timestamp>2027-01-01T00:00:00Z</timestamp>")
+            chunks.append(
+                "<text xml:space=\"preserve\">"
+                + page.get("text", "").replace("&", "&amp;").replace("<", "&lt;")
+                + "</text>"
+            )
+            chunks.append("</revision>")
+        chunks.append("</page>")
+    chunks.append("</mediawiki>")
+    path = tmp_path / "wiki-dump.xml.bz2"
+    with bz2.open(path, "wt", encoding="utf-8") as handle:
+        handle.write("".join(chunks))
+    return path
+
+
+PAGE_TEXT = (
+    "'''Example''' is a concept in testing.<ref>citation</ref>\n"
+    "== History ==\nIt appeared in 1990 in [[Alpha (place)|Alpha]].\n"
+    "== References ==\n{{reflist}}\n"
+    "== External links ==\n* [https://example.org site]\n"
+    "{{coord|1|2}}\n"
+)
+
+
+def test_wikipedia_extracts_page_with_sections(tmp_path: Path) -> None:
+    from itersum.evaluation.h10.register import extract_wikipedia
+
+    dump = wiki_dump(tmp_path, [{"title": "Example", "page_id": 7, "text": PAGE_TEXT}])
+    rows, skipped = extract_wikipedia(
+        dump,
+        tmp_path / "extracted",
+        language="en",
+        revision="2027-01-01",
+        reviewer="lead",
+        review_ref="lead decision 2027-01-02",
+        retrieved_utc="2027-01-02T00:00:00Z",
+        min_chars=50,
+    )
+    assert len(rows) == 1
+    assert skipped == {}
+    row = rows[0]
+    assert row["dataset"] == "wikipedia"
+    assert row["language"] == "en"
+    assert row["use_ok"] is True and row["send_ok"] is True and row["redistribute_ok"] is True
+    assert row["page_id"] == "7"
+    assert "Example" in row["attribution"]
+    assert "oldid=100" in row["attribution"]
+    extraction = json.loads(Path(row["locator"]).read_text(encoding="utf-8"))
+    titles = [section["title"] for section in extraction["sections"]]
+    assert titles == ["lead", "History"]  # References/External links опущены
+    assert extraction["links"] == ["Alpha (place)"]
+    assert extraction["permalink"].endswith("oldid=100")
+
+
+def test_wikipedia_skips_redirect_disambig_list_and_other_ns(tmp_path: Path) -> None:
+    from itersum.evaluation.h10.register import extract_wikipedia
+
+    dump = wiki_dump(
+        tmp_path,
+        [
+            {"title": "Real page", "page_id": 1, "text": PAGE_TEXT},
+            {"title": "Redirected", "page_id": 2, "redirect": "Real page"},
+            {"title": "Ambiguous (disambiguation)", "page_id": 3, "text": PAGE_TEXT},
+            {"title": "List of things", "page_id": 4, "text": PAGE_TEXT},
+            {"title": "Talk page", "page_id": 5, "ns": 1, "text": PAGE_TEXT},
+            {"title": "Tiny", "page_id": 6, "text": "short"},
+        ],
+    )
+    rows, skipped = extract_wikipedia(
+        dump,
+        tmp_path / "extracted",
+        language="en",
+        revision="2027-01-01",
+        reviewer="lead",
+        review_ref="r1",
+        retrieved_utc="2027-01-02T00:00:00Z",
+        min_chars=50,
+    )
+    assert [row["page_id"] for row in rows] == ["1"]
+    assert skipped == {
+        "namespace": 1,
+        "redirect": 1,
+        "disambig_or_list": 2,
+        "too_short": 1,
+    }
+
+
+def test_wikipedia_qid_mapping_and_cap(tmp_path: Path) -> None:
+    from itersum.evaluation.h10.register import extract_wikipedia
+
+    dump = wiki_dump(
+        tmp_path,
+        [
+            {"title": "One", "page_id": 1, "text": PAGE_TEXT},
+            {"title": "Two", "page_id": 2, "text": PAGE_TEXT},
+        ],
+    )
+    rows, skipped = extract_wikipedia(
+        dump,
+        tmp_path / "extracted",
+        language="ru",
+        revision="2027-01-01",
+        reviewer="lead",
+        review_ref="r1",
+        retrieved_utc="2027-01-02T00:00:00Z",
+        min_chars=50,
+        max_rows=1,
+        qid_by_page_id={1: "Q42"},
+    )
+    assert len(rows) == 1
+    assert rows[0]["qid"] == "Q42"
+    assert rows[0]["language"] == "ru"
+    assert skipped.get("cap") == 1
+
+
+def test_wikipedia_invalid_dump_rejected(tmp_path: Path) -> None:
+    from itersum.evaluation.h10.register import extract_wikipedia
+
+    bad = tmp_path / "bad.xml.bz2"
+    import bz2
+
+    with bz2.open(bad, "wt", encoding="utf-8") as handle:
+        handle.write("<mediawiki><page><title>broken")
+    with pytest.raises(InvalidInputError):
+        extract_wikipedia(
+            bad,
+            tmp_path / "extracted",
+            language="en",
+            revision="r",
+            reviewer="lead",
+            review_ref="r1",
+            retrieved_utc="2027-01-02T00:00:00Z",
+        )

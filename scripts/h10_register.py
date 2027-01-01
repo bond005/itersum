@@ -41,6 +41,23 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="PATH",
         help="H9 mtrag_tasks.csv: whole conversations to exclude (H10-corpus)",
     )
+    wiki = subparsers.add_parser(
+        "wikipedia", help="build candidate rows from a pages-articles dump"
+    )
+    wiki.add_argument(
+        "--dump", metavar="PATH", required=True,
+        help="*-pages-articles-multistream.xml.bz2",
+    )
+    wiki.add_argument("--out-dir", metavar="PATH", required=True)
+    wiki.add_argument("--register", metavar="PATH", required=True, help="output register.jsonl")
+    wiki.add_argument("--language", required=True, choices=("ru", "en"))
+    wiki.add_argument("--revision", required=True, help="dump date (cutoff), e.g. 2027-01-01")
+    wiki.add_argument("--reviewer", default="lead")
+    wiki.add_argument("--review-ref", default="lead decision 2027-01-02: public Wikipedia dumps")
+    wiki.add_argument("--retrieved-utc", default="")
+    wiki.add_argument("--min-chars", type=int, default=3000)
+    wiki.add_argument("--max-rows", type=int, default=None)
+    wiki.add_argument("--page-props", metavar="PATH", help="page_props.sql.gz (QID mapping)")
     return parser
 
 
@@ -59,6 +76,35 @@ def main(argv: Sequence[str] | None = None) -> int:
                 license=args.license,
                 attribution=args.attribution,
                 exclude_h9=Path(args.exclude_h9) if args.exclude_h9 else None,
+            )
+            write_register(Path(args.register), rows)
+            print(
+                json.dumps(
+                    {"rows": len(rows), "skipped": skipped},
+                    ensure_ascii=False,
+                    separators=(",", ":"),
+                )
+            )
+            return 0
+        if args.command == "wikipedia":
+            from itersum.evaluation.h10.register import extract_wikipedia
+
+            qids = None
+            if args.page_props:
+                from itersum.evaluation.h10.wikidata import load_page_props
+
+                qids = load_page_props(Path(args.page_props))
+            rows, skipped = extract_wikipedia(
+                Path(args.dump),
+                Path(args.out_dir),
+                language=args.language,
+                revision=args.revision,
+                reviewer=args.reviewer,
+                review_ref=args.review_ref,
+                retrieved_utc=args.retrieved_utc,
+                qid_by_page_id=qids,
+                min_chars=int(args.min_chars),
+                max_rows=args.max_rows,
             )
             write_register(Path(args.register), rows)
             print(
