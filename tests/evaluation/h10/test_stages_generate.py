@@ -320,6 +320,62 @@ def test_send_not_cleared_blocks_external_provider(tmp_path: Path) -> None:
     assert "not cleared for transmission" in str(pairs[0]["reason"])
 
 
+@pytest.mark.parametrize("kind", ["cascade_vllm", "llama_server"])
+def test_own_infrastructure_needs_no_send_ok(tmp_path: Path, kind: str) -> None:
+    """Свой кластер и локальный GGUF — не внешние провайдеры (H10-D6a)."""
+    fake = FakeProvider(role="generator", family="qwen", name="qwen", provider=kind, seed=42)
+    sources = [
+        {
+            "source_id": "s1",
+            "dataset": "wiki",
+            "revision": "r1",
+            "locator": "unused",
+            "retrieved_utc": "2027-01-01T00:00:00Z",
+            "language": "en",
+            "license": "CC",
+            "attribution": "a",
+            "use_ok": True,
+            "send_ok": False,
+            "redistribute_ok": True,
+            "reviewer": "r",
+            "review_ref": "r1",
+            "raw_sha256": "0" * 64,
+            "clean_sha256": "0" * 64,
+        },
+        {
+            "source_id": "s2",
+            "dataset": "wiki",
+            "revision": "r1",
+            "locator": "unused",
+            "retrieved_utc": "2027-01-01T00:00:00Z",
+            "language": "en",
+            "license": "CC",
+            "attribution": "a",
+            "use_ok": True,
+            "send_ok": False,
+            "redistribute_ok": True,
+            "reviewer": "r",
+            "review_ref": "r1",
+            "raw_sha256": "0" * 64,
+            "clean_sha256": "0" * 64,
+        },
+    ]
+    summary = run_generate(
+        write_jsonl(tmp_path, "tasks.jsonl", [TASK]),
+        texts_for(tmp_path),
+        tmp_path,
+        run_id="r1",
+        providers={"qwen": fake},
+        prompts=prompts(),
+        output_budgets={"long": 2048},
+        budget=budget(),
+        sleep=lambda _delay: None,
+        sources=write_jsonl(tmp_path, "sources.jsonl", sources),
+    )
+    assert summary["rows_failed"] == 0
+    assert len(fake.calls) == 1
+
+
 def test_missing_evidence_is_pending(tmp_path: Path) -> None:
     task = dict(TASK, evidence_ids=["e1", "absent"])
     fake = FakeProvider(role="generator", family="qwen", name="qwen", seed=42)

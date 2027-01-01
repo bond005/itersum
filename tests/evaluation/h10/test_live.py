@@ -148,6 +148,26 @@ def test_build_endpoint_defaults_and_env() -> None:
         )
 
 
+def test_build_endpoint_pinned_url_preferred() -> None:
+    """Манифестный base_url переопределяет переменную окружения и умолчания."""
+    from itersum.evaluation.h10.live import build_live_provider
+
+    provider = build_live_provider(
+        make_entry(provider="cascade_vllm", base_url="http://127.0.0.1:18122/v1"),
+        env={"H10_VLLM_BASE_URL": "http://127.0.0.1:9999/v1"},
+        transport=FakeTransport(),
+        renderer_factory=lambda: FakeRenderer(),
+    )
+    assert provider.endpoint == "http://127.0.0.1:18122/v1"
+    local = build_live_provider(
+        make_entry(provider="llama_server", base_url="http://127.0.0.1:8081/v1"),
+        env={},
+        transport=FakeTransport(),
+        renderer_factory=lambda: FakeRenderer(),
+    )
+    assert local.endpoint == "http://127.0.0.1:8081/v1"
+
+
 def test_build_api_key_from_env_only() -> None:
     from itersum.evaluation.h10.live import build_live_provider
 
@@ -522,6 +542,28 @@ def test_build_live_provider_default_renderer_factory(monkeypatch: Any) -> None:
     assert provider.count_chat(None, "q") == 10
     assert calls and calls[0][0][0] == "glm-5.3-flash"
     assert calls[0][1]["template_sha256"] == "a" * 64
+
+
+def test_build_live_provider_tokenizer_id_preferred(monkeypatch: Any) -> None:
+    """Счётный токенизатор может лежать в другом репозитории (GGUF-модели)."""
+    from itersum.evaluation.h10 import live as live_module
+    from itersum.evaluation.h10 import templates as templates_module
+
+    calls: list[Any] = []
+
+    def fake_build_renderer(*args: Any, **kwargs: Any) -> Any:
+        calls.append((args, kwargs))
+        return FakeRenderer()
+
+    monkeypatch.setattr(templates_module, "build_renderer", fake_build_renderer)
+    live_module.build_live_provider(
+        make_entry(provider="llama_server", id="org/model-gguf",
+                   tokenizer_id="org/base-model", tokenizer_revision="rev1"),
+        env={"H10_LLAMA_BASE_URL": "http://127.0.0.1:8080/v1"},
+        transport=FakeTransport(),
+    ).count_chat(None, "q")
+    assert calls and calls[0][0][0] == "org/base-model"
+    assert calls[0][0][1] == "rev1"
 
 
 def test_build_live_provider_unknown_decoding_rejected() -> None:

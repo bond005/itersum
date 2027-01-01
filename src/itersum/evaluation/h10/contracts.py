@@ -54,10 +54,12 @@ MODEL_FIELDS = frozenset(
         "family",
         "id",
         "provider",
+        "base_url",
         "context_cap",
         "output_cap",
         "price",
         "revision",
+        "tokenizer_id",
         "tokenizer_revision",
         "chat_template_sha256",
         "weights_sha256",
@@ -285,6 +287,10 @@ def _check_models(value: Any, data: Mapping[str, Any], problems: list[str]) -> N
         price = entry.get("price")
         if not _non_negative_number(price):
             problems.append(f"{label}: invalid price {price!r}")
+        if entry.get("tokenizer_id") is not None and not _is_text(entry.get("tokenizer_id")):
+            problems.append(f"{label}: invalid tokenizer_id {entry.get('tokenizer_id')!r}")
+        if entry.get("base_url") is not None and not _is_text(entry.get("base_url")):
+            problems.append(f"{label}: invalid base_url {entry.get('base_url')!r}")
         model_id = entry.get("id")
         spec = MODEL_BY_ID.get(model_id) if isinstance(model_id, str) else None
         if spec is not None:

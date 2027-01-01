@@ -142,7 +142,9 @@ PAIR_FIELDS = (
 )
 PAIR_OPTIONAL = ("reason",)
 LINEAGE_FIELDS = ("item_id", "parent_ids", "operation", "flags")
-LOCAL_PROVIDERS = frozenset({"local", "fake", "cascade", "llama_server"})
+LOCAL_PROVIDERS = frozenset(
+    {"local", "fake", "cascade", "cascade_vllm", "llama_server"}
+)
 
 
 def _generator_user(
@@ -1765,14 +1767,10 @@ def run_compare(
 JUDGE_RESERVE = 4096
 
 
-def _judge_verdict(
-    output: str, *, need_coverage: bool, is_comparison: bool
+def _judge_verdict_values(
+    verdict: Any, *, need_coverage: bool, is_comparison: bool
 ) -> dict[str, Any] | None:
-    """Разобрать JSON-вердикт судьи; проза, булевы значения и 11 отклоняются."""
-    try:
-        verdict = json.loads(output)
-    except ValueError:
-        return None
+    """Проверить поля вердикта-словаря; некорректный вердикт — None."""
     if not isinstance(verdict, dict):
         return None
     reason = verdict.get("reason")
@@ -1794,6 +1792,19 @@ def _judge_verdict(
                 return None
             parsed[field] = value
     return parsed
+
+
+def _judge_verdict(
+    output: str, *, need_coverage: bool, is_comparison: bool
+) -> dict[str, Any] | None:
+    """Разобрать JSON-вердикт судьи; проза, булевы значения и 11 отклоняются."""
+    try:
+        verdict = json.loads(output)
+    except ValueError:
+        return None
+    return _judge_verdict_values(
+        verdict, need_coverage=need_coverage, is_comparison=is_comparison
+    )
 
 
 def _judge_call(
@@ -1875,11 +1886,17 @@ def _judge_call(
             ok=result.ok,
         )
         budget.settle(input_tokens, JUDGE_RESERVE, usage)
-        if not result.ok or not isinstance(result.output, str) or result.finish_reason == "length":
+        if not result.ok or result.finish_reason == "length":
             return ProviderResult(False, "malformed", None, None)
-        parsed = _judge_verdict(
-            result.output, need_coverage=need_coverage, is_comparison=is_comparison
-        )
+        output = result.output
+        if isinstance(output, str):
+            parsed = _judge_verdict(
+                output, need_coverage=need_coverage, is_comparison=is_comparison
+            )
+        else:
+            parsed = _judge_verdict_values(
+                output, need_coverage=need_coverage, is_comparison=is_comparison
+            )
         if parsed is None:
             return ProviderResult(False, "malformed", None, None)
         return ProviderResult(True, "stop", parsed, usage)

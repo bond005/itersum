@@ -308,7 +308,12 @@ def build_live_provider(
         raise InvalidInputError(
             f"unknown live provider kind {kind!r}; expected one of {', '.join(LIVE_PROVIDER_KINDS)}"
         )
-    endpoint = DEFAULT_BASE_URLS.get(str(kind)) or environment.get(str(BASE_ENV[kind]))
+    pinned_url = entry.get("base_url")
+    endpoint = (
+        pinned_url
+        if isinstance(pinned_url, str) and pinned_url
+        else DEFAULT_BASE_URLS.get(str(kind)) or environment.get(str(BASE_ENV[kind]))
+    )
     if not isinstance(endpoint, str) or not endpoint:
         raise InvalidInputError(f"no base URL for provider kind {kind!r}: set {BASE_ENV[kind]}")
     auth_var = AUTH_ENV[kind]
@@ -325,12 +330,12 @@ def build_live_provider(
     if renderer_factory is None:
         from itersum.evaluation.h10.templates import build_renderer
 
-        model_id = str(entry["id"])
+        tokenizer_model = entry.get("tokenizer_id") or str(entry["id"])
         revision = entry.get("tokenizer_revision")
 
         def default_factory() -> Any:
             return build_renderer(
-                model_id,
+                tokenizer_model,
                 revision if isinstance(revision, str) else None,
                 template_path=template_path,
                 template_sha256=(

@@ -207,6 +207,30 @@ class RawJudge(Judge):
         return ProviderResult(True, "stop", "Sure, here is the score: 7", Usage(1, 1))
 
 
+class DictJudge(Judge):
+    """Возвращает уже разобранный JSON-словарь (как живой адаптер вехи 4)."""
+
+    def __call__(
+        self,
+        attempt: int,
+        fingerprint: CallFingerprint,
+        *,
+        system: str | None = None,
+        user: str = "",
+    ) -> ProviderResult:
+        super().__call__(attempt, fingerprint, system=system, user=user)
+        if self.verdict is not None:
+            verdict = dict(self.verdict)
+        else:
+            payload = json.loads(user.rsplit("\n", 1)[-1])
+            verdict = (
+                {"reason": "ok", "choice": "left"}
+                if "anchor" in payload
+                else {"reason": "ok", "score": 7}
+            )
+        return ProviderResult(True, "stop", verdict, Usage(1, 1))
+
+
 def run(
     tmp_path: Path,
     pairs: list[dict[str, Any]],
@@ -253,6 +277,27 @@ def test_happy_path_a_pair_six_reviews(tmp_path: Path) -> None:
     assert orders.count("RC") == 4
     assert orders.count("CR") == 2
     assert all(r["score"] == 7 for r in reviews)
+
+
+def test_dict_judge_output_accepted(tmp_path: Path) -> None:
+    """Живой адаптер вехи 4 возвращает разобранный словарь, а не строку."""
+    mistral = DictJudge(family="mistral", name="mistral", seed=42)
+    glm = DictJudge(family="glm", name="glm", seed=43)
+    summary = run(tmp_path, [pair_row()], {"mistral": mistral, "glm": glm})
+    assert summary["rows_ok"] == 1
+    reviews = read_jsonl(tmp_path / "reviews.jsonl")
+    assert len(reviews) == 6
+    assert all(r["score"] == 7 for r in reviews)
+
+
+def test_dict_judge_output_validated(tmp_path: Path) -> None:
+    """Словарь живого адаптера проходит ту же проверку полей, что и строка."""
+    mistral = DictJudge(
+        family="mistral", name="mistral", seed=42,
+        verdict={"reason": "ok", "score": "seven"},
+    )
+    summary = run(tmp_path, [pair_row()], {"mistral": mistral})
+    assert summary["rows_failed"] == 1
 
 
 def test_ab_views_use_correct_key_order(tmp_path: Path) -> None:
