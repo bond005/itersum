@@ -17,7 +17,7 @@
 | translator | inkling2 | `thinkingmachines/inkling-2-mini` | RouterAI, provider `deepinfra` only | 1 048 576 / 8 192 | fp4, 32.37 ₽/1M, seed, reasoning intent `low` |
 | translator | qwen3827 | `Qwen/Qwen3.8-27B` | cascade vLLM, `qwen3.8-27b` (18123) | 16 384 / 8 192 | revision `37561816…`, template artifact `qwen38_nothink.jinja` `ed5225ad…`, bfloat16, seed |
 
-Role notes: `gigachat4` carries role `reserved_generator`, so the pilot `generate` stage uses only the three core families (D6a: the fourth generator does the access-and-cost trial in the pilot and enters the main run on test after freeze). Cluster revisions were verified by comparing `config.json` SHA-256 on `/storage2/bi/models/` with HF `main` (all three match); tokenizer files for all eight models are now in the local offline HF cache. `api_version_id` holds the served model names (`qwen3-8b`, `qwen3.8-27b`, `mistral-small-4`), not the HF ids (vLLM 404s on the HF id, per the [serving report](H10-cluster-serve.md)).
+Role notes: `gigachat4` carries role `reserved_generator`, so the pilot `generate` stage uses only the three core families (D6a: the fourth generator does the access-and-cost trial in the pilot and enters the main run on test after freeze). Cluster revisions were verified by comparing `config.json` SHA-256 on `/storage2/bi/models/` with HF `main` (all three match); tokenizer files for all eight models are now in the local offline HF cache. `api_version_id` holds the served model names (`qwen3-8b`, `qwen3.8-27b`, `mistral-small-4`), not the HF ids (vLLM 404s on the HF id, per the [serving report](H10-cluster-serve.md)). Each model pins its own endpoint via `base_url` (three cluster ports 18212/18122/18123 and two llama-server ports 8080/8081 — one port per served GGUF; llama-server does not validate the `model` field, see the [smoke report](H10-smoke.md)), and `tokenizer_id` separates the counting tokenizer from the weights for the GGUF entries (`bond005/meno-lite-0.1`, `google/gemma-4-E4B-it`) and for Z.AI (`zai-org/GLM-5.3-Flash`).
 
 ## Prices
 
@@ -51,7 +51,7 @@ Provider pins are hard: `decoding.provider = {"only": ["deepinfra"]}` / `{"only"
 
 ## Artifacts
 
-69 entries: inputs `register` (`../data/register-pilot-r1.jsonl`, the lead-approved revision), `prompts`, `chat_template_qwen3827`; planned tables `sources`, `texts`, `tasks`, `split`, `links`, `lineage`, `pairs`, `comparisons`, `reviews`, `labels`, `facts`, `agreement`, `scores.parquet`, `calibration`, `trial`, `results`; and **50 selection cells** (`selection:<lang>:<task>:<bin>` for four A tasks and one B task × five bins × two languages). Nothing in the list duplicates an artifact type. Realized so far: `sources` 383/383 rows ok, `split` 379 groups (all `pilot`).
+69 entries: inputs `register` (`../data/register-pilot-r1.jsonl`, the lead-approved revision), `prompts`, `chat_template_qwen3827`; planned tables `sources`, `texts`, `tasks`, `split`, `links`, `lineage`, `pairs`, `comparisons`, `reviews`, `labels`, `facts`, `agreement`, `scores.parquet`, `calibration`, `trial`, `results`; and **50 selection cells** (`selection:<lang>:<task>:<bin>` for four A tasks and one B task × five bins × two languages). Nothing in the list duplicates an artifact type. Realized so far: `sources` 383/383 rows ok, `split` 379 groups (all `pilot`), `tasks` 12 EN grounded_qa (bin 1-512 quota; MTRAG references are all short — upper bins wait for Wikipedia/expert tasks, D2 quotas are never padded), `texts` 48.
 
 ## Pending before live calls
 
