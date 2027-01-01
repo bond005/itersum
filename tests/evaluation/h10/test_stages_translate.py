@@ -463,6 +463,19 @@ def test_external_provider_send_gate(tmp_path: Path) -> None:
     assert "not cleared for transmission" in str(pairs[0]["reason"])
 
 
+@pytest.mark.parametrize("kind", ["cascade_vllm", "llama_server"])
+def test_own_infrastructure_translator_needs_no_send_ok(tmp_path: Path, kind: str) -> None:
+    """Свой кластер и локальный GGUF — не внешние провайдеры (H10-D6a)."""
+    sources = [
+        dict(row, send_ok=False) if row["source_id"] == "s_ru" else row
+        for row in sources_rows()
+    ]
+    echo = Echo(role="translator", family="inkling", name="inkling", provider=kind, seed=42)
+    summary = run(tmp_path, [task_row()], {"primary": echo}, sources=sources)
+    assert summary["rows_failed"] == 0
+    assert len(echo.calls) == 1
+
+
 def test_resume_idempotent(tmp_path: Path) -> None:
     echo = Echo(role="translator", family="inkling", name="inkling", seed=42)
     run(tmp_path, [task_row()], {"primary": echo})

@@ -386,6 +386,54 @@ def test_missing_evidence_is_pending(tmp_path: Path) -> None:
     assert pairs[0]["status"] == "pending"
 
 
+def test_missing_source_row_blocks_external_provider(tmp_path: Path) -> None:
+    """Свидетельство без строки в sources считается недопущенным к передаче."""
+    fake = FakeProvider(
+        role="generator", family="qwen", name="qwen", provider="routerai", seed=42
+    )
+    sources = [
+        {
+            "source_id": "s2",
+            "dataset": "wiki",
+            "revision": "r1",
+            "locator": "unused",
+            "retrieved_utc": "2027-01-01T00:00:00Z",
+            "language": "en",
+            "license": "CC",
+            "attribution": "a",
+            "use_ok": True,
+            "send_ok": True,
+            "redistribute_ok": True,
+            "reviewer": "r",
+            "review_ref": "r1",
+            "raw_sha256": "0" * 64,
+            "clean_sha256": "0" * 64,
+        }
+    ]
+    summary = run_generate(
+        write_jsonl(tmp_path, "tasks.jsonl", [TASK]),
+        texts_for(tmp_path),
+        tmp_path,
+        run_id="r1",
+        providers={"qwen": fake},
+        prompts=prompts(),
+        output_budgets={"long": 2048},
+        budget=budget(),
+        sleep=lambda _delay: None,
+        sources=write_jsonl(tmp_path, "sources.jsonl", sources),
+    )
+    assert summary["rows_failed"] == 1
+    assert fake.calls == []
+
+
+def test_unflagged_generation_writes_no_lineage(tmp_path: Path) -> None:
+    fake = FakeProvider(role="generator", family="qwen", name="qwen", seed=42)
+    run(tmp_path, [TASK], {"qwen": fake})
+    assert not (tmp_path / "lineage.jsonl").exists() or not read_jsonl(
+        tmp_path / "lineage.jsonl"
+    )
+
+
 def test_resume_skips_existing_ok_pairs(tmp_path: Path) -> None:
     fake = FakeProvider(role="generator", family="qwen", name="qwen", seed=42)
     run(tmp_path, [TASK], {"qwen": fake})

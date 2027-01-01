@@ -189,6 +189,22 @@ def manifest_check(path: Path) -> dict[str, Any]:
     }
 
 
+def _load_manifest(manifest_path: Path) -> Mapping[str, Any]:
+    """Прочитать и проверить манифест H10.1; ошибки — InvalidInputError."""
+    try:
+        raw = manifest_path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise InvalidInputError(f"cannot read manifest {manifest_path}: {exc}") from exc
+    try:
+        data = json.loads(raw)
+    except ValueError as exc:
+        raise InvalidInputError(f"invalid manifest JSON in {manifest_path}: {exc}") from exc
+    if not isinstance(data, dict):
+        raise InvalidInputError(f"manifest {manifest_path} is not a JSON object")
+    validate_manifest(data)
+    return data
+
+
 def select_manifest(
     manifest_path: Path,
     language: str,
@@ -205,17 +221,7 @@ def select_manifest(
     при ``bootstrap_draws > 0``, частоты выбора на кластерных розыгрышах
     development (D5b.6).
     """
-    try:
-        raw = manifest_path.read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError) as exc:
-        raise InvalidInputError(f"cannot read manifest {manifest_path}: {exc}") from exc
-    try:
-        data = json.loads(raw)
-    except ValueError as exc:
-        raise InvalidInputError(f"invalid manifest JSON in {manifest_path}: {exc}") from exc
-    if not isinstance(data, dict):
-        raise InvalidInputError(f"manifest {manifest_path} is not a JSON object")
-    validate_manifest(data)
+    data = _load_manifest(manifest_path)
     selection_input = build_selection_input(
         data, manifest_path.parent, language, task, bin_
     )
@@ -406,5 +412,64 @@ def run_select_manifest(
     result = select_manifest(
         manifest_path, language, task, bin_, bootstrap_draws=bootstrap_draws
     )
+    write_result(result, out)
+    return 0
+
+
+def select_manifest_pilot(
+    manifest_path: Path, language: str, task: str, bin_: str
+) -> dict[str, Any]:
+    """Пилотная симуляция D6a: пять фолдов, исключение по очереди, частоты.
+
+    Подбор повторяется на сплите ``pilot``: компоненты раскладываются на
+    фолды ``int(group_id,16) mod 5``, каждый фолд по очереди исключается из
+    обучения, победитель применяется к отложенному фолду. Возвращает исходы
+    по фолдам, частоты выбора конфигураций и причины ``undefined``.
+    """
+    from itersum.evaluation.h10.pilot import pilot_fold_simulation
+
+    data = _load_manifest(manifest_path)
+    selection_input = build_selection_input(
+        data, manifest_path.parent, language, task, bin_, panel="pilot"
+    )
+    outcomes, frequencies, undefined = pilot_fold_simulation(selection_input)
+    return {
+        "schema": "H10.1",
+        "mode": "pilot_fold_simulation",
+        "track": "A",
+        "language": language,
+        "task": task,
+        "bin": bin_,
+        "panel": "pilot",
+        "folds": [
+            {
+                "fold": outcome.fold,
+                "modern": outcome.modern,
+                "legacy": outcome.legacy,
+                "overall": outcome.overall,
+                "heldout_r": outcome.heldout_r,
+                "heldout_n": outcome.heldout_n,
+                "training_n_groups": outcome.training_n_groups,
+            }
+            for outcome in outcomes
+        ],
+        "frequencies": frequencies,
+        "undefined": undefined,
+        "n_pairs": len(selection_input.targets),
+        "n_groups": selection_input.meta["n_groups"],
+        "exclusions": selection_input.meta["excluded"],
+        "input_sha256": selection_input.meta["input_sha256"],
+    }
+
+
+def run_select_manifest_pilot(
+    manifest_path: Path,
+    language: str,
+    task: str,
+    bin_: str,
+    out: Path | None = None,
+) -> int:
+    """Код выхода 0; ошибки подбора поднимаются как H10Error."""
+    result = select_manifest_pilot(manifest_path, language, task, bin_)
     write_result(result, out)
     return 0

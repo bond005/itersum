@@ -10,6 +10,7 @@ from tests.evaluation.h10.conftest import (
     FIXTURE_PATH,
     select_tables,
     valid_manifest,
+    write_jsonl,
     write_manifest,
 )
 
@@ -21,6 +22,7 @@ from itersum.evaluation.h10.pipeline import (
     run_check_manifest,
     run_select_manifest,
     select_manifest,
+    select_manifest_pilot,
 )
 
 
@@ -87,6 +89,81 @@ def test_manifest_check_invalid(tmp_path: Path) -> None:
     result = manifest_check(path)
     assert result["status"] == "invalid"
     assert any("unknown_field" in e for e in result["errors"])
+
+
+def test_select_manifest_pilot_folds(tmp_path: Path) -> None:
+    """Пилотная симуляция: фолды по int(group_id,16) mod 5, пять исключений."""
+    gte_rev = "9bbca17d9273fd0d03d5725c7a4b0f6b45142062"
+    mnli_rev = "2a8f12d27941090092df78e4ba6f0928eb5eac98"
+    mbert_rev = "3f076fdb1ab68d5b2880cb87a0886f315b8146f8"
+    tasks = []
+    pairs = []
+    labels = []
+    texts = []
+    scores = []
+    for index in range(6):
+        group = f"{index:040x}"
+        task_id = f"t{index}"
+        pair_id = f"p{index}"
+        ref_id = f"r{index}"
+        cand_id = f"c{index}"
+        tasks.append(
+            {
+                "task_id": task_id, "track": "A", "task": "grounded_qa",
+                "language": "en", "domain": "science", "topic_id": f"top{index}",
+                "group_id": group, "split": "pilot", "instruction": f"Q{index}",
+                "evidence_ids": [], "reference_id": ref_id, "target_bin": "long",
+                "provenance": "expert", "reserved": False,
+            }
+        )
+        pairs.append(
+            {
+                "pair_id": pair_id, "task_id": task_id, "candidate_id": cand_id,
+                "origin": "qwen", "variant": "core", "bin_ref": "long",
+                "bin_cand": "long", "status": "ok",
+            }
+        )
+        labels.append({"item_id": pair_id, "quality": (index % 3) / 2, "n_valid": 2,
+                       "status": "ok"})
+        for text_id, role in ((ref_id, "reference"), (cand_id, "candidate")):
+            texts.append(
+                {
+                    "text_id": text_id, "source_ids": [], "language": "en",
+                    "role": role, "text": f"{role} {index}",
+                    "sha256": "0" * 64, "sections": [], "lengths": {},
+                }
+            )
+        for model, revision, layer, mode, f1 in (
+            ("Alibaba-NLP/gte-multilingual-base", gte_rev, 8, "full", 0.1 + index * 0.1),
+            ("FacebookAI/roberta-large-mnli", mnli_rev, 19, "window", 0.9 - index * 0.05),
+            ("bert-base-multilingual-cased", mbert_rev, 9, "window", 0.3),
+        ):
+            scores.append(
+                {
+                    "pair_id": pair_id, "model": model, "revision": revision,
+                    "layer": layer, "mode": mode, "f1": min(f1, 1.0), "status": "ok",
+                }
+            )
+    manifest = valid_manifest()
+    manifest["artifacts"] = [
+        {"path": "tasks", "type": "tasks", "stage": "split"},
+        {"path": "pairs", "type": "pairs", "stage": "generate"},
+        {"path": "labels", "type": "labels", "stage": "aggregate"},
+        {"path": "texts", "type": "texts", "stage": "sources"},
+        {"path": "scores", "type": "scores", "stage": "score"},
+    ]
+    write_jsonl(tmp_path, "tasks", tasks)
+    write_jsonl(tmp_path, "pairs", pairs)
+    write_jsonl(tmp_path, "labels", labels)
+    write_jsonl(tmp_path, "texts", texts)
+    write_jsonl(tmp_path, "scores", scores)
+    path = write_manifest(tmp_path, manifest)
+    result = select_manifest_pilot(path, "en", "grounded_qa", "long")
+    assert result["panel"] == "pilot"
+    assert len(result["folds"]) == 5
+    assert sum(result["frequencies"].values()) == 5
+    assert result["n_pairs"] == 6
+    assert all(o["fold"] == i for i, o in enumerate(result["folds"]))
 
 
 def test_select_manifest_happy_path(tmp_path: Path) -> None:

@@ -415,6 +415,19 @@ def test_resume_idempotent(tmp_path: Path) -> None:
     assert len(read_jsonl(tmp_path / "reviews.jsonl")) == 3
 
 
+def test_c_resume_idempotent(tmp_path: Path) -> None:
+    """Повторный обзор сравнения C не создаёт дубликатов оценок."""
+    mistral = Judge(family="mistral", name="mistral", seed=42)
+    pairs = [pair_row(), dict(pair_row(), pair_id="p2", candidate_id="cand2")]
+    run(tmp_path, pairs, {"mistral": mistral}, comparisons=[comparison_row()])
+    calls = len(mistral.calls)
+    run(tmp_path, pairs, {"mistral": mistral}, comparisons=[comparison_row()])
+    assert len(mistral.calls) == calls
+    reviews = read_jsonl(tmp_path / "reviews.jsonl")
+    c_reviews = [r for r in reviews if r["item_id"] == "comp1"]
+    assert len(c_reviews) == 2  # два порядка на судью, без дублей
+
+
 def test_stable_review_ids(tmp_path: Path) -> None:
     mistral = Judge(family="mistral", name="mistral", seed=42)
     run(tmp_path, [pair_row()], {"mistral": mistral})

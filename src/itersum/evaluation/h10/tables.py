@@ -146,12 +146,16 @@ def build_selection_input(
     *,
     target: str = "quality",
     exclude_family: str | None = None,
+    panel: str = "development",
 ) -> SelectionInput:
     """Соединить таблицы манифеста в матрицу подбора одной ячейки (D5b.1).
 
     ``target`` — числовое поле labels для корреляции (``quality`` по
     умолчанию; D5b.2 повторяет подбор по судьям с ``mistral``/``glm``).
     ``exclude_family`` — панель без семейства генераторов (D5b.2).
+    ``panel`` — разбиение строк задач (``development`` по умолчанию;
+    пилотная симуляция D6a использует ``pilot``). Строки ``test`` в подбор
+    не попадают никогда.
     """
     artifacts = manifest.get("artifacts")
     if not isinstance(artifacts, list):
@@ -189,8 +193,11 @@ def build_selection_input(
     test_ids = sorted({str(row["task_id"]) for row in filtered if row["split"] == "test"})
     if test_ids:
         raise IntegrityError(f"test task IDs reached selection: {test_ids} (H10-D6a)")
-    dev_ids = {str(row["task_id"]) for row in filtered if row["split"] == "development"}
-    task_by_id = {str(row["task_id"]): row for row in filtered if row["split"] == "development"}
+    dev_ids = {str(row["task_id"]) for row in filtered if row["split"] == panel}
+    if not dev_ids:
+        raise InvalidInputError(f"no tasks for panel={panel!r} in language={language!r} "
+                                f"task={task!r} bin={bin_!r}")
+    task_by_id = {str(row["task_id"]): row for row in filtered if row["split"] == panel}
 
     seen_pairs: set[str] = set()
     ok_pairs: list[dict[str, Any]] = []
@@ -246,7 +253,7 @@ def build_selection_input(
         ):
             raise InvalidInputError(f"candidate text missing for pair {row['pair_id']!r}")
     for row in filtered:
-        if row["split"] != "development":
+        if row["split"] != panel:
             continue
         reference = texts_by_id.get(str(row["reference_id"]))
         if (
@@ -318,7 +325,7 @@ def build_selection_input(
         for row in ok_pairs
     }
     origins = sorted({str(row["origin"]) for row in ok_pairs})
-    group_ids = {str(row["group_id"]) for row in filtered if row["split"] == "development"}
+    group_ids = {str(row["group_id"]) for row in filtered if row["split"] == panel}
     ordered_ids = [config_id(ref) for ref in ordered]
     input_hash = canonical_sha256(
         {
