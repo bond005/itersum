@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 import re
 import unicodedata
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -1501,5 +1501,261 @@ def run_translate(
         run_texts_path,
         [merged_texts[key] for key in sorted(merged_texts)],
     )
+    events.event("exit", **counts)
+    return counts
+
+
+COMPARISON_FIELDS = ("comparison_id", "task_id", "left_pair", "right_pair", "stratum")
+LINKS_FIELDS = ("qid", "linked_qids")
+RATIO_LOW = 0.67
+RATIO_HIGH = 1.5
+
+
+def _page_qid(
+    sources_by_id: Mapping[str, Mapping[str, Any]], source_ids: Sequence[str]
+) -> str | None:
+    qids = {
+        str(sources_by_id[str(source)]["qid"])
+        for source in source_ids
+        if str(source) in sources_by_id and sources_by_id[str(source)].get("qid")
+    }
+    if len(qids) != 1:
+        return None
+    return next(iter(qids))
+
+
+def run_compare(
+    tasks: Path,
+    texts: Path,
+    sources: Path,
+    links: Path,
+    run_root: Path,
+    *,
+    run_id: str,
+    tokenizer: Callable[[str], int],
+    clock: Callable[[], float] | None = None,
+) -> dict[str, int]:
+    """Этап compare: якоря C → три страницы-кандидата и три сравнения.
+
+    Категории: прямая ссылка, тот же класс без прямой связи (прокси —
+    ``topic_id``), другой домен. Отношение длин кандидата к якорю обязано
+    лежать в [0.67, 1.5]; выбор в порядке хешей QID, без якоря и дублей.
+    Невыполнимый якорь — ``pending`` с записью в ``exclusions`` (замена до
+    оценки). Сравнения: W5-против-W5 — ``hard``, остальные ``easy``; пары в
+    каноническом порядке ID. Метрики не участвуют в выборе.
+    """
+    events = EventLog(run_root, run_id=run_id, stage="compare", clock=clock)
+    events.event("start")
+    task_rows = _read_rows(tasks, TASK_FIELDS, ())
+    if len({str(row["task_id"]) for row in task_rows}) != len(task_rows):
+        raise InvalidInputError(f"duplicate task_id in {tasks}")
+    text_rows = _read_rows(texts, TEXT_FIELDS, ())
+    by_text_id: dict[str, dict[str, Any]] = {}
+    for row in text_rows:
+        key = str(row["text_id"])
+        if key in by_text_id:
+            raise IntegrityError(f"duplicate text_id {key!r} in {texts}")
+        by_text_id[key] = row
+    source_rows = _read_rows(sources, SOURCES_REQUIRED, SOURCES_OPTIONAL)
+    sources_by_id: dict[str, Mapping[str, Any]] = {}
+    for row in source_rows:
+        key = str(row["source_id"])
+        if key in sources_by_id:
+            raise IntegrityError(f"duplicate source_id {key!r} in {sources}")
+        sources_by_id[key] = row
+    links_rows = _read_rows(links, LINKS_FIELDS, ())
+    linked_by_qid: dict[str, set[str]] = {}
+    for row in links_rows:
+        qid = str(row["qid"])
+        if qid in linked_by_qid:
+            raise IntegrityError(f"duplicate qid {qid!r} in {links}")
+        linked_by_qid[qid] = {str(item) for item in row["linked_qids"]}
+    pairs_path = run_root / "pairs.jsonl"
+    existing_pairs: dict[str, dict[str, Any]] = {}
+    if pairs_path.exists():
+        for row in _read_rows(pairs_path, PAIR_FIELDS, PAIR_OPTIONAL):
+            existing_pairs[str(row["pair_id"])] = row
+    comparisons_path = run_root / "comparisons.jsonl"
+    existing_comparisons: dict[str, dict[str, Any]] = {}
+    if comparisons_path.exists():
+        for row in _read_rows(comparisons_path, COMPARISON_FIELDS, ()):
+            existing_comparisons[str(row["comparison_id"])] = row
+    exclusions_path = run_root / "exclusions.jsonl"
+    existing_exclusions: dict[str, dict[str, Any]] = {}
+    if exclusions_path.exists():
+        for row in _read_rows(
+            exclusions_path,
+            ("event_id", "stage", "item_id", "reason", "detail"),
+            ("replacement_id",),
+        ):
+            existing_exclusions[str(row["event_id"])] = row
+    counts = {
+        "rows_in": len(task_rows),
+        "rows_ok": 0,
+        "rows_excluded": 0,
+        "rows_failed": 0,
+        "rows_pending": 0,
+    }
+    pairs_out = [dict(row) for row in existing_pairs.values()]
+    comparisons_out = [dict(row) for row in existing_comparisons.values()]
+    exclusions_out = [dict(row) for row in existing_exclusions.values()]
+    for task in task_rows:
+        if task["track"] != "C":
+            counts["rows_excluded"] += 1
+            continue
+        if task["language"] not in ("en", "ru"):
+            raise InvalidInputError(f"task {task['task_id']!r}: language must be en or ru")
+        task_id = str(task["task_id"])
+        existing_ids = {
+            str(row["comparison_id"])
+            for row in comparisons_out
+            if row["task_id"] == task_id
+        }
+        if existing_ids:
+            counts["rows_ok"] += 1
+            continue
+        anchor = by_text_id.get(str(task["reference_id"]))
+        if (
+            anchor is None
+            or anchor["role"] != "anchor"
+            or anchor["language"] != task["language"]
+        ):
+            counts["rows_pending"] += 1
+            events.event("pending", item_id=task_id, reason="anchor missing")
+            continue
+        anchor_qid = _page_qid(sources_by_id, anchor["source_ids"])
+        anchor_topic: Any = None
+        anchor_domain: Any = None
+        for source in anchor["source_ids"]:
+            source_row = sources_by_id.get(str(source))
+            if source_row is not None:
+                anchor_topic = anchor_topic or source_row.get("topic_id")
+                anchor_domain = anchor_domain or source_row.get("domain")
+        if anchor_qid is None:
+            counts["rows_pending"] += 1
+            events.event("pending", item_id=task_id, reason="anchor qid missing")
+            continue
+        anchor_len = tokenizer(str(anchor["text"]))
+        if anchor_len <= 0:
+            raise InvalidInputError(f"task {task_id}: empty anchor text")
+        pool: dict[str, dict[str, Any]] = {}
+        for row in text_rows:
+            if row["role"] != "source" or row["language"] != task["language"]:
+                continue
+            page_qid = _page_qid(sources_by_id, row["source_ids"])
+            if page_qid is None or page_qid == anchor_qid:
+                continue
+            if page_qid in pool:
+                raise IntegrityError(
+                    f"task {task_id}: multiple pages for qid {page_qid!r}"
+                )
+            pool[page_qid] = row
+        linked_qids = linked_by_qid.get(anchor_qid, set())
+        by_topic: dict[str, dict[str, Any]] = {}
+        for qid, row in pool.items():
+            topic = None
+            for source in row["source_ids"]:
+                source_row = sources_by_id.get(str(source))
+                if source_row is not None:
+                    topic = topic or source_row.get("topic_id")
+            if topic is not None:
+                by_topic.setdefault(str(topic), {})[qid] = row
+        ratio_ok: dict[str, bool] = {}
+        for qid, row in pool.items():
+            length = tokenizer(str(row["text"]))
+            ratio = length / anchor_len
+            ratio_ok[qid] = RATIO_LOW <= ratio <= RATIO_HIGH
+
+        def pick(candidates: Iterable[str], _ratio_ok: Mapping[str, bool] = ratio_ok) -> str | None:
+            for qid in sorted(candidates):
+                if _ratio_ok.get(qid) is True:
+                    return qid
+            return None
+
+        linked = pick(linked_qids)
+        same_class = pick(
+            [qid for qid in by_topic.get(str(anchor_topic), {}) if qid not in linked_qids]
+        ) if anchor_topic is not None else None
+        different = pick(
+            [
+                qid
+                for qid in pool
+                if qid != linked
+                and qid != same_class
+                and any(
+                    sources_by_id.get(str(source), {}).get("domain") != anchor_domain
+                    for source in pool[qid]["source_ids"]
+                )
+            ]
+        )
+        categories = [("linked", linked), ("same_class", same_class), ("different", different)]
+        missing = [name for name, qid in categories if qid is None]
+        if missing:
+            counts["rows_pending"] += 1
+            reason = f"infeasible anchor: no {', '.join(missing)} candidate"
+            exclusions_out.append(
+                {
+                    "event_id": _exclusion_id("compare", task_id, reason, ""),
+                    "stage": "compare",
+                    "item_id": task_id,
+                    "reason": reason,
+                    "detail": "",
+                }
+            )
+            events.event("pending", item_id=task_id, reason=reason)
+            continue
+        picked = {name: pool[qid] for name, qid in categories if qid is not None}
+        variant_by_category = {"linked": "related", "same_class": "related", "different": "distant"}
+        pair_by_category: dict[str, str] = {}
+        for name, row in picked.items():
+            qid = next(
+                str(qid)
+                for qid, candidate in pool.items()
+                if candidate["text_id"] == row["text_id"]
+            )
+            pair_id = canonical_sha256(
+                ["pair", task_id, qid, str(row["text_id"])]
+            )
+            pair_by_category[name] = pair_id
+            pairs_out.append(
+                {
+                    "pair_id": pair_id,
+                    "task_id": task_id,
+                    "candidate_id": row["text_id"],
+                    "origin": qid,
+                    "variant": variant_by_category[name],
+                    "bin_ref": task["target_bin"],
+                    "bin_cand": task["target_bin"],
+                    "status": "ok",
+                }
+            )
+        for left_name, right_name, stratum in (
+            ("linked", "same_class", "hard"),
+            ("linked", "different", "easy"),
+            ("same_class", "different", "easy"),
+        ):
+            left, right = sorted(
+                [pair_by_category[left_name], pair_by_category[right_name]]
+            )
+            comparison_id = canonical_sha256(["comparison", [left, right]])
+            comparisons_out.append(
+                {
+                    "comparison_id": comparison_id,
+                    "task_id": task_id,
+                    "left_pair": left,
+                    "right_pair": right,
+                    "stratum": stratum,
+                }
+            )
+        counts["rows_ok"] += 1
+        events.event("item", item_id=task_id, status="ok")
+    pairs_out.sort(key=lambda row: str(row["pair_id"]))
+    comparisons_out.sort(key=lambda row: str(row["comparison_id"]))
+    if pairs_out:
+        _write_rows(pairs_path, pairs_out)
+    if comparisons_out:
+        _write_rows(comparisons_path, comparisons_out)
+    if exclusions_out:
+        _write_rows(exclusions_path, exclusions_out)
     events.event("exit", **counts)
     return counts
