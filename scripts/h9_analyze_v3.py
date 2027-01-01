@@ -14,14 +14,9 @@ import time
 from pathlib import Path
 from typing import Any
 
-from itersum.evaluation.gte import (
-    BGE_NUM_LAYERS,
-    GTE_NUM_LAYERS,
-    load_bge_encoder,
-    load_gte_encoder,
-)
+from itersum.evaluation.gte import BGE_NUM_LAYERS, load_bge_encoder, load_gte_encoder
 from itersum.evaluation.metrics import compute_metrics
-from itersum.evaluation.windows import windowed_gte_match_layers
+from itersum.evaluation.windows import GTE_NUM_LAYERS, windowed_gte_match_layers
 
 
 def pearson(xs: list[float], ys: list[float]) -> float | None:
@@ -158,7 +153,7 @@ def main() -> None:
                 target[(doc_id, cand_id)] = float(row["q"])
 
         # собрать (f1, q) по (domain, lang, variant, layer, split)
-        keyed: dict[tuple, list[tuple[float, float]]] = {}
+        keyed: dict[Any, list[tuple[float, float]]] = {}
         for row in score_rows:
             key_pair = (row["doc_id"], row["cand_id"])
             if key_pair not in target:
@@ -227,7 +222,7 @@ def main() -> None:
                 per_pair=True,
             )
             raw = results["bertscore"]
-            values = list(raw) if isinstance(raw, list) else [raw]
+            values: list[float] = list(raw) if isinstance(raw, list) else [float(raw)]
             for row, f1 in zip(lang_pairs, values, strict=True):
                 score_rows_legacy.append(
                     {
@@ -252,17 +247,17 @@ def main() -> None:
             if row.get("q") is not None:
                 target[(doc_id, cand_id)] = float(row["q"])
 
-        keyed: dict[tuple, list[tuple[float, float]]] = {}
+        legacy_keyed: dict[Any, list[tuple[float, float]]] = {}
         for row in score_rows_legacy:
             key_pair = (row["doc_id"], row["cand_id"])
             if key_pair not in target:
                 continue
             key = (row["domain"], row["lang"], "legacy", None, row["split"])
-            keyed.setdefault(key, []).append((row["f1_raw"], target[key_pair]))
+            legacy_keyed.setdefault(key, []).append((row["f1_raw"], target[key_pair]))
 
         correlation_rows_legacy = []
-        for key in sorted(keyed):
-            values = keyed[key]
+        for key in sorted(legacy_keyed):
+            values = legacy_keyed[key]
             f1s = [v[0] for v in values]
             qs = [v[1] for v in values]
             correlation_rows_legacy.append(
