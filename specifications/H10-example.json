@@ -1,0 +1,29 @@
+{
+  "schema": "H10.1",
+  "purpose": "offline_contract_only",
+  "seed": 42,
+  "language": "en",
+  "models": ["gte:8:full", "gte:8:window", "gte:8:prefix", "mnli:19:window", "mbert:9:window"],
+  "columns": ["split", "group_id", "item_id", "target", "scores"],
+  "rows": [
+    ["development", "a", "a1", 0, [0.1, 0.9, 0.2, 0.2, 0.4]],
+    ["development", "a", "a2", 0.5, [0.5, 0.5, 0.2, 0.8, 0.4]],
+    ["development", "b", "b1", 1, [0.9, 0.1, 0.2, 0.6, 0.4]],
+    ["validation", "c", "c1", 0, [0.3, 0.1, 0.1, 0.1, 0.4]],
+    ["validation", "c", "c2", 1, [0.7, 0.8, 0.1, 0.8, 0.4]],
+    ["test", "d", "d1", 0, [0.8, 0.4, 0.4, 0.1, 0.4]],
+    ["test", "d", "d2", 0.5, [0.5, 0.5, 0.4, 0.5, 0.4]],
+    ["test", "e", "e1", 1, [0.2, 0.6, 0.4, 0.9, 0.4]]
+  ],
+  "expected": {
+    "modern": "gte:8:full",
+    "legacy": "mnli:19:window",
+    "development_r": [1, 0.6546536707079771],
+    "test_r": [-1, 1],
+    "H1": -2,
+    "H2": -2,
+    "H3": null,
+    "undefined": "constant_prefix",
+    "confirmatory": false
+  }
+}
