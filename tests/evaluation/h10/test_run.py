@@ -174,6 +174,48 @@ def test_split_end_to_end(tmp_path: Path) -> None:
     assert splits[0]["split"] == "pilot"
 
 
+def test_split_before_texts_exist(tmp_path: Path) -> None:
+    """Диспетчер не должен передавать split ещё не созданный texts.jsonl.
+
+    Первый прогон пилота: этап split идёт до курации задач, а манифест
+    объявляет артефакт ``texts`` заранее (файл появится на generate).
+    """
+    sources = [
+        {
+            "source_id": "s1",
+            "dataset": "wiki",
+            "revision": "r1",
+            "locator": str(tmp_path / "s1.txt"),
+            "retrieved_utc": "2027-01-01T00:00:00Z",
+            "language": "ru",
+            "license": "CC",
+            "attribution": "a",
+            "use_ok": True,
+            "send_ok": True,
+            "redistribute_ok": True,
+            "reviewer": "r",
+            "review_ref": "r1",
+            "raw_sha256": "0" * 64,
+            "clean_sha256": "0" * 64,
+            "qid": "Q1",
+        }
+    ]
+    (tmp_path / "s1.txt").write_text("alpha", encoding="utf-8")
+    write_jsonl(tmp_path, "sources.jsonl", sources)
+    data = manifest(
+        tmp_path,
+        [
+            {"path": "sources.jsonl", "type": "sources"},
+            {"path": "texts.jsonl", "type": "texts"},
+        ],
+    )
+    data["phase"] = "pilot"
+    path = write_manifest(tmp_path, data)
+    assert run_stage(data, path, "split") == 0
+    splits = read_jsonl(tmp_path / "split.jsonl")
+    assert splits[0]["split"] == "pilot"
+
+
 def test_generate_with_factory(tmp_path: Path) -> None:
     tasks = [
         {

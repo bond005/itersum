@@ -274,12 +274,13 @@ def run_stage(
             clock=clock,
         )
     elif stage == "split":
+        texts_path = artifacts.get("texts")
         run_split(
             artifacts["sources"],
             base_dir,
             run_id=run_id,
             phase=str(manifest["phase"]),
-            texts=artifacts.get("texts"),
+            texts=texts_path if texts_path is not None and texts_path.exists() else None,
             reserved_topics=frozenset(analysis.get("reserved_topics") or []),
             clock=clock,
         )

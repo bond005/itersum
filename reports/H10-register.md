@@ -16,6 +16,10 @@
 - All permissions `use_ok=false`, `send_ok=false`, `redistribute_ok=false` (deny by default; the lead approves permissions after rights review per passage).
 - Validation: the real `sources` stage reads all 383 rows — `rows_in=383, rows_ok=0, rows_excluded=383` with reason `use not permitted`, as expected before approval.
 
+## Approval
+
+**2027-01-01, lead decision:** MTRAG is a public Apache-2.0 dataset; all 383 rows are approved for use, external transmission and publication. The register revision `runs/H10/data/register-pilot-r1.jsonl` sets `use_ok=true`, `send_ok=true`, `redistribute_ok=true` (reviewer `lead`), SHA-256 `2897b035bb6f17d0e8f748d20edc752600ffb4cb2bc46e64d0d0913d3ec3f4e2`. The pilot `sources` stage reads all 383 rows: `rows_in=383, rows_ok=383`; `split` builds 379 groups, all in the `pilot` split.
+
 ## Pending
 
-Rights review per passage (IBM MTRAG license and terms), then a register revision with approved `use_ok`/`send_ok`/`redistribute_ok` and the D4a grouping/split pass. The B/C register (Wikimedia dumps RU/EN, Wikidata relations) and the commissioned expert tasks remain to be curated.
+The B/C register (Wikimedia dumps RU/EN, Wikidata relations) and the commissioned expert tasks remain to be curated.

@@ -40,7 +40,7 @@ Provider pins are hard: `decoding.provider = {"only": ["deepinfra"]}` / `{"only"
 | `lock_sha256` | `36eda329…` | `.venv/bin/pip freeze` (Python 3.12.7) |
 | `protocol_sha256` | `9952bfd1…` | `specifications/H10-execution.md` |
 | `prompts_sha256` | `98f1a258…` | `specifications/H10-prompts.json`, copied to the run root as `prompts.json` |
-| `source_registry_sha256` | `82795500…` | `runs/H10/data/register.jsonl` (383 rows, deny-by-default) |
+| `source_registry_sha256` | `2897b035…` | `runs/H10/data/register-pilot-r1.jsonl` (383 rows, all three permissions approved by the lead, 2027-01-01) |
 | `split_sha256` | `null` | no split map yet (pinned in the next immutable revision) |
 
 ## Budget, approval, analysis
@@ -51,11 +51,11 @@ Provider pins are hard: `decoding.provider = {"only": ["deepinfra"]}` / `{"only"
 
 ## Artifacts
 
-69 entries: inputs `register` (`../data/register.jsonl`), `prompts`, `chat_template_qwen3827`; planned tables `sources`, `texts`, `tasks`, `split`, `links`, `lineage`, `pairs`, `comparisons`, `reviews`, `labels`, `facts`, `agreement`, `scores.parquet`, `calibration`, `trial`, `results`; and **50 selection cells** (`selection:<lang>:<task>:<bin>` for four A tasks and one B task × five bins × two languages). Nothing in the list duplicates an artifact type; no stage output exists yet.
+69 entries: inputs `register` (`../data/register-pilot-r1.jsonl`, the lead-approved revision), `prompts`, `chat_template_qwen3827`; planned tables `sources`, `texts`, `tasks`, `split`, `links`, `lineage`, `pairs`, `comparisons`, `reviews`, `labels`, `facts`, `agreement`, `scores.parquet`, `calibration`, `trial`, `results`; and **50 selection cells** (`selection:<lang>:<task>:<bin>` for four A tasks and one B task × five bins × two languages). Nothing in the list duplicates an artifact type. Realized so far: `sources` 383/383 rows ok, `split` 379 groups (all `pilot`).
 
 ## Pending before live calls
 
-1. D4a register rights review: all 383 MTRAG rows still `use_ok=false` (deny-by-default); the B/C registers (Wikimedia RU/EN, Wikidata, commissioned expert tasks) are not yet curated. `sources` excludes everything until approved.
+1. D4a register rights: **done** — lead decision 2027-01-01, all 383 MTRAG rows `use/send/redistribute=true` (`register-pilot-r1.jsonl`). The B/C registers (Wikimedia RU/EN, Wikidata, commissioned expert tasks) are not yet curated.
 2. Smoke manifest and probes: one short and the longest feasible example per role through `run --stage … --live`, the client-render vs server-echo check, and pinning the actual RouterAI reasoning behavior; the fourth-generator access-and-cost trial uses the pinned gigachat4 record.
 3. The ten-QID translator `trial` (needs both live translators and a Cascade allocation; holder 140648 lives ~1.5 days — relaunch via `scripts/h10_cluster_serve.sh` and re-check the tunnels).
 4. Local GGUF serving: start llama-server with aliases `meno-lite`/`gemma-4`, context ≥ 16 384, and set `H10_LLAMA_BASE_URL`; `H10_VLLM_BASE_URL` must point at the SSH-tunneled cluster endpoints.
