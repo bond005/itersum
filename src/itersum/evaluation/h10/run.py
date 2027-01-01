@@ -46,6 +46,8 @@ STAGE_NAMES = (
     "validate",
     "freeze",
     "test",
+    "export",
+    "verify",
 )
 LIVE_ADAPTERS: dict[str, Any] = {}
 BIN_BUDGETS = (1024, 2048, 4096, 8192, 12288)
@@ -430,5 +432,39 @@ def run_stage(
                 clock=clock,
                 n_draws=int(analysis.get("resamples") or 10_000),
             )
+    elif stage == "export":
+        if live:
+            raise InvalidInputError(f"stage {stage!r} has no live operations (H10-D6a)")
+        from itersum.evaluation.h10.stages_release import run_export
+
+        run_export(
+            manifest=manifest,
+            results=artifacts.get("results", base_dir / "results.json"),
+            freeze=base_dir / "freeze.json",
+            labels=artifacts["labels"],
+            pairs=artifacts["pairs"],
+            comparisons=artifacts["comparisons"],
+            tasks=artifacts["tasks"],
+            texts=artifacts["texts"],
+            sources=artifacts["sources"],
+            reviews=artifacts["reviews"],
+            scores=artifacts["scores"],
+            selection=artifacts["selection"],
+            run_root=base_dir,
+            run_id=run_id,
+            tag=f"H10-{str(manifest['phase'])}-{run_id}",
+            clock=clock,
+        )
+    elif stage == "verify":
+        from itersum.evaluation.h10.stages_release import run_verify
+
+        run_verify(
+            release_dir=base_dir / "release",
+            run_root=base_dir,
+            run_id=run_id,
+            live=live,
+            adapter_factory=adapter_factory,
+            clock=clock,
+        )
     _record_state(base_dir, stage, manifest_sha)
     return 0

@@ -1139,3 +1139,15 @@ def test_run_stage_test_needs_freeze(tmp_path: Path) -> None:
 
     with pytest.raises(IntegrityError, match="freeze"):
         run_stage(scene["manifest"], scene["path"], "test")
+
+
+def test_run_stage_export_rejects_live(tmp_path: Path) -> None:
+    scene = _final_scene(tmp_path)
+    with pytest.raises(InvalidInputError, match="no live operations"):
+        run_stage(scene["manifest"], scene["path"], "export", live=True)
+
+
+def test_run_stage_verify_missing_release_is_integrity(tmp_path: Path) -> None:
+    scene = _final_scene(tmp_path)
+    with pytest.raises(IntegrityError, match="release"):
+        run_stage(scene["manifest"], scene["path"], "verify")
