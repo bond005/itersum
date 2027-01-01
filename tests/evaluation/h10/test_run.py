@@ -375,7 +375,7 @@ class _Judge(FakeProvider):
         super().__call__(attempt, fingerprint, rendered)
         payload = json.loads(rendered.rsplit("\n", 1)[-1])
         if "anchor" in payload:
-            verdict = {"reason": "ok", "choice": "left"}
+            verdict: dict[str, Any] = {"reason": "ok", "choice": "left"}
         else:
             verdict = {"reason": "ok", "score": 7}
             if self.spec.family == "mistral":
