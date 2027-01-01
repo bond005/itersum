@@ -396,3 +396,141 @@ def test_fingerprint_digest_includes_template_hash() -> None:
 
 def test_fingerprint_default_template_hash_is_none() -> None:
     assert make_fingerprint().template_sha256 is None
+
+
+def test_urllib_transport_success(monkeypatch: Any) -> None:
+    from itersum.evaluation.h10.live import UrllibTransport
+
+    class FakeResponse:
+        status = 200
+        headers = {"X-Request-Id": "rid-1"}
+
+        def __enter__(self) -> Any:
+            return self
+
+        def __exit__(self, *args: Any) -> Any:
+            return None
+
+        def read(self) -> bytes:
+            return b'{"ok": true}'
+
+    captured: dict[str, Any] = {}
+
+    def fake_urlopen(request: Any, timeout: float) -> Any:
+        captured["request"] = request
+        captured["timeout"] = timeout
+        return FakeResponse()
+
+    monkeypatch.setattr("itersum.evaluation.h10.live.urllib.request.urlopen", fake_urlopen)
+    transport = UrllibTransport()
+    response = transport.post("http://x/v1", b"{}", {"Content-Type": "application/json"}, 180.0)
+    assert response.status == 200
+    assert response.body == {"ok": True}
+    assert response.request_id == "rid-1"
+    assert captured["timeout"] == 180.0
+    assert captured["request"].get_method() == "POST"
+
+
+def test_urllib_transport_http_error_classified(monkeypatch: Any) -> None:
+    from urllib.error import HTTPError
+
+    from itersum.evaluation.h10.live import UrllibTransport
+
+    error = HTTPError(
+        "http://x/v1",
+        429,
+        "rate limited",
+        {"Retry-After": "7", "X-Request-Id": "rid-2"},
+        None,
+    )
+    error.read = lambda: b'{"detail": "slow down"}'  # type: ignore[method-assign]
+    monkeypatch.setattr(
+        "itersum.evaluation.h10.live.urllib.request.urlopen",
+        lambda _request, timeout: (_ for _ in ()).throw(error),
+    )
+    transport = UrllibTransport()
+    response = transport.post("http://x/v1", b"{}", {}, 180.0)
+    assert response.status == 429
+    assert response.request_id == "rid-2"
+    assert response.retry_after == 7.0
+    assert response.body == {"detail": "slow down"}
+
+
+def test_urllib_transport_invalid_retry_after_is_none(monkeypatch: Any) -> None:
+    from urllib.error import HTTPError
+
+    from itersum.evaluation.h10.live import UrllibTransport
+
+    error = HTTPError("http://x/v1", 503, "boom", {"Retry-After": "soon"}, None)
+    error.read = lambda: b""  # type: ignore[method-assign]
+    monkeypatch.setattr(
+        "itersum.evaluation.h10.live.urllib.request.urlopen",
+        lambda _request, timeout: (_ for _ in ()).throw(error),
+    )
+    transport = UrllibTransport()
+    response = transport.post("http://x/v1", b"{}", {}, 180.0)
+    assert response.status == 503
+    assert response.retry_after is None
+    assert response.body is None  # неразбираемое тело → None
+
+
+def test_urllib_transport_network_error_is_transient(monkeypatch: Any) -> None:
+    from urllib.error import URLError
+
+    from itersum.evaluation.h10.live import UrllibTransport
+
+    monkeypatch.setattr(
+        "itersum.evaluation.h10.live.urllib.request.urlopen",
+        lambda _request, timeout: (_ for _ in ()).throw(URLError("down")),
+    )
+    transport = UrllibTransport()
+    with pytest.raises(TransientFailure) as info:
+        transport.post("http://x/v1", b"{}", {}, 180.0)
+    assert info.value.kind == "network"
+
+
+def test_urllib_transport_timeout_is_transient(monkeypatch: Any) -> None:
+    from itersum.evaluation.h10.live import UrllibTransport
+
+    monkeypatch.setattr(
+        "itersum.evaluation.h10.live.urllib.request.urlopen",
+        lambda _request, timeout: (_ for _ in ()).throw(TimeoutError("too slow")),
+    )
+    transport = UrllibTransport()
+    with pytest.raises(TransientFailure) as info:
+        transport.post("http://x/v1", b"{}", {}, 180.0)
+    assert info.value.kind == "timeout"
+
+
+def test_build_live_provider_default_renderer_factory(monkeypatch: Any) -> None:
+    from itersum.evaluation.h10 import live as live_module
+    from itersum.evaluation.h10 import templates as templates_module
+
+    calls: list[Any] = []
+
+    def fake_build_renderer(*args: Any, **kwargs: Any) -> Any:
+        calls.append((args, kwargs))
+        return FakeRenderer()
+
+    monkeypatch.setattr(templates_module, "build_renderer", fake_build_renderer)
+    provider = live_module.build_live_provider(
+        make_entry(provider="zai", id="glm-5.3-flash", tokenizer_revision="rev9",
+                   chat_template_sha256="a" * 64),
+        env={"ZAI_API_KEY": "k"},
+        transport=FakeTransport(),
+    )
+    assert provider.count_chat(None, "q") == 10
+    assert calls and calls[0][0][0] == "glm-5.3-flash"
+    assert calls[0][1]["template_sha256"] == "a" * 64
+
+
+def test_build_live_provider_unknown_decoding_rejected() -> None:
+    with pytest.raises(InvalidInputError, match="decoding"):
+        make_provider(make_entry(decoding={"thinking": {}, "extra": 1}))
+
+
+def test_renderer_requires_apply_chat_template() -> None:
+    from itersum.evaluation.h10.templates import ChatRenderer
+
+    with pytest.raises(InvalidInputError):
+        ChatRenderer(object(), template_name="broken")

@@ -993,3 +993,315 @@ def test_test_h4_transfer_b_to_a(tmp_path: Path) -> None:
     assert h4["b_modern"] == "bge:12:full"
     assert h4["contrast"] is not None
     assert h4["hypothesis"]["decision"] in {"acceptable", "loss", "inconclusive", "undefined"}
+
+
+def test_validate_kappa_below_threshold_fails(tmp_path: Path) -> None:
+    from itersum.evaluation.h10.stages_final import run_validate
+
+    scene = validate_scene(tmp_path)
+    reviews = read_jsonl(scene["reviews"])
+    for row in reviews:
+        if row["reviewer_id"] == "reader2":
+            row["score"] = int(row["score"]) + 2  # систематический сдвиг → каппа низкая
+    write_jsonl(tmp_path, "reviews.jsonl", reviews)
+    with pytest.raises(IntegrityError, match="below_threshold|gates"):
+        run_validate(
+            selections=[scene["selection"]],
+            labels=scene["labels"],
+            pairs=scene["pairs"],
+            split=scene["split"],
+            tasks=scene["tasks"],
+            reviews=scene["reviews"],
+            agreement=scene["agreement"],
+            attempts=scene["attempts"],
+            comparisons=scene["comparisons"],
+            run_root=tmp_path,
+            run_id="r1",
+        )
+    written = json.loads((tmp_path / "validation.json").read_text(encoding="utf-8"))
+    kappa = next(g for g in written["gates"] if g["gate"] == "reader_kappa")
+    assert kappa["pass"] is False
+    assert kappa["reason"] == "below_threshold"
+
+
+def test_validate_c_gates_with_data(tmp_path: Path) -> None:
+    from itersum.evaluation.h10.stages_final import run_validate
+
+    scene = validate_scene(tmp_path)
+    write_jsonl(
+        tmp_path,
+        "tasks.jsonl",
+        [
+            dict(
+                task_row("c1", "g1", split="validation", track="C", task="closeness"),
+                reference_id="anchor1",
+            )
+        ],
+    )
+    write_jsonl(
+        tmp_path,
+        "comparisons.jsonl",
+        [
+            {
+                "comparison_id": f"c{i}",
+                "task_id": "c1",
+                "left_pair": f"p{i}",
+                "right_pair": f"p{i + 1}",
+                "stratum": "easy",
+            }
+            for i in range(1, 5)
+        ],
+    )
+    labels = [
+        {"item_id": f"c{i}", "choice": "left", "human_choice": "left", "n_valid": 4, "status": "ok"}
+        for i in range(1, 4)
+    ] + [
+        {"item_id": "c4", "choice": "right", "human_choice": "left", "n_valid": 4, "status": "ok"}
+    ]
+    write_jsonl(tmp_path, "labels.jsonl", labels)
+    payload = run_validate(
+        selections=[scene["selection"]],
+        labels=scene["labels"],
+        pairs=scene["pairs"],
+        split=scene["split"],
+        tasks=scene["tasks"],
+        reviews=scene["reviews"],
+        agreement=scene["agreement"],
+        attempts=scene["attempts"],
+        comparisons=scene["comparisons"],
+        run_root=tmp_path,
+        run_id="r1",
+    )
+    gates = {g["gate"]: g for g in payload["gates"]}
+    assert gates["c_decisive_share"]["value"] == 1.0
+    assert gates["c_decisive_agreement"]["value"] == pytest.approx(0.75)
+
+
+def test_validate_missing_c_comparisons_blocked(tmp_path: Path) -> None:
+    from itersum.evaluation.h10.stages_final import run_validate
+
+    scene = validate_scene(tmp_path)
+    write_jsonl(
+        tmp_path,
+        "tasks.jsonl",
+        [dict(task_row("c1", "g1", split="validation", track="C", task="closeness"))],
+    )
+    write_jsonl(tmp_path, "comparisons.jsonl", [])
+    with pytest.raises(IntegrityError):
+        run_validate(
+            selections=[scene["selection"]],
+            labels=scene["labels"],
+            pairs=scene["pairs"],
+            split=scene["split"],
+            tasks=scene["tasks"],
+            reviews=scene["reviews"],
+            agreement=scene["agreement"],
+            attempts=scene["attempts"],
+            comparisons=scene["comparisons"],
+            run_root=tmp_path,
+            run_id="r1",
+        )
+    written = json.loads((tmp_path / "validation.json").read_text(encoding="utf-8"))
+    assert written["blocked"] == ["missing_comparisons"]
+
+
+def test_freeze_default_signer_uses_custodian_key_file(tmp_path: Path, monkeypatch: Any) -> None:
+    from itersum.evaluation.h10.stages_final import run_freeze
+
+    splits = {"g1": "validation"}
+    write_jsonl(tmp_path, "split.jsonl", split_rows(splits))
+    write_jsonl(tmp_path, "tasks.jsonl", [task_row("t1", "g1", split="validation")])
+    write_jsonl(tmp_path, "pairs.jsonl", [pair_row("p1", "t1")])
+    write_jsonl(tmp_path, "labels.jsonl", [label_row("p1")])
+    selection_path = write_selection(tmp_path, "selection.json", selection_json())
+    key_file = tmp_path / "custodian.key"
+    key_file.write_text("ab" * 32, encoding="utf-8")
+    monkeypatch.setenv("H10_CUSTODIAN_KEY_FILE", str(key_file))
+    payload = run_freeze(
+        selections=[selection_path],
+        split=tmp_path / "split.jsonl",
+        labels=tmp_path / "labels.jsonl",
+        pairs=tmp_path / "pairs.jsonl",
+        tasks=tmp_path / "tasks.jsonl",
+        manifest=manifest_data(),
+        run_root=tmp_path,
+        run_id="r1",
+    )
+    assert payload["signature"]
+    import hmac
+
+    expected = hmac.new(bytes.fromhex("ab" * 32), payload["digest"].encode(), "sha256").hexdigest()
+    assert payload["signature"] == expected
+
+
+def test_freeze_rejects_bad_custodian_key_file(tmp_path: Path, monkeypatch: Any) -> None:
+    from itersum.evaluation.h10.stages_final import run_freeze
+
+    write_jsonl(tmp_path, "split.jsonl", split_rows({"g1": "validation"}))
+    write_jsonl(tmp_path, "tasks.jsonl", [task_row("t1", "g1", split="validation")])
+    write_jsonl(tmp_path, "pairs.jsonl", [pair_row("p1", "t1")])
+    write_jsonl(tmp_path, "labels.jsonl", [label_row("p1")])
+    selection_path = write_selection(tmp_path, "selection.json", selection_json())
+    key_file = tmp_path / "custodian.key"
+    key_file.write_text("not-hex", encoding="utf-8")
+    monkeypatch.setenv("H10_CUSTODIAN_KEY_FILE", str(key_file))
+    with pytest.raises(InvalidInputError, match="64 hex"):
+        run_freeze(
+            selections=[selection_path],
+            split=tmp_path / "split.jsonl",
+            labels=tmp_path / "labels.jsonl",
+            pairs=tmp_path / "pairs.jsonl",
+            tasks=tmp_path / "tasks.jsonl",
+            manifest=manifest_data(),
+            run_root=tmp_path,
+            run_id="r1",
+        )
+
+
+def test_test_rejects_changed_split(tmp_path: Path) -> None:
+    from itersum.evaluation.h10.stages_final import run_test
+
+    scene = make_scene(tmp_path)
+    write_jsonl(
+        tmp_path,
+        "split.jsonl",
+        split_rows({f"g{i}": "test" for i in range(1, 5)} | {"g9": "test"}),
+    )
+    with pytest.raises(IntegrityError, match="changed"):
+        run_test(
+            freeze=scene["freeze"],
+            selections=[scene["selection"]],
+            labels=scene["labels"],
+            pairs=scene["pairs"],
+            tasks=scene["tasks"],
+            split=tmp_path / "split.jsonl",
+            scores=scene["scores"],
+            texts=scene["texts"],
+            run_root=tmp_path,
+            run_id="r1",
+            verifier=verifier(),
+        )
+
+
+def test_test_one_group_gives_one_component_reason(tmp_path: Path) -> None:
+    from itersum.evaluation.h10.stages_final import run_test
+
+    scene = make_scene(tmp_path)
+    # Оставляем одну группу test с двумя парами; замораживаем уже изменённую карту.
+    split_path = write_jsonl(
+        tmp_path,
+        "split.jsonl",
+        split_rows({"g1": "test"} | {f"g{i}": "development" for i in range(2, 5)}),
+    )
+    tasks_path = write_jsonl(
+        tmp_path,
+        "tasks.jsonl",
+        [dict(task_row("t1", "g1", split="test"))]
+        + [dict(task_row(f"t{i}", f"g{i}", split="development")) for i in range(2, 5)],
+    )
+    real_labels = scene["labels"].read_bytes()
+    scene["labels"].write_text("", encoding="utf-8")
+    try:
+        from itersum.evaluation.h10.stages_final import run_freeze
+
+        run_freeze(
+            selections=[scene["selection"]],
+            split=split_path,
+            labels=scene["labels"],
+            pairs=scene["pairs"],
+            tasks=tasks_path,
+            manifest=manifest_data(),
+            run_root=tmp_path,
+            run_id="r1",
+            signer=signer(),
+            verifier=verifier(),
+        )
+    finally:
+        scene["labels"].write_bytes(real_labels)
+    payload = run_test(
+        freeze=tmp_path / "freeze.json",
+        selections=[scene["selection"]],
+        labels=scene["labels"],
+        pairs=scene["pairs"],
+        tasks=tasks_path,
+        split=split_path,
+        scores=scene["scores"],
+        texts=scene["texts"],
+        run_root=tmp_path,
+        run_id="r1",
+        verifier=verifier(),
+    )
+    row = payload["rows"][0]
+    assert row["hypotheses"]["H1"]["reason"] == "one_component"
+
+
+def test_test_invalid_selection_config_rejected(tmp_path: Path) -> None:
+    from itersum.evaluation.h10.stages_final import run_test
+
+    scene = make_scene(tmp_path)
+    bad = write_selection(tmp_path, "selection.json", selection_json(modern="nope:1:full"))
+    _make_freeze(
+        tmp_path,
+        bad,
+        scene["split"],
+        scene["labels"],
+        scene["pairs"],
+        scene["tasks"],
+    )
+    with pytest.raises(InvalidInputError):
+        run_test(
+            freeze=tmp_path / "freeze.json",
+            selections=[bad],
+            labels=scene["labels"],
+            pairs=scene["pairs"],
+            tasks=scene["tasks"],
+            split=scene["split"],
+            scores=scene["scores"],
+            texts=scene["texts"],
+            run_root=tmp_path,
+            run_id="r1",
+            verifier=verifier(),
+        )
+
+
+def test_h4_absent_without_a_row(tmp_path: Path) -> None:
+    from itersum.evaluation.h10.stages_final import run_test
+
+    scene = make_scene(tmp_path)
+    b_selection = write_selection(
+        tmp_path, "selection-b.json", selection_json(track="B", modern="bge:12:full")
+    )
+    real_labels = scene["labels"].read_bytes()
+    scene["labels"].write_text("", encoding="utf-8")
+    try:
+        from itersum.evaluation.h10.stages_final import run_freeze
+
+        run_freeze(
+            selections=[b_selection],
+            split=scene["split"],
+            labels=scene["labels"],
+            pairs=scene["pairs"],
+            tasks=scene["tasks"],
+            manifest=manifest_data(),
+            run_root=tmp_path,
+            run_id="r1",
+            signer=signer(),
+            verifier=verifier(),
+        )
+    finally:
+        scene["labels"].write_bytes(real_labels)
+    payload = run_test(
+        freeze=tmp_path / "freeze.json",
+        selections=[b_selection],
+        labels=scene["labels"],
+        pairs=scene["pairs"],
+        tasks=scene["tasks"],
+        split=scene["split"],
+        scores=scene["scores"],
+        texts=scene["texts"],
+        run_root=tmp_path,
+        run_id="r1",
+        verifier=verifier(),
+        n_draws=50,
+    )
+    assert "H4" not in payload

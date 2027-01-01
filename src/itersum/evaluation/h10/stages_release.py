@@ -454,16 +454,19 @@ def _replay_selection(release_dir: Path, raw: Mapping[str, Any]) -> dict[str, An
     from itersum.evaluation.h10.contracts import parse_config
 
     selection = raw.get("selection") or {}
-    ab_rows = [
-        json.loads(line)
-        for line in (release_dir / "ab.jsonl").read_text(encoding="utf-8").splitlines()
-        if line.strip()
-    ]
-    score_rows = [
-        json.loads(line)
-        for line in (release_dir / "scores.jsonl").read_text(encoding="utf-8").splitlines()
-        if line.strip()
-    ]
+    try:
+        ab_rows = [
+            json.loads(line)
+            for line in (release_dir / "ab.jsonl").read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+        score_rows = [
+            json.loads(line)
+            for line in (release_dir / "scores.jsonl").read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+    except (OSError, ValueError) as exc:
+        return {"pass": False, "problem": str(exc)}
     development = {
         str(row["item_id"]): row
         for row in ab_rows

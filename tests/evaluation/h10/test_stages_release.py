@@ -472,3 +472,156 @@ def test_verify_f1_sample_skipped_without_live(tmp_path: Path) -> None:
     payload = run_verify(release_dir=tmp_path / "release", run_root=tmp_path, run_id="pilot-test")
     assert payload["checks"]["f1_sample"]["status"] == "skipped"
     assert payload["pass"] is True
+
+
+def test_export_salt_from_env(tmp_path: Path, monkeypatch: Any) -> None:
+    monkeypatch.setenv("H10_PSEUDONYM_SALT", "e" * 32)
+    files = scene(tmp_path)
+    from itersum.evaluation.h10.stages_release import run_export
+
+    payload = run_export(
+        manifest=manifest_data(["export"]),
+        results=files["results"],
+        freeze=files["freeze"],
+        labels=files["labels"],
+        pairs=files["pairs"],
+        comparisons=files["comparisons"],
+        tasks=files["tasks"],
+        texts=files["texts"],
+        sources=files["sources"],
+        reviews=files["reviews"],
+        scores=files["scores"],
+        selection=files["selection"],
+        run_root=tmp_path,
+        run_id="pilot-test",
+        tag="t",
+    )
+    assert payload["tag"] == "t"
+    reviews = read_jsonl(tmp_path / "release" / "reviews.jsonl")
+    assert reviews[0]["reviewer_id"].startswith("rev-")
+
+
+def test_export_rejects_short_salt(tmp_path: Path) -> None:
+    with pytest.raises(InvalidInputError, match="salt"):
+        export(tmp_path, salt="short")
+
+
+def test_export_emits_c_projections(tmp_path: Path) -> None:
+    files = scene(tmp_path)
+    write_jsonl(
+        tmp_path,
+        "comparisons.jsonl",
+        [
+            {
+                "comparison_id": "c1",
+                "task_id": "t1",
+                "left_pair": "p1",
+                "right_pair": "p2",
+                "stratum": "easy",
+            }
+        ],
+    )
+    write_jsonl(
+        tmp_path,
+        "labels.jsonl",
+        [
+            {"item_id": "p1", "quality": 0.6, "n_valid": 6, "status": "ok"},
+            {"item_id": "p2", "quality": 0.7, "n_valid": 6, "status": "ok"},
+            {"item_id": "p3", "quality": 0.8, "n_valid": 6, "status": "ok"},
+            {"item_id": "p4", "quality": 0.9, "n_valid": 6, "status": "ok"},
+            {"item_id": "c1", "choice": "left", "n_valid": 4, "status": "ok"},
+        ],
+    )
+    from itersum.evaluation.h10.stages_release import run_export
+
+    run_export(
+        manifest=manifest_data(["export"]),
+        results=files["results"],
+        freeze=files["freeze"],
+        labels=files["labels"],
+        pairs=files["pairs"],
+        comparisons=files["comparisons"],
+        tasks=files["tasks"],
+        texts=files["texts"],
+        sources=files["sources"],
+        reviews=files["reviews"],
+        scores=files["scores"],
+        selection=files["selection"],
+        run_root=tmp_path,
+        run_id="pilot-test",
+        pseudonym_salt="s" * 32,
+    )
+    c_rows = read_jsonl(tmp_path / "release" / "c.jsonl")
+    assert len(c_rows) == 1
+    assert c_rows[0]["comparison_id"] == "c1"
+    assert c_rows[0]["choice"] == "left"
+    assert c_rows[0]["anchor"] == "ref1"
+    assert c_rows[0]["left"] == "cand1"
+
+
+def test_verify_yaml_failure_detected(tmp_path: Path) -> None:
+    from itersum.evaluation.h10.stages_release import run_verify
+
+    export(tmp_path)
+    (tmp_path / "release" / "release.yaml").write_text(": : bad yaml", encoding="utf-8")
+    with pytest.raises(IntegrityError, match="yaml"):
+        run_verify(release_dir=tmp_path / "release", run_root=tmp_path, run_id="pilot-test")
+    verification = json.loads((tmp_path / "verification.json").read_text(encoding="utf-8"))
+    assert verification["checks"]["yaml"]["pass"] is False
+
+
+def test_verify_reconciliation_failure_detected(tmp_path: Path) -> None:
+    from itersum.evaluation.h10.stages_release import run_verify
+
+    export(tmp_path)
+    release_manifest = json.loads(
+        (tmp_path / "release" / "release.json").read_text(encoding="utf-8")
+    )
+    release_manifest["counts"]["pairs"]["rows_in"] = 99
+    (tmp_path / "release" / "release.json").write_text(
+        json.dumps(release_manifest, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+    # Хеши теперь не сходятся — правки манифеста выпуска требуют перевыпуска.
+    with pytest.raises(IntegrityError):
+        run_verify(release_dir=tmp_path / "release", run_root=tmp_path, run_id="pilot-test")
+
+
+def test_verify_replay_failure_detected(tmp_path: Path) -> None:
+    from itersum.evaluation.h10.stages_release import run_verify
+
+    export(tmp_path)
+    (tmp_path / "release" / "ab.jsonl").write_text(
+        (tmp_path / "release" / "ab.jsonl")
+        .read_text(encoding="utf-8")
+        .replace('"quality": 0.6', '"quality": 0.1'),
+        encoding="utf-8",
+    )
+    with pytest.raises(IntegrityError):
+        run_verify(release_dir=tmp_path / "release", run_root=tmp_path, run_id="pilot-test")
+
+
+def test_verify_f1_sample_with_fake_adapters_detects_mismatch(tmp_path: Path) -> None:
+    from itersum.evaluation.h10.encoders import FakeAdapterFactory
+    from itersum.evaluation.h10.stages_release import run_verify
+
+    export(tmp_path)
+    with pytest.raises(IntegrityError, match="f1_sample"):
+        run_verify(
+            release_dir=tmp_path / "release",
+            run_root=tmp_path,
+            run_id="pilot-test",
+            live=True,
+            adapter_factory=FakeAdapterFactory(),
+        )
+    verification = json.loads((tmp_path / "verification.json").read_text(encoding="utf-8"))
+    assert verification["checks"]["f1_sample"]["status"] == "checked"
+    assert verification["checks"]["f1_sample"]["pass"] is False
+
+
+def test_verify_missing_release_file_fails(tmp_path: Path) -> None:
+    from itersum.evaluation.h10.stages_release import run_verify
+
+    export(tmp_path)
+    (tmp_path / "release" / "scores.jsonl").unlink()
+    with pytest.raises(IntegrityError, match="hash"):
+        run_verify(release_dir=tmp_path / "release", run_root=tmp_path, run_id="pilot-test")

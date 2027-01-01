@@ -148,3 +148,52 @@ def test_register_row_rejects_missing_field(tmp_path: Path) -> None:
         register_row(dataset="d", revision="r", locator="l", language="en",
                      license="CC", attribution="a", reviewer="r", review_ref="r1",
                      retrieved_utc="")
+
+
+def test_mtrag_duplicate_ids_skipped(tmp_path: Path) -> None:
+    rows, skipped = extract(tmp_path, [mtrag_row("t1"), mtrag_row("t1")])
+    assert len(rows) == 1
+    assert skipped == {"duplicate_id": 1}
+
+
+def test_mtrag_missing_dialogue_skipped(tmp_path: Path) -> None:
+    rows, skipped = extract(tmp_path, [mtrag_row("t1", dialogue=[])])
+    assert rows == []
+    assert skipped == {"no_dialogue": 1}
+
+
+def test_mtrag_empty_last_question_skipped(tmp_path: Path) -> None:
+    rows, skipped = extract(
+        tmp_path, [mtrag_row("t1", dialogue=[{"speaker": "USER", "text": "   "}])]
+    )
+    assert rows == []
+    assert skipped == {"no_question": 1}
+
+
+def test_mtrag_non_dict_last_turn_skipped(tmp_path: Path) -> None:
+    rows, skipped = extract(tmp_path, [mtrag_row("t1", dialogue=["plain string"])])
+    assert rows == []
+    assert skipped == {"no_question": 1}
+
+
+def test_register_row_carries_optional_fields(tmp_path: Path) -> None:
+    from itersum.evaluation.h10.register import register_row
+
+    row = register_row(
+        dataset="wiki",
+        revision="r",
+        locator="unused",
+        language="ru",
+        license="CC",
+        attribution="a",
+        reviewer="lead",
+        review_ref="r1",
+        retrieved_utc="2027-01-01T00:00:00Z",
+        qid="Q1",
+        page_id="p1",
+        topic_id="t1",
+    )
+    assert row["qid"] == "Q1"
+    assert row["page_id"] == "p1"
+    assert row["topic_id"] == "t1"
+    assert row["use_ok"] is False
