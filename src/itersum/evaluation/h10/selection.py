@@ -13,8 +13,8 @@ import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
-from itersum.evaluation.h10.contracts import ConfigRef, config_id
-from itersum.evaluation.h10.errors import NoEligibleChoiceError
+from itersum.evaluation.h10.contracts import MODELS, ConfigRef, config_id, parse_config
+from itersum.evaluation.h10.errors import InvalidInputError, NoEligibleChoiceError
 
 TIE_EPSILON = 1e-12
 # Рабочее допущение D1 (H10-natural-answers §Observations): δ=0,02 до
@@ -115,9 +115,7 @@ def select_winners(
     items = sorted(targets)
     if not items:
         raise NoEligibleChoiceError("no items for selection (H10-D5b)")
-    cost_map = costs or {}
-    correlations: dict[str, float | None] = {}
-    undefined: list[str] = []
+    columns: dict[str, list[float]] = {}
     for ref in configs:
         cid = config_id(ref)
         values = scores.get(cid)
@@ -128,7 +126,51 @@ def select_winners(
             if item not in values:
                 raise ValueError(f"incomplete matrix: missing score for {item!r} in {cid}")
             column.append(values[item])
-        correlations[cid] = pearson([targets[item] for item in items], column)
+        columns[cid] = column
+    return _select(
+        configs, [(item, targets[item]) for item in items], columns, costs or {}
+    )
+
+
+def select_winners_rows(
+    configs: Sequence[ConfigRef],
+    rows: Sequence[tuple[str, float, Mapping[str, float]]],
+    costs: Mapping[str, CostInfo] | None = None,
+) -> SelectionResult:
+    """Подбор победителей по списку строк с кратностями (D5b.6).
+
+    Строки одной группы, попавшей в розыгрыш несколько раз, повторяются —
+    взвешенная корреляция учитывает кратности; повторный выбор на test
+    запрещён вызывающим. Неполная строка (нет конфигурации или оценки) —
+    ошибка; без допустимых строк — NoEligibleChoiceError.
+    """
+    if not rows:
+        raise NoEligibleChoiceError("no rows for selection (H10-D5b)")
+    columns: dict[str, list[float]] = {}
+    for ref in configs:
+        cid = config_id(ref)
+        values: list[float] = []
+        for item, _, row_scores in rows:
+            if cid not in row_scores:
+                raise ValueError(f"incomplete matrix: missing score for {item!r} in {cid}")
+            values.append(row_scores[cid])
+        columns[cid] = values
+    return _select(configs, [(item, target) for item, target, _ in rows], columns, costs or {})
+
+
+def _select(
+    configs: Sequence[ConfigRef],
+    items: Sequence[tuple[str, float]],
+    columns: Mapping[str, Sequence[float]],
+    cost_map: Mapping[str, CostInfo],
+) -> SelectionResult:
+    """Общий подбор: корреляции Пирсона и правило ничьих (D5b.2)."""
+    correlations: dict[str, float | None] = {}
+    undefined: list[str] = []
+    targets = [target for _, target in items]
+    for ref in configs:
+        cid = config_id(ref)
+        correlations[cid] = pearson(targets, list(columns[cid]))
         if correlations[cid] is None:
             undefined.append(cid)
 
@@ -163,6 +205,24 @@ def select_winners(
         undefined=tuple(sorted(undefined)),
         n_items=len(items),
     )
+
+
+def fixed_layer_correlations(result: SelectionResult) -> dict[str, float | None]:
+    """r закреплённых слоёв D5a среди посчитанных конфигураций (D5b.2).
+
+    Фиксированные слои (mbert 6/9, xlmr 6, mnli 19, rosberta 20) сравниваются
+    с победителем; возвращаются их корреляции из результата подбора
+    (только режим ``window``).
+    """
+    fixed: dict[str, float | None] = {}
+    for cid, value in result.r.items():
+        try:
+            ref = parse_config(cid)
+        except InvalidInputError:
+            continue
+        if ref.mode == "window" and ref.layer in MODELS[ref.key].fixed:
+            fixed[cid] = value
+    return dict(sorted(fixed.items()))
 
 
 def _correlation_by_id(

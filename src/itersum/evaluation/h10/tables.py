@@ -143,8 +143,16 @@ def build_selection_input(
     language: str,
     task: str,
     bin_: str,
+    *,
+    target: str = "quality",
+    exclude_family: str | None = None,
 ) -> SelectionInput:
-    """Соединить таблицы манифеста в матрицу подбора одной ячейки (D5b.1)."""
+    """Соединить таблицы манифеста в матрицу подбора одной ячейки (D5b.1).
+
+    ``target`` — числовое поле labels для корреляции (``quality`` по
+    умолчанию; D5b.2 повторяет подбор по судьям с ``mistral``/``glm``).
+    ``exclude_family`` — панель без семейства генераторов (D5b.2).
+    """
     artifacts = manifest.get("artifacts")
     if not isinstance(artifacts, list):
         raise InvalidInputError("manifest has no artifacts list")
@@ -182,10 +190,12 @@ def build_selection_input(
     if test_ids:
         raise IntegrityError(f"test task IDs reached selection: {test_ids} (H10-D6a)")
     dev_ids = {str(row["task_id"]) for row in filtered if row["split"] == "development"}
+    task_by_id = {str(row["task_id"]): row for row in filtered if row["split"] == "development"}
 
     seen_pairs: set[str] = set()
     ok_pairs: list[dict[str, Any]] = []
     excluded = 0
+    family_excluded = 0
     for row in pairs_rows:
         if str(row["task_id"]) not in dev_ids:
             continue
@@ -195,6 +205,9 @@ def build_selection_input(
         seen_pairs.add(pair_id)
         if row["status"] != "ok":
             excluded += 1
+            continue
+        if exclude_family is not None and row["origin"] == exclude_family:
+            family_excluded += 1
             continue
         ok_pairs.append(row)
     pair_ids = sorted({str(row["pair_id"]) for row in ok_pairs})
@@ -210,12 +223,12 @@ def build_selection_input(
         label = labels_by_item.get(pair_id)
         if label is None or label["status"] != "ok":
             raise InvalidInputError(f"missing usable label for pair {pair_id!r}")
-        quality = label.get("quality")
+        quality = label.get(target)
         if not isinstance(quality, (int, float)) or isinstance(quality, bool):
-            raise InvalidInputError(f"missing quality for pair {pair_id!r}")
+            raise InvalidInputError(f"missing {target} for pair {pair_id!r}")
         value = float(quality)
         if not math.isfinite(value) or not 0.0 <= value <= 1.0:
-            raise InvalidInputError(f"invalid quality {quality!r} for pair {pair_id!r}")
+            raise InvalidInputError(f"invalid {target} {quality!r} for pair {pair_id!r}")
         targets[pair_id] = value
 
     texts_by_id: dict[str, dict[str, Any]] = {}
@@ -300,6 +313,11 @@ def build_selection_input(
             raise InvalidInputError(f"incomplete matrix: {cid} is missing {missing[:5]} (H10-D5b)")
 
     costs = _read_calibration(by_type)
+    pair_groups = {
+        str(row["pair_id"]): str(task_by_id[str(row["task_id"])]["group_id"])
+        for row in ok_pairs
+    }
+    origins = sorted({str(row["origin"]) for row in ok_pairs})
     group_ids = {str(row["group_id"]) for row in filtered if row["split"] == "development"}
     ordered_ids = [config_id(ref) for ref in ordered]
     input_hash = canonical_sha256(
@@ -307,6 +325,7 @@ def build_selection_input(
             "language": language,
             "task": task,
             "bin": bin_,
+            "target": target,
             "pairs": pair_ids,
             "targets": {pair_id: targets[pair_id] for pair_id in pair_ids},
             "scores": {
@@ -329,6 +348,9 @@ def build_selection_input(
         meta={
             "n_groups": len(group_ids),
             "excluded": excluded,
+            "family_excluded": family_excluded,
+            "pair_groups": pair_groups,
+            "origins": origins,
             "input_sha256": input_hash,
         },
     )

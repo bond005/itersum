@@ -43,6 +43,8 @@ def build_parser() -> argparse.ArgumentParser:
     select_mode = select.add_mutually_exclusive_group()
     select_mode.add_argument("--offline", action="store_true", help="no network (default)")
     select_mode.add_argument("--live", action="store_true", help="allow network (not implemented)")
+    select.add_argument("--bootstrap", type=int, default=0,
+                        help="cluster-draw selection frequencies (D5b.6, 0 = off)")
     select.add_argument("--out", metavar="PATH", help="write selection.json here instead of stdout")
 
     run = subparsers.add_parser("run", help="run one stage of the D6a pipeline")
@@ -78,7 +80,14 @@ def main(argv: Sequence[str] | None = None) -> int:
                 )
                 return 2
             out = Path(args.out) if args.out else None
-            return run_select_manifest(Path(args.manifest), args.language, args.task, args.bin, out)
+            return run_select_manifest(
+                Path(args.manifest),
+                args.language,
+                args.task,
+                args.bin,
+                out,
+                bootstrap_draws=args.bootstrap,
+            )
         if args.command == "run":
             manifest = Path(args.manifest)
             try:

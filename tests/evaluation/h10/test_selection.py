@@ -255,3 +255,57 @@ def test_evaluate_test_constant_modern_h2_reason() -> None:
     outcome = evaluate_test(TEST_TARGETS, scores, modern, legacy, delta=0.02)
     assert outcome.contrasts["H2"] is None
     assert outcome.reasons["H2"] == "constant_full"
+
+
+# -- веха 3: выбор с кратностями, фиксированные слои -------------------------
+
+
+def test_select_winners_rows_matches_mapping() -> None:
+    from itersum.evaluation.h10.selection import select_winners_rows
+
+    rows = [
+        (item, DEV_TARGETS[item], {cid: DEV_SCORES[cid][item] for cid in DEV_SCORES})
+        for item in ("a1", "a2", "b1")
+    ]
+    via_rows = select_winners_rows([parse_config(m) for m in FIXTURE_MODELS], rows)
+    via_map = select_winners(
+        [parse_config(m) for m in FIXTURE_MODELS], DEV_TARGETS, DEV_SCORES
+    )
+    assert via_rows.modern == via_map.modern
+    assert via_rows.legacy == via_map.legacy
+    assert via_rows.r == via_map.r
+
+
+def test_select_winners_rows_weights_by_multiplicity() -> None:
+    from itersum.evaluation.h10.selection import select_winners_rows
+
+    configs = [parse_config("gte:8:full")]
+    g1 = [
+        ("a1", 0.0, {"gte:8:full": 0.0}),
+        ("a2", 1.0, {"gte:8:full": 1.0}),
+    ]
+    g2 = [("b1", 1.0, {"gte:8:full": 0.0})]
+    assert select_winners_rows(configs, [*g1, *g2]).r["gte:8:full"] == pytest.approx(0.5)
+    # Кратность g1 меняет взвешенную корреляцию: 2/3, а не 0.5.
+    weighted = select_winners_rows(configs, [*g1, *g1, *g2]).r["gte:8:full"]
+    assert weighted == pytest.approx(2.0 / 3.0)
+
+
+def test_select_winners_rows_no_eligible() -> None:
+    from itersum.evaluation.h10.selection import select_winners_rows
+
+    rows = [("a1", 1.0, {"gte:8:full": 0.5})]
+    with pytest.raises(NoEligibleChoiceError):
+        select_winners_rows([parse_config("gte:8:full")], rows)
+
+
+def test_fixed_layer_correlations() -> None:
+    from itersum.evaluation.h10.selection import fixed_layer_correlations
+
+    result = select_winners(
+        [parse_config(model) for model in FIXTURE_MODELS], DEV_TARGETS, DEV_SCORES
+    )
+    fixed = fixed_layer_correlations(result)
+    assert set(fixed) == {"mbert:9:window", "mnli:19:window"}
+    assert fixed["mnli:19:window"] == pytest.approx(0.6546536707079771, abs=1e-10)
+    assert fixed["mbert:9:window"] is None

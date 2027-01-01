@@ -15,13 +15,16 @@ from typing import Any
 
 from itersum.evaluation.h10.canonical import sha256_hex
 from itersum.evaluation.h10.contracts import config_id, manifest_problems, validate_manifest
-from itersum.evaluation.h10.errors import InvalidInputError
+from itersum.evaluation.h10.errors import InvalidInputError, NoEligibleChoiceError
 from itersum.evaluation.h10.fixture import FixtureRow, load_expected, load_fixture
 from itersum.evaluation.h10.selection import (
     FIXTURE_DELTA,
+    SelectionResult,
     evaluate_test,
+    fixed_layer_correlations,
     pearson,
     select_winners,
+    select_winners_rows,
 )
 from itersum.evaluation.h10.tables import build_selection_input
 
@@ -186,8 +189,22 @@ def manifest_check(path: Path) -> dict[str, Any]:
     }
 
 
-def select_manifest(manifest_path: Path, language: str, task: str, bin_: str) -> dict[str, Any]:
-    """Подбор победителей по таблицам манифеста (только development)."""
+def select_manifest(
+    manifest_path: Path,
+    language: str,
+    task: str,
+    bin_: str,
+    *,
+    bootstrap_draws: int = 0,
+) -> dict[str, Any]:
+    """Подбор победителей по таблицам манифеста (только development).
+
+    Помимо основного подбора по ``quality`` возвращает: корреляции
+    фиксированных слоёв D5a (D5b.2), панели по судьям ``mistral``/``glm``
+    (D5b.2), подбор с исключением каждого семейства генераторов (D5b.2) и,
+    при ``bootstrap_draws > 0``, частоты выбора на кластерных розыгрышах
+    development (D5b.6).
+    """
     try:
         raw = manifest_path.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as exc:
@@ -199,14 +216,16 @@ def select_manifest(manifest_path: Path, language: str, task: str, bin_: str) ->
     if not isinstance(data, dict):
         raise InvalidInputError(f"manifest {manifest_path} is not a JSON object")
     validate_manifest(data)
-    selection_input = build_selection_input(data, manifest_path.parent, language, task, bin_)
+    selection_input = build_selection_input(
+        data, manifest_path.parent, language, task, bin_
+    )
     winners = select_winners(
         list(selection_input.configs),
         selection_input.targets,
         selection_input.scores,
         selection_input.costs,
     )
-    return {
+    payload: dict[str, Any] = {
         "schema": "H10.1",
         "track": "A",
         "language": language,
@@ -219,11 +238,135 @@ def select_manifest(manifest_path: Path, language: str, task: str, bin_: str) ->
         "overall": config_id(winners.overall) if winners.overall is not None else None,
         "r": winners.r,
         "undefined": list(winners.undefined),
+        "fixed": fixed_layer_correlations(winners),
+        "panels": _judge_panels(data, manifest_path.parent, language, task, bin_),
+        "leave_one_out": _leave_one_out(
+            data, manifest_path.parent, language, task, bin_, selection_input
+        ),
         "n_pairs": winners.n_items,
         "n_groups": selection_input.meta["n_groups"],
         "exclusions": selection_input.meta["excluded"],
         "input_sha256": selection_input.meta["input_sha256"],
     }
+    if bootstrap_draws > 0:
+        payload["selection_frequencies"] = _bootstrap_frequencies(
+            selection_input, bootstrap_draws
+        )
+    return payload
+
+
+def _winner_section(result: SelectionResult, n_items: int) -> dict[str, Any]:
+    return {
+        "modern": config_id(result.modern) if result.modern is not None else None,
+        "legacy": config_id(result.legacy) if result.legacy is not None else None,
+        "overall": config_id(result.overall) if result.overall is not None else None,
+        "r": result.r,
+        "n_pairs": n_items,
+    }
+
+
+def _judge_panels(
+    manifest: Mapping[str, Any],
+    base_dir: Path,
+    language: str,
+    task: str,
+    bin_: str,
+) -> dict[str, Any]:
+    panels: dict[str, Any] = {}
+    for field in ("mistral", "glm"):
+        try:
+            panel = build_selection_input(
+                manifest, base_dir, language, task, bin_, target=field
+            )
+        except InvalidInputError as exc:
+            panels[field] = {"status": "missing", "reason": str(exc)}
+            continue
+        result = select_winners(
+            list(panel.configs), panel.targets, panel.scores, panel.costs
+        )
+        panels[field] = {"status": "ok", **_winner_section(result, result.n_items)}
+    return panels
+
+
+def _leave_one_out(
+    manifest: Mapping[str, Any],
+    base_dir: Path,
+    language: str,
+    task: str,
+    bin_: str,
+    primary: SelectionInput,
+) -> dict[str, Any]:
+    sections: dict[str, Any] = {}
+    for family in primary.meta["origins"]:
+        try:
+            panel = build_selection_input(
+                manifest, base_dir, language, task, bin_, exclude_family=family
+            )
+        except InvalidInputError as exc:
+            sections[str(family)] = {"status": "missing", "reason": str(exc)}
+            continue
+        try:
+            result = select_winners(
+                list(panel.configs), panel.targets, panel.scores, panel.costs
+            )
+        except NoEligibleChoiceError as exc:
+            sections[str(family)] = {
+                "status": "no_eligible",
+                "reason": str(exc),
+                "n_pairs": len(panel.targets),
+            }
+            continue
+        sections[str(family)] = {
+            "status": "ok",
+            **_winner_section(result, result.n_items),
+            "excluded_pairs": panel.meta["family_excluded"],
+        }
+    return sections
+
+
+def _bootstrap_frequencies(
+    selection_input: SelectionInput, n_draws: int
+) -> dict[str, object]:
+    from collections import Counter
+
+    from itersum.evaluation.h10.resampling import selection_frequencies
+
+    pairs_by_group: dict[str, list[str]] = {}
+    for pair_id, group in selection_input.meta["pair_groups"].items():
+        pairs_by_group.setdefault(str(group), []).append(str(pair_id))
+    observed = sorted(pairs_by_group)
+    if len(observed) < 2:
+        raise InvalidInputError(
+            "selection frequencies need at least two development groups (H10-D5b)"
+        )
+
+    def select(drawn: list[str]) -> tuple[str, int] | None:
+        counts = Counter(drawn)
+        rows: list[tuple[str, float, dict[str, float]]] = []
+        for group, multiplicity in counts.items():
+            for pair_id in pairs_by_group[group]:
+                row = (
+                    pair_id,
+                    selection_input.targets[pair_id],
+                    {
+                        config_id(ref): selection_input.scores[config_id(ref)][pair_id]
+                        for ref in selection_input.configs
+                    },
+                )
+                for _ in range(multiplicity):
+                    rows.append(row)
+        try:
+            result = select_winners_rows(
+                list(selection_input.configs), rows, selection_input.costs
+            )
+        except NoEligibleChoiceError:
+            return None
+        overall = result.overall
+        if overall is None:
+            return None
+        return overall.key, overall.layer
+
+    return selection_frequencies(observed, select, n_draws=n_draws)
 
 
 def write_result(payload: Mapping[str, Any], out: Path | None) -> None:
@@ -251,9 +394,17 @@ def run_check_manifest(path: Path, out: Path | None = None) -> int:
 
 
 def run_select_manifest(
-    manifest_path: Path, language: str, task: str, bin_: str, out: Path | None = None
+    manifest_path: Path,
+    language: str,
+    task: str,
+    bin_: str,
+    out: Path | None = None,
+    *,
+    bootstrap_draws: int = 0,
 ) -> int:
     """Код выхода 0; ошибки подбора поднимаются как H10Error."""
-    result = select_manifest(manifest_path, language, task, bin_)
+    result = select_manifest(
+        manifest_path, language, task, bin_, bootstrap_draws=bootstrap_draws
+    )
     write_result(result, out)
     return 0

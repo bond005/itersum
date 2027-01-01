@@ -314,3 +314,95 @@ def test_select_manifest_candidate_language_mismatch_reverse(tmp_path: Path) -> 
     )
     with pytest.raises(InvalidInputError):
         select_manifest(path, "en", "grounded_qa", "long")
+
+
+# -- веха 3: панели, leave-one-out, фиксированные слои, бутстрэп --------------
+
+
+def test_select_manifest_includes_fixed_panels_and_loo(tmp_path: Path) -> None:
+    _, path = select_tables(tmp_path)
+    result = select_manifest(path, "en", "grounded_qa", "long")
+    assert result["fixed"] == {
+        "mbert:9:window": None,
+        "mnli:19:window": pytest.approx(-1.0, abs=1e-10),
+    }
+    # В фикстуре нет полей судей — панели помечаются как missing.
+    assert result["panels"]["mistral"]["status"] == "missing"
+    assert result["panels"]["glm"]["status"] == "missing"
+    # Исключение единственного семейства не оставляет пар — missing.
+    assert result["leave_one_out"]["qwen"]["status"] == "missing"
+
+
+def test_select_manifest_judge_panels(tmp_path: Path) -> None:
+    manifest, path = select_tables(tmp_path)
+    labels_path = path.parent / "labels"
+    rows = [
+        json.loads(line)
+        for line in labels_path.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    rows[0]["mistral"] = 0.2
+    rows[0]["glm"] = 0.1
+    rows[1]["mistral"] = 0.8
+    rows[1]["glm"] = 0.9
+    labels_path.write_text(
+        "".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8"
+    )
+    result = select_manifest(path, "en", "grounded_qa", "long")
+    for field in ("mistral", "glm"):
+        panel = result["panels"][field]
+        assert panel["status"] == "ok"
+        assert panel["n_pairs"] == 2
+        assert panel["modern"] is not None
+
+
+def test_select_manifest_two_families_leave_one_out(tmp_path: Path) -> None:
+    manifest, path = select_tables(tmp_path)
+    pairs_path = path.parent / "pairs"
+    rows = [
+        json.loads(line)
+        for line in pairs_path.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    rows[0]["origin"] = "gemma"
+    pairs_path.write_text(
+        "".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8"
+    )
+    result = select_manifest(path, "en", "grounded_qa", "long")
+    assert set(result["leave_one_out"]) == {"gemma", "qwen"}
+    # После исключения семейства остаётся одна пара — корреляция неопределена.
+    for family in ("gemma", "qwen"):
+        assert result["leave_one_out"][family]["status"] == "no_eligible"
+        assert result["leave_one_out"][family]["n_pairs"] == 1
+
+
+def test_select_manifest_bootstrap_frequencies(tmp_path: Path) -> None:
+    tmp = tmp_path / "boot"
+    tmp.mkdir()
+    manifest, path = select_tables(tmp)
+    # Два задания в разных группах: g1 → t1/p1, g2 → t2/p2.
+    tasks_path = tmp / "tasks"
+    tasks = [
+        json.loads(line)
+        for line in tasks_path.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    tasks[1]["group_id"] = "g2"
+    tasks_path.write_text(
+        "".join(json.dumps(row) + "\n" for row in tasks), encoding="utf-8"
+    )
+    result = select_manifest(path, "en", "grounded_qa", "long", bootstrap_draws=10)
+    frequencies = result["selection_frequencies"]
+    assert frequencies["draws"] == 10
+    defined = sum(frequencies["family"].values())
+    assert frequencies["undefined"] + defined == 10
+    assert sum(frequencies["layer"].values()) == defined
+    # Розыгрыш из одной группы даёт неопределённый выбор; из двух — gte.
+    assert set(frequencies["family"]) == {"gte"}
+    assert set(frequencies["layer"]) == {"8"}
+
+
+def test_select_manifest_bootstrap_needs_two_groups(tmp_path: Path) -> None:
+    _, path = select_tables(tmp_path)
+    with pytest.raises(InvalidInputError):
+        select_manifest(path, "en", "grounded_qa", "long", bootstrap_draws=5)
