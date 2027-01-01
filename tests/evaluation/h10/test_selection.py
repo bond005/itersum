@@ -309,3 +309,19 @@ def test_fixed_layer_correlations() -> None:
     assert set(fixed) == {"mbert:9:window", "mnli:19:window"}
     assert fixed["mnli:19:window"] == pytest.approx(0.6546536707079771, abs=1e-10)
     assert fixed["mbert:9:window"] is None
+
+
+def test_tie_rule_higher_latency_never_wins() -> None:
+    """Ничья по r: латентность решает ДО пиковой памяти (D5b.2).
+
+    Кандидат с большей латентностью, но меньшей памятью обязан проиграть
+    (различает ``!=`` и ``<`` в сравнении латентностей _prefer).
+    """
+    configs = [parse_config("gte:1:full"), parse_config("gte:2:full")]
+    scores = {"gte:1:full": DEV_SCORES["gte:8:full"], "gte:2:full": DEV_SCORES["gte:8:full"]}
+    costs = {
+        "gte:1:full": CostInfo(p95_latency_ms=10.0, peak_bytes=1000),
+        "gte:2:full": CostInfo(p95_latency_ms=20.0, peak_bytes=10),
+    }
+    result = select_winners(configs, DEV_TARGETS, scores, costs)
+    assert result.modern is not None and result.modern.layer == 1

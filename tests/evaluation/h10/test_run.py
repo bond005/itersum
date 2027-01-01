@@ -914,7 +914,9 @@ def test_tokenizer_for_counts_with_fake_loader() -> None:
             return [0, *list(ids), 1]
 
         def encode(self, text, add_special_tokens=False):
-            return [0, *[1] * len(text.split()), 1] if add_special_tokens else [1] * len(text.split())
+            if add_special_tokens:
+                return [0, *[1] * len(text.split()), 1]
+            return [1] * len(text.split())
 
     def loader(_key: str):
         return FakeLoaderTokenizer()

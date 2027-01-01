@@ -145,7 +145,6 @@ class TestBoundaries:
         assert len(spans_for(8191, "window", limit=512, specials=2)) > 1
         assert spans_for(8191, "prefix", limit=512, specials=2) == [(0, 510)]
         del text_8190, text_8191
-
     @pytest.mark.parametrize("key", ["mbert", "xlmr", "mnli", "rosberta"])
     def test_legacy_limit_512(self, handles, key):
         handle = handles[key]
@@ -181,9 +180,12 @@ class TestAgreement:
         handle = handles[key]
         encoder = handle.encoder(layer)
         for language in languages:
-            base = single_token(handle)
-            tail_a = "one two three" if language == "en" else "один два три"
-            tail_b = "four five six" if language == "en" else "четыре пять шесть"
+            tail_a = (
+                "one two three" if language == "en" else "один два три"
+            )
+            tail_b = (
+                "four five six" if language == "en" else "четыре пять шесть"
+            )
             reference = padded_text(handle, 560, tail=tail_a)
             candidate = padded_text(handle, 560, tail=tail_b)
             p_t, r_t, f_t = windowed_gte_match(candidate, reference, encoder, 512)

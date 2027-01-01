@@ -10,8 +10,6 @@ L2) со словарём, обученным на уникальных текс
 
 from __future__ import annotations
 
-import math
-
 import pytest
 
 from itersum.evaluation.h10.controls import (

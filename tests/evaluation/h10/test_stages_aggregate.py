@@ -334,3 +334,79 @@ def test_pending_pair_not_aggregated(tmp_path: Path) -> None:
     assert summary["rows_ok"] == 1
     labels = {row["item_id"]: row for row in read_jsonl(tmp_path / "labels.jsonl")}
     assert set(labels) == {"p1"}
+
+
+def test_human_choice_ignores_third_review(tmp_path: Path) -> None:
+    """D4b: human_choice считается ровно по двум оценкам; третий разбор не входит."""
+    reviews = [
+        review("comp1", "mistral", 0, choice="left"),
+        review("comp1", "mistral", 1, choice="left"),
+        review("comp1", "glm", 0, choice="left"),
+        review("comp1", "glm", 1, choice="left"),
+        {
+            "review_id": "h1",
+            "item_id": "comp1",
+            "reviewer_id": "reader1",
+            "kind": "human",
+            "view": 0,
+            "order": "LR",
+            "status": "ok",
+            "choice": "left",
+        },
+        {
+            "review_id": "h2",
+            "item_id": "comp1",
+            "reviewer_id": "reader2",
+            "kind": "human",
+            "view": 0,
+            "order": "LR",
+            "status": "ok",
+            "choice": "left",
+        },
+        {
+            "review_id": "h3",
+            "item_id": "comp1",
+            "reviewer_id": "reader3",
+            "kind": "human",
+            "view": 0,
+            "order": "LR",
+            "status": "ok",
+            "choice": "right",
+        },
+    ]
+    run(tmp_path, reviews, pairs=[])
+    labels = {row["item_id"]: row for row in read_jsonl(tmp_path / "labels.jsonl")}
+    assert "human_choice" not in labels["comp1"]
+
+
+def test_human_choice_reversed_disagreement(tmp_path: Path) -> None:
+    """Несогласная пара «right, left» не даёт human_choice (различает == и >=)."""
+    reviews = [
+        review("comp1", "mistral", 0, choice="left"),
+        review("comp1", "mistral", 1, choice="left"),
+        review("comp1", "glm", 0, choice="left"),
+        review("comp1", "glm", 1, choice="left"),
+        {
+            "review_id": "h1",
+            "item_id": "comp1",
+            "reviewer_id": "reader1",
+            "kind": "human",
+            "view": 0,
+            "order": "LR",
+            "status": "ok",
+            "choice": "right",
+        },
+        {
+            "review_id": "h2",
+            "item_id": "comp1",
+            "reviewer_id": "reader2",
+            "kind": "human",
+            "view": 0,
+            "order": "LR",
+            "status": "ok",
+            "choice": "left",
+        },
+    ]
+    run(tmp_path, reviews, pairs=[])
+    labels = {row["item_id"]: row for row in read_jsonl(tmp_path / "labels.jsonl")}
+    assert "human_choice" not in labels["comp1"]

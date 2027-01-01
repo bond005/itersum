@@ -17,7 +17,6 @@ import pytest
 from itersum.evaluation.h10.contracts import MODELS, parse_config
 from itersum.evaluation.h10.encoders import (
     FakeAdapterFactory,
-    FakeHandle,
     applicable,
     load_handle,
 )

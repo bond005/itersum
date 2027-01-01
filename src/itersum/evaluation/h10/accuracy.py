@@ -16,6 +16,7 @@ import math
 from collections import Counter, defaultdict
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from typing import Any
 
 METRIC_TIE = 1e-12
 
@@ -108,7 +109,7 @@ def pair_level_accuracy(
 
 
 def comparison_accuracy(
-    by_anchor: Mapping[str, Sequence[tuple]],
+    by_anchor: Mapping[str, Sequence[tuple[Any, ...]]],
 ) -> ComparisonAccuracy:
     """Точность предпочтений C: выбор людей против порядка F1 (D5b.4).
 

@@ -19,7 +19,7 @@ from __future__ import annotations
 import json
 import os
 import time
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -105,8 +105,8 @@ def _rows_cached(
     encoder: Any,
     text: str,
     mode: str,
-    cache: dict[str, np.ndarray],
-) -> tuple[int, int, np.ndarray, list[float]]:
+    cache: dict[str, np.ndarray[Any, Any]],
+) -> tuple[int, int, np.ndarray[Any, Any], list[float]]:
     """Строки стороны из кэша кодировок: общий чанк кодируется один раз.
 
     Возвращает ``(chunk_count, content_count, rows, weights)``: первая и
@@ -275,7 +275,7 @@ def run_score(
     new_inputs: dict[str, str] = {}
     handles: dict[str, Any] = {}
     broken: dict[str, str] = {}
-    cache: dict[tuple[str, int], dict[str, np.ndarray]] = {}
+    cache: dict[tuple[str, int], dict[str, np.ndarray[Any, Any]]] = {}
     total = len(unique_pairs)
     for index, pair in enumerate(sorted(unique_pairs, key=lambda row: str(row["pair_id"])), 1):
         pair_id = str(pair["pair_id"])
@@ -313,6 +313,7 @@ def run_score(
             events.event("item", item_id=pair_id, done=index, total=total, cells=len(applied))
             continue
 
+        assert candidate is not None and reference is not None  # сужено проверкой выше
         candidate_text = str(candidate["text"])
         reference_text = str(reference["text"])
         for ref in applied:
@@ -322,7 +323,11 @@ def run_score(
             )
             new_inputs[key] = input_hash
             old = existing.get(key)
-            if old is not None and old.get("status") in ("ok", "overflow") and inputs.get(key) == input_hash:
+            if (
+                old is not None
+                and old.get("status") in ("ok", "overflow")
+                and inputs.get(key) == input_hash
+            ):
                 rows_out.append(dict(old))
                 counts["rows_ok"] += 1
                 continue
@@ -406,7 +411,7 @@ def _score_cell(
     adapter_factory: AdapterFactory,
     handles: dict[str, Any],
     broken: dict[str, str],
-    cache: dict[tuple[str, int], dict[str, np.ndarray]],
+    cache: dict[tuple[str, int], dict[str, np.ndarray[Any, Any]]],
     block_rows: int | None,
 ) -> dict[str, Any]:
     started = time.perf_counter()

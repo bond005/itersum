@@ -14,7 +14,8 @@
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Sequence
+from typing import Any
 
 import numpy as np
 
@@ -29,7 +30,7 @@ def draw_indices(
     n_groups: int,
     n_draws: int = DEFAULT_DRAWS,
     rng: np.random.Generator | None = None,
-) -> np.ndarray:
+) -> np.ndarray[Any, Any]:
     """Индексы групповых розыгрышей ``(n_draws, n_groups)`` (D5b.6).
 
     Каждый розыгрыш — ``n_groups`` индексов с возвращением из наблюдаемых

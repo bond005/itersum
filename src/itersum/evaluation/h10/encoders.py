@@ -16,11 +16,11 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 from collections.abc import Sequence
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 
-from itersum.evaluation.h10.contracts import MODELS, ConfigRef
+from itersum.evaluation.h10.contracts import MODELS, ConfigRef, ModelSpec
 from itersum.evaluation.h10.errors import InvalidInputError
 from itersum.evaluation.windows import safe_token_ids
 from itersum.exceptions import InvalidConfigError
@@ -61,7 +61,7 @@ def _default_device() -> str:
 class LayerEncoder:
     """Представление одного слоя адаптера: NumPy-строки + torch-эталон."""
 
-    def __init__(self, handle: "EncoderHandle", encoder: Any, layer: int) -> None:
+    def __init__(self, handle: EncoderHandle, encoder: Any, layer: int) -> None:
         self._handle = handle
         self._encoder = encoder
         self.layer = layer
@@ -100,23 +100,20 @@ class LayerEncoder:
         """Число обрамляющих спецтокенов (свойство — как у WindowedEncoder)."""
         return self._handle.special_token_count()
 
-    def hidden_states(self, chunk_ids: Sequence[Sequence[int]]) -> np.ndarray:
+    def hidden_states(self, chunk_ids: Sequence[Sequence[int]]) -> np.ndarray[Any, Any]:
         """Скрытые состояния слоя в FP32 NumPy; пиковая память GPU — при наличии."""
         import torch
 
         device = str(self._encoder.device)
-        before = (
-            torch.cuda.max_memory_allocated()
-            if device.startswith("cuda")
-            else None
-        )
+        before: int | None
+        before = torch.cuda.max_memory_allocated() if device.startswith("cuda") else None
         tensor = self._encoder.encode_ids(list(chunk_ids))
-        if device.startswith("cuda"):
-            after = torch.cuda.max_memory_allocated()
-            self.last_peak_bytes = max(0, int(after) - int(before))
+        if device.startswith("cuda") and before is not None:
+            after: int = torch.cuda.max_memory_allocated()
+            self.last_peak_bytes = max(0, after - before)
         else:
             self.last_peak_bytes = None
-        return np.asarray(tensor.cpu().numpy(), dtype=np.float32)
+        return cast(np.ndarray[Any, Any], np.asarray(tensor.cpu().numpy(), dtype=np.float32))
 
     def encode_ids(self, chunk_ids: Sequence[Sequence[int]]) -> Any:
         """Torch-векторы слоя — эталон для сверки с windows.py (модельные тесты)."""
@@ -128,7 +125,7 @@ class EncoderHandle:
 
     def __init__(
         self,
-        spec: Any,
+        spec: ModelSpec,
         model: Any,
         tokenizer: Any,
         device: str,
@@ -207,7 +204,6 @@ def load_handle(key: str, device: str | None = None) -> EncoderHandle:
         raise InvalidInputError(f"unknown D5a model key {key!r} (H10-D5a)")
     _check_torch()
     _check_transformers()
-    import torch
 
     target = device if device is not None else _default_device()
     if key in ("gte", "bge"):
@@ -275,7 +271,7 @@ class FakeTokenizer:
 class FakeLayerEncoder:
     """Фейковое представление слоя: векторы токена зависят только от его ID."""
 
-    def __init__(self, parent: "FakeHandle", layer: int) -> None:
+    def __init__(self, parent: FakeHandle, layer: int) -> None:
         self._parent = parent
         self.layer = layer
         self.last_peak_bytes: int | None = None
@@ -311,23 +307,23 @@ class FakeLayerEncoder:
     def special_token_count(self) -> int:
         return self._parent.special_token_count()
 
-    def hidden_states(self, chunk_ids: Sequence[Sequence[int]]) -> np.ndarray:
+    def hidden_states(self, chunk_ids: Sequence[Sequence[int]]) -> np.ndarray[Any, Any]:
         width = max(len(row) for row in chunk_ids)
         batch = np.zeros((len(chunk_ids), width, FAKE_DIM), dtype=np.float32)
         for index, row in enumerate(chunk_ids):
             for column, token_id in enumerate(row):
                 batch[index, column] = self._parent.vector(token_id)
-        return batch
+        return cast(np.ndarray[Any, Any], batch)
 
 
 class FakeHandle:
     """Фейковый хэндл с реквизитами строки таблицы D5a (без torch)."""
 
-    def __init__(self, spec: Any, seed: int) -> None:
+    def __init__(self, spec: ModelSpec, seed: int) -> None:
         self._spec = spec
         self._seed = seed
         self.tokenizer = FakeTokenizer(seed)
-        self._vectors: dict[int, np.ndarray] = {}
+        self._vectors: dict[int, np.ndarray[Any, Any]] = {}
         self._layers: dict[int, FakeLayerEncoder] = {}
 
     @property
@@ -356,7 +352,7 @@ class FakeHandle:
     def special_token_count(self) -> int:
         return 2
 
-    def vector(self, token_id: int) -> np.ndarray:
+    def vector(self, token_id: int) -> np.ndarray[Any, Any]:
         """Вектор токена зависит только от (seed фабрики, ID токена).
 
         Отдельный rng на токен: порядок первого появления не влияет на

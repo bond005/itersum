@@ -14,7 +14,7 @@ torch-реализация windows.py остаётся эталоном H9 (со
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import Any, Protocol
+from typing import Any, Protocol, cast
 
 import numpy as np
 
@@ -44,12 +44,20 @@ class SideOverflowError(MatchError):
 class Adapter(Protocol):
     """Интерфейс адаптера D5a, используемый матчингом (H10-d6a-scoring)."""
 
-    max_length: int
-    tokenizer: Any  # с build_inputs_with_special_tokens
-    special_token_count: int
+    @property
+    def max_length(self) -> int: ...
+
+    @property
+    def tokenizer(self) -> Any: ...
+
+    @property
+    def special_token_count(self) -> int: ...
 
     def tokenize(self, text: str) -> list[int]: ...
-    def hidden_states(self, chunk_ids: Sequence[Sequence[int]]) -> np.ndarray: ...
+
+    def hidden_states(
+        self, chunk_ids: Sequence[Sequence[int]]
+    ) -> np.ndarray[Any, Any]: ...
 
 
 def window_budget(specials: int) -> int:
@@ -58,7 +66,11 @@ def window_budget(specials: int) -> int:
     У всех шести токенизаторов D5a specials = 2 → 510; другое число
     пересчитывает бюджет (допустимо, фиксируется в отчёте).
     """
-    if not isinstance(specials, int) or isinstance(specials, bool) or not 0 <= specials < WINDOW_CAP:
+    if (
+        not isinstance(specials, int)
+        or isinstance(specials, bool)
+        or not 0 <= specials < WINDOW_CAP
+    ):
         raise ValueError(
             f"specials {specials!r} must be an integer in [0, {WINDOW_CAP}) (H10-D5a)"
         )
@@ -119,15 +131,22 @@ def plan_side(
     return content_ids, chunks, plan
 
 
-def _encode_rows(adapter: Adapter, chunks: Sequence[Sequence[int]], plan: Sequence[tuple[int, int]]) -> np.ndarray:
+def _encode_rows(
+    adapter: Adapter,
+    chunks: Sequence[Sequence[int]],
+    plan: Sequence[tuple[int, int]],
+) -> np.ndarray[Any, Any]:
     """Векторы строк стороны в FP32 из одного вызова ``hidden_states``."""
     hidden = np.asarray(adapter.hidden_states(chunks), dtype=np.float32)
-    return np.stack([hidden[chunk_index, row] for chunk_index, row in plan])
+    return cast(
+        np.ndarray[Any, Any],
+        np.stack([hidden[chunk_index, row] for chunk_index, row in plan]),
+    )
 
 
 def greedy_f1(
-    candidate_rows: np.ndarray,
-    reference_rows: np.ndarray,
+    candidate_rows: np.ndarray[Any, Any],
+    reference_rows: np.ndarray[Any, Any],
     candidate_weights: Sequence[float],
     reference_weights: Sequence[float],
     block_rows: int | None = None,
@@ -162,16 +181,18 @@ def greedy_f1(
     return precision, recall, f1
 
 
-def _normalize(rows: np.ndarray) -> np.ndarray:
+def _normalize(rows: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
     """L2-нормализация строк в FP32; нулевые строки остаются нулевыми."""
     norms = np.linalg.norm(rows, axis=1, keepdims=True)
     safe = np.where(norms > 0.0, norms, 1.0)
-    return rows / safe
+    return cast(np.ndarray[Any, Any], rows / safe)
 
 
 def _maxima(
-    candidate: np.ndarray, reference: np.ndarray, block_rows: int | None
-) -> tuple[np.ndarray, np.ndarray]:
+    candidate: np.ndarray[Any, Any],
+    reference: np.ndarray[Any, Any],
+    block_rows: int | None,
+) -> tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]:
     """Глобальные максимумы строк и столбцов матрицы косинусов (H10-D5a)."""
     candidate_count = candidate.shape[0]
     reference_count = reference.shape[0]

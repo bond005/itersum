@@ -128,3 +128,13 @@ class TestSelectionFrequencies:
         first = selection_frequencies(["a", "b"], select, n_draws=30)
         second = selection_frequencies(["a", "b"], select, n_draws=30)
         assert first == second
+
+
+class TestDrawIndicesEdge:
+    def test_zero_draws_rejected(self):
+        with pytest.raises(ValueError, match="n_draws"):
+            draw_indices(2, 0)
+
+    def test_negative_draws_rejected(self):
+        with pytest.raises(ValueError, match="n_draws"):
+            draw_indices(2, -1)

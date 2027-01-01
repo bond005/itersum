@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from itersum.evaluation.h10.canonical import sha256_hex
-from itersum.evaluation.h10.contracts import MODELS, validate_manifest
+from itersum.evaluation.h10.contracts import validate_manifest
 from itersum.evaluation.h10.errors import BudgetError, IntegrityError, InvalidInputError
 from itersum.evaluation.h10.logs import EventLog
 from itersum.evaluation.h10.providers import TokenBudget

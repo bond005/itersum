@@ -26,7 +26,7 @@ from itersum.evaluation.h10.selection import (
     select_winners,
     select_winners_rows,
 )
-from itersum.evaluation.h10.tables import build_selection_input
+from itersum.evaluation.h10.tables import SelectionInput, build_selection_input
 
 EXPECTED_TOLERANCE = 1e-10
 
