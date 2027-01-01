@@ -1,23 +1,26 @@
-"""H10-D6a milestone 2: ``run --stage`` dispatch, resume and live gating.
+"""H10-D6a milestone 2–4: ``run --stage`` dispatch, resume and live gating.
 
 Разрешает артефакты манифеста, строит бюджет по лимитам и ценам моделей,
 собирает провайдеров по ролям и вызывает этапы. По умолчанию офлайн: этапы,
-которым нужны провайдеры, принимают фабрику (тесты и дым); ``--live`` требует
-реализованного адаптера в ``LIVE_ADAPTERS`` (веха 3) и утверждения манифеста,
-иначе код 3 до любого вызова. Состояние прогона хранит хеш манифеста по
-этапу: изменение входа без новой ревизии — нарушение целостности (код 4).
+которым нужны провайдеры, принимают фабрику (тесты и дым); ``--live`` строит
+живые адаптеры из ``models[]`` манифеста (веха 4: ``live.build_live_provider``,
+учётные данные только из окружения) либо берёт подстановку из ``LIVE_ADAPTERS``
+для тестов, и требует утверждённого манифеста — иначе код 3 до любого вызова.
+Состояние прогона хранит хеш манифеста по этапу: изменение входа без новой
+ревизии — нарушение целостности (код 4).
 """
 
 from __future__ import annotations
 
 import json
+import os
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 
 from itersum.evaluation.h10.canonical import sha256_hex
 from itersum.evaluation.h10.contracts import validate_manifest
-from itersum.evaluation.h10.errors import BudgetError, IntegrityError, InvalidInputError
+from itersum.evaluation.h10.errors import IntegrityError, InvalidInputError
 from itersum.evaluation.h10.logs import EventLog
 from itersum.evaluation.h10.providers import TokenBudget
 from itersum.evaluation.h10.stages import (
@@ -109,26 +112,32 @@ def _providers(
     *,
     live: bool,
     factory: Callable[[dict[str, Any]], Any] | None,
+    artifacts: Mapping[str, Path],
 ) -> dict[str, Any]:
     models = _models_for_role(manifest, role)
     if not models:
         raise InvalidInputError(f"manifest has no models with role {role!r}")
     providers: dict[str, Any] = {}
     for entry in models:
+        family = str(entry["family"])
         if live:
             adapter = LIVE_ADAPTERS.get(str(entry["id"]))
             if adapter is None:
-                raise BudgetError(
-                    f"live adapter for {entry['id']!r} is not implemented (milestone 2)"
+                from itersum.evaluation.h10.live import build_live_provider
+
+                adapter = build_live_provider(
+                    entry,
+                    env=os.environ,
+                    template_path=artifacts.get(f"chat_template_{family}"),
                 )
-            providers[str(entry["family"])] = adapter
+            providers[family] = adapter
         else:
             if factory is None:
                 raise InvalidInputError(
                     f"offline stage needs a provider factory for role {role!r} "
-                    "(milestone 2: inject fakes; live adapters arrive in milestone 3)"
+                    "(inject fakes for tests; live adapters require --live)"
                 )
-            providers[str(entry["family"])] = factory(entry)
+            providers[family] = factory(entry)
     return providers
 
 
@@ -270,7 +279,8 @@ def run_stage(
         )
     elif stage == "generate":
         providers = _providers(
-            manifest, "generator", live=live, factory=provider_factory
+            manifest, "generator", live=live, factory=provider_factory,
+            artifacts=artifacts,
         )
         run_generate(
             artifacts["tasks"],
@@ -279,17 +289,16 @@ def run_stage(
             run_id=run_id,
             providers=providers,
             prompts=_load_prompts(artifacts["prompts"]),
-            tokenizer=tokenizer,
             output_budgets=bin_budgets(analysis),
             budget=_build_budget(manifest, _models_for_role(manifest, "generator")),
-            tokenizer_id="chars",
             sources=artifacts.get("sources"),
             sleep=sleep,
             clock=clock,
         )
     elif stage == "translate":
         providers = _providers(
-            manifest, "translator", live=live, factory=provider_factory
+            manifest, "translator", live=live, factory=provider_factory,
+            artifacts=artifacts,
         )
         families = sorted(providers)
         mapped: dict[str, Any] = {"primary": providers[families[0]]}
@@ -305,9 +314,7 @@ def run_stage(
             providers=mapped,
             every_nth=10,
             prompts=_load_prompts(artifacts["prompts"]),
-            tokenizer=tokenizer,
             budget=_build_budget(manifest, _models_for_role(manifest, "translator")),
-            tokenizer_id="chars",
             sleep=sleep,
             clock=clock,
         )
@@ -323,7 +330,10 @@ def run_stage(
             clock=clock,
         )
     elif stage == "review":
-        providers = _providers(manifest, "judge", live=live, factory=provider_factory)
+        providers = _providers(
+            manifest, "judge", live=live, factory=provider_factory,
+            artifacts=artifacts,
+        )
         run_review(
             artifacts["pairs"],
             artifacts["comparisons"],

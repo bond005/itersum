@@ -142,14 +142,14 @@ PAIR_FIELDS = (
 )
 PAIR_OPTIONAL = ("reason",)
 LINEAGE_FIELDS = ("item_id", "parent_ids", "operation", "flags")
-LOCAL_PROVIDERS = frozenset({"local", "fake", "cascade"})
+LOCAL_PROVIDERS = frozenset({"local", "fake", "cascade", "llama_server"})
 
 
-def _render_generator_prompt(
-    system: str, task: Mapping[str, Any], evidence: Sequence[Mapping[str, Any]]
+def _generator_user(
+    task: Mapping[str, Any], evidence: Sequence[Mapping[str, Any]]
 ) -> str:
-    """Системное сообщение + канонический пользовательский JSON с порядковыми
-    номерами вместо ID документов; эталон и чужие ответы не попадают в промпт."""
+    """Канонический пользовательский JSON генератора с порядковыми номерами
+    вместо ID документов; эталон и чужие ответы не попадают в запрос."""
     payload = {
         "instruction": task["instruction"],
         "evidence": [
@@ -157,8 +157,7 @@ def _render_generator_prompt(
             for index, row in enumerate(evidence, 1)
         ],
     }
-    user = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
-    return system + "\n\n" + user
+    return json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
 
 
 def _check_register_row(row: Mapping[str, Any], number: int, path: Path) -> None:
@@ -566,10 +565,8 @@ def run_generate(
     run_id: str,
     providers: Mapping[str, Any],
     prompts: Mapping[str, Any],
-    tokenizer: Callable[[str], int],
     output_budgets: Mapping[str, int],
     budget: Any,
-    tokenizer_id: str = "tokens",
     sources: Path | None = None,
     flag_fn: Callable[[str], Sequence[str]] | None = None,
     sleep: Callable[[float], None] | None = None,
@@ -579,11 +576,13 @@ def run_generate(
 
     Промпт — системное сообщение языка задания и канонический JSON
     ``{instruction, evidence:[{id,text}]}`` с порядковыми номерами; эталон и
-    чужие ответы не попадают в запрос. Перед каждым вызовом считается полный
-    вход и проверяется контекст (ячейка недоступна — до вызова); испорченный
-    или усечённый вывод повторяется один раз с удвоенным резервом. Отказы и
-    ответы не на том языке сохраняются с флагами в ``lineage.jsonl``.
-    Внешним провайдерам запрещены источники без ``send_ok``.
+    чужие ответы не попадают в запрос. Веха 4: подсчёт до отправки и ключи
+    ``texts.lengths`` берутся у самого провайдера (``count_chat``/``count_text``/
+    ``lengths_key``): живые адаптеры рендерят по чат-шаблону, фейки считают
+    символы. Перед каждым вызовом проверяется контекст (ячейка недоступна —
+    до вызова); испорченный или усечённый вывод повторяется один раз с
+    удвоенным резервом. Отказы и ответы не на том языке сохраняются с флагами
+    в ``lineage.jsonl``. Внешним провайдерам запрещены источники без ``send_ok``.
     """
     from itersum.evaluation.h10.logs import AttemptLog
 
@@ -720,8 +719,8 @@ def run_generate(
                     )
                     events.event("failed", item_id=key, reason="rights denied")
                     continue
-            rendered = _render_generator_prompt(system, task, evidence)
-            input_tokens = tokenizer(rendered)
+            user = _generator_user(task, evidence)
+            input_tokens = provider.count_chat(system, user)
             try:
                 check_send(int(spec.context_cap), input_tokens, max_output)
             except Exception as exc:
@@ -753,10 +752,11 @@ def run_generate(
                 attempt: int,
                 _spec: Any = spec,
                 _max_output: int = max_output,
-                _rendered: str = rendered,
+                _system: str = system,
+                _user: str = user,
                 _input_tokens: int = input_tokens,
                 _key: str = key,
-                _provider: Callable[[int, CallFingerprint, str], ProviderResult] = provider,
+                _provider: Any = provider,
             ) -> ProviderResult:
                 max_for_attempt = _max_output * (2 if attempt else 1)
                 fingerprint = CallFingerprint(
@@ -772,13 +772,13 @@ def run_generate(
                     view=None,
                     order=None,
                     limits=(_input_tokens, max_for_attempt),
-                    input_sha256=sha256_hex(_rendered.encode("utf-8")),
+                    input_sha256=canonical_sha256({"system": _system, "user": _user}),
                 )
                 request_id = canonical_sha256(
                     ["request", run_id, _key, attempt, fingerprint.digest()]
                 )
                 try:
-                    result = _provider(attempt, fingerprint, _rendered)
+                    result = _provider(attempt, fingerprint, system=_system, user=_user)
                 except TransientFailure as exc:
                     attempts_log.attempt(
                         request_id=request_id,
@@ -820,7 +820,9 @@ def run_generate(
                     return ProviderResult(False, "malformed", None, None)
                 if result.ok and result.finish_reason == "length":
                     return ProviderResult(False, "malformed", None, None)
-                return result
+                return ProviderResult(
+                    result.ok, result.finish_reason, result.output, result.usage
+                )
 
             def reserve_for(
                 attempt: int,
@@ -859,7 +861,7 @@ def run_generate(
                 "text": answer,
                 "sha256": sha256_hex(answer.encode("utf-8")),
                 "sections": [],
-                "lengths": {tokenizer_id: tokenizer(answer)},
+                "lengths": {provider.lengths_key: provider.count_text(answer)},
             }
             existing_texts[text_id] = candidate_row
             flags = list(flagger(answer))
@@ -961,10 +963,9 @@ def _split_paragraphs(
     ]
 
 
-def _render_translation_input(
-    system: str, items: Sequence[Mapping[str, str]]
-) -> str:
-    return system + "\n\n" + json.dumps(
+def _translation_user(items: Sequence[Mapping[str, str]]) -> str:
+    """Пользовательский JSON переводчика — массив ``{id,text}`` сегментов."""
+    return json.dumps(
         [{"id": item["id"], "text": item["text"]} for item in items],
         ensure_ascii=False,
         separators=(",", ":"),
@@ -995,13 +996,12 @@ def _parse_translation_output(output: str) -> list[dict[str, str]] | None:
 
 def _translate_chunk(
     *,
-    translator: Callable[[int, CallFingerprint, str], ProviderResult],
+    translator: Any,
     spec: Any,
     system: str,
     chunk: Sequence[dict[str, str]],
     key: str,
     run_id: str,
-    tokenizer: Callable[[str], int],
     budget: Any,
     attempts_log: Any,
     sleeper: Callable[[float], None],
@@ -1010,21 +1010,21 @@ def _translate_chunk(
 
     Возвращает (распарсенные элементы, причина провала или пустая строка).
     """
-    base_rendered = _render_translation_input(system, chunk)
-    input_tokens = tokenizer(base_rendered)
+    base_user = _translation_user(chunk)
+    input_tokens = translator.count_chat(system, base_user)
     expected = {item["id"] for item in chunk}
     defects = ""
 
     def call(
         attempt: int,
-        _translator: Callable[[int, CallFingerprint, str], ProviderResult] = translator,
+        _translator: Any = translator,
         _spec: Any = spec,
     ) -> ProviderResult:
         nonlocal defects
         if attempt == 0:
-            rendered = base_rendered
+            user = base_user
         else:
-            rendered = system + "\n\n" + json.dumps(
+            user = json.dumps(
                 {
                     "items": [{"id": item["id"], "text": item["text"]} for item in chunk],
                     "defects": defects,
@@ -1043,13 +1043,13 @@ def _translate_chunk(
             view=None,
             order=None,
             limits=(input_tokens, TRANSLATE_RESERVE),
-            input_sha256=sha256_hex(rendered.encode("utf-8")),
+            input_sha256=canonical_sha256({"system": system, "user": user}),
         )
         request_id = canonical_sha256(
             ["request", run_id, key, attempt, fingerprint.digest()]
         )
         try:
-            result = _translator(attempt, fingerprint, rendered)
+            result = _translator(attempt, fingerprint, system=system, user=user)
         except TransientFailure as exc:
             attempts_log.attempt(
                 request_id=request_id,
@@ -1124,9 +1124,7 @@ def run_translate(
     providers: Mapping[str, Any],
     every_nth: int = 10,
     prompts: Mapping[str, Any],
-    tokenizer: Callable[[str], int],
     budget: Any,
-    tokenizer_id: str = "tokens",
     sleep: Callable[[float], None] | None = None,
     clock: Callable[[], float] | None = None,
 ) -> dict[str, int]:
@@ -1139,6 +1137,9 @@ def run_translate(
     списком дефектов, второй провал исключает задание из парного анализа.
     На каждом ``every_nth``-м QID в порядке хешей перевод повторяется вторым
     переводчиком. Внешним провайдерам запрещены источники без ``send_ok``.
+    Веха 4: разбиение на сегменты и упаковка измеряются счётчиком основного
+    переводчика (``count_chat``/``count_text``), предотправочная проверка и
+    ключи ``texts.lengths`` — счётчиком выбранного переводчика.
     """
     from itersum.evaluation.h10.logs import AttemptLog
 
@@ -1292,10 +1293,11 @@ def run_translate(
                 f"missing translator prompt for language {task['language']!r}"
             )
         items = _section_items(edition)
+        primary = providers["primary"]
         flat: list[dict[str, str]] = []
         oversized = False
         for item in items:
-            parts = _split_paragraphs(item, tokenizer, TRANSLATE_INPUT_CAP)
+            parts = _split_paragraphs(item, primary.count_text, TRANSLATE_INPUT_CAP)
             if parts is None:
                 oversized = True
                 break
@@ -1328,12 +1330,12 @@ def run_translate(
         current: list[dict[str, str]] = []
         for item in flat:
             candidate = [*current, item]
-            if tokenizer(_render_translation_input(system, candidate)) <= TRANSLATE_INPUT_CAP:
+            if primary.count_chat(system, _translation_user(candidate)) <= TRANSLATE_INPUT_CAP:
                 current = candidate
                 continue
             if current:
                 chunks.append(current)
-            if tokenizer(_render_translation_input(system, [item])) > TRANSLATE_INPUT_CAP:
+            if primary.count_chat(system, _translation_user([item])) > TRANSLATE_INPUT_CAP:
                 oversized = True
                 break
             current = [item]
@@ -1387,7 +1389,6 @@ def run_translate(
                     chunk=chunk,
                     key=f"{key}:{chunk_index}",
                     run_id=run_id,
-                    tokenizer=tokenizer,
                     budget=budget,
                     attempts_log=attempts_log,
                     sleeper=sleeper,
@@ -1452,7 +1453,7 @@ def run_translate(
                 "text": joined,
                 "sha256": sha256_hex(joined.encode("utf-8")),
                 "sections": [],
-                "lengths": {tokenizer_id: tokenizer(joined)},
+                "lengths": {translator.lengths_key: translator.count_text(joined)},
             }
             existing_texts[text_id] = translation_row
             pair_id = _cell_pair_id(task_id, family, text_id)
@@ -1797,27 +1798,30 @@ def _judge_verdict(
 
 def _judge_call(
     *,
-    judge: Callable[[int, CallFingerprint, str], ProviderResult],
+    judge: Any,
     spec: Any,
     rendered: str,
     key: str,
     run_id: str,
     view: int,
     order: str,
-    tokenizer: Callable[[str], int],
     budget: Any,
     attempts_log: Any,
     sleeper: Callable[[float], None],
     need_coverage: bool,
     is_comparison: bool,
 ) -> tuple[dict[str, Any] | None, str]:
-    """Один вызов судьи с повторами; возвращает (вердикт, причина провала)."""
-    input_tokens = tokenizer(rendered)
+    """Один вызов судьи с повторами; возвращает (вердикт, причина провала).
+
+    Веха 4: обзор — одно пользовательское сообщение (``system=None``);
+    предотправочный подсчёт — ``judge.count_chat`` по чат-шаблону судьи.
+    """
+    input_tokens = judge.count_chat(None, rendered)
     last_request_id = [""]
 
     def call(
         attempt: int,
-        _judge: Callable[[int, CallFingerprint, str], ProviderResult] = judge,
+        _judge: Any = judge,
         _spec: Any = spec,
     ) -> ProviderResult:
         fingerprint = CallFingerprint(
@@ -1828,14 +1832,14 @@ def _judge_call(
             view=view,
             order=order,
             limits=(input_tokens, JUDGE_RESERVE),
-            input_sha256=sha256_hex(rendered.encode("utf-8")),
+            input_sha256=canonical_sha256({"system": None, "user": rendered}),
         )
         request_id = canonical_sha256(
             ["request", run_id, key, attempt, fingerprint.digest()]
         )
         last_request_id[0] = request_id
         try:
-            result = _judge(attempt, fingerprint, rendered)
+            result = _judge(attempt, fingerprint, system=None, user=rendered)
         except TransientFailure as exc:
             attempts_log.attempt(
                 request_id=request_id,
@@ -2057,7 +2061,6 @@ def run_review(
                     run_id=run_id,
                     view=view,
                     order=order,
-                    tokenizer=tokenizer_for(judge_spec),
                     budget=budget,
                     attempts_log=attempts_log,
                     sleeper=sleeper,
@@ -2171,7 +2174,6 @@ def run_review(
                     run_id=run_id,
                     view=view,
                     order=order,
-                    tokenizer=tokenizer_for(judge_spec),
                     budget=budget,
                     attempts_log=attempts_log,
                     sleeper=sleeper,
@@ -2215,15 +2217,6 @@ def run_review(
         _write_rows(lineage_path, lineage_out)
     events.event("exit", **counts)
     return counts
-
-
-def tokenizer_for(spec: Any) -> Callable[[str], int]:
-    """Заглушка токенизатора для вехи 2: грубая оценка по символам.
-
-    Живые токенизаторы подключаются в вехе 3; здесь счёт стабилен и не
-    обращается к сети.
-    """
-    return lambda text: len(text)
 
 
 LABELS_FIELDS = ("item_id", "n_valid", "status")

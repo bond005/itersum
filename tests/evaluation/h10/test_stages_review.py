@@ -169,15 +169,20 @@ class Judge(FakeProvider):
         self.verdict = verdict
 
     def __call__(
-        self, attempt: int, fingerprint: CallFingerprint, rendered: str = ""
+        self,
+        attempt: int,
+        fingerprint: CallFingerprint,
+        *,
+        system: str | None = None,
+        user: str = "",
     ) -> ProviderResult:
-        super().__call__(attempt, fingerprint, rendered)
+        super().__call__(attempt, fingerprint, system=system, user=user)
         if self.verdict is not None:
             return ProviderResult(
                 True, "stop", json.dumps(self.verdict, ensure_ascii=False), Usage(1, 1)
             )
         try:
-            payload = json.loads(rendered.rsplit("\n", 1)[-1])
+            payload = json.loads(user.rsplit("\n", 1)[-1])
         except Exception:
             return ProviderResult(False, "malformed", None, None)
         if "anchor" in payload:
@@ -191,9 +196,14 @@ class RawJudge(Judge):
     """Возвращает прозу вместо JSON — проверка отклонения постороннего текста."""
 
     def __call__(
-        self, attempt: int, fingerprint: CallFingerprint, rendered: str = ""
+        self,
+        attempt: int,
+        fingerprint: CallFingerprint,
+        *,
+        system: str | None = None,
+        user: str = "",
     ) -> ProviderResult:
-        super().__call__(attempt, fingerprint, rendered)
+        super().__call__(attempt, fingerprint, system=system, user=user)
         return ProviderResult(True, "stop", "Sure, here is the score: 7", Usage(1, 1))
 
 

@@ -182,6 +182,11 @@ class LiveProvider:
         """Токены текста с обрамлением (ключи ``texts.lengths``)."""
         return int(self._renderer_obj().count_text(text))
 
+    @property
+    def lengths_key(self) -> str:
+        """Ключ ``texts.lengths`` для живых провайдеров — ID модели."""
+        return self.spec.name
+
     def __call__(
         self,
         attempt: int,

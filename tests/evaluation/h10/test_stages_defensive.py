@@ -185,7 +185,7 @@ def test_generate_rejects_duplicate_tasks(tmp_path: Path) -> None:
             run_id="r1",
             providers={},
             prompts={},
-            tokenizer=len,
+
             output_budgets={},
             budget=None,
         )
@@ -233,7 +233,7 @@ def test_generate_rejects_duplicate_text_ids(tmp_path: Path) -> None:
             run_id="r1",
             providers={"qwen": FakeProvider(role="generator", family="qwen")},
             prompts={"generator": {"en": "S"}},
-            tokenizer=len,
+
             output_budgets={"1-512": 1024},
             budget=None,
         )
@@ -288,7 +288,7 @@ def test_generate_rejects_provider_without_spec(tmp_path: Path) -> None:
             run_id="r1",
             providers={"qwen": object()},
             prompts={"generator": {"en": "S"}},
-            tokenizer=len,
+
             output_budgets={"1-512": 1024},
             budget=None,
         )
@@ -345,7 +345,7 @@ def test_generate_rejects_missing_output_budget(tmp_path: Path) -> None:
             run_id="r1",
             providers={"qwen": FakeProvider(role="generator", family="qwen")},
             prompts={"generator": {"en": "S"}},
-            tokenizer=len,
+
             output_budgets={},
             budget=None,
         )

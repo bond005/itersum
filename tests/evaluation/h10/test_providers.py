@@ -229,3 +229,24 @@ def test_fingerprint_digest_stable_and_order_independent() -> None:
     assert left.digest() == right.digest()
     changed = fingerprint(parameters=(("temperature", 0.0), ("seed", 43)))
     assert changed.digest() != left.digest()
+
+
+def test_fake_provider_protocol_system_user_messages() -> None:
+    fake = FakeProvider(role="generator", seed=42)
+    result = fake(0, fingerprint(), system="System EN", user="user-json")
+    assert result.ok
+    assert fake.inputs == [(0, "System EN\n\nuser-json")]
+
+
+def test_fake_provider_system_none_keeps_user_only() -> None:
+    fake = FakeProvider(role="generator", seed=42)
+    fake(0, fingerprint(), system=None, user="user-json")
+    assert fake.inputs == [(0, "user-json")]
+
+
+def test_fake_provider_counters_and_lengths_key() -> None:
+    fake = FakeProvider(role="generator", seed=42)
+    assert fake.lengths_key == "chars"
+    assert fake.count_chat("System", "user") == len("System") + 2 + len("user")
+    assert fake.count_chat(None, "user") == len("user")
+    assert fake.count_text("answer") == len("answer")

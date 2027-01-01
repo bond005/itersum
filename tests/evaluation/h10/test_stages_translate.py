@@ -167,11 +167,16 @@ class Echo(FakeProvider):
     """Переводчик-эхо: возвращает те же ID с префиксом; парсит входной JSON."""
 
     def __call__(
-        self, attempt: int, fingerprint: CallFingerprint, rendered: str = ""
+        self,
+        attempt: int,
+        fingerprint: CallFingerprint,
+        *,
+        system: str | None = None,
+        user: str = "",
     ) -> ProviderResult:
-        super().__call__(attempt, fingerprint, rendered)
+        super().__call__(attempt, fingerprint, system=system, user=user)
         try:
-            payload = json.loads(rendered.split("\n\n", 1)[1])
+            payload = json.loads(user)
         except Exception:
             return ProviderResult(False, "malformed", None, None)
         items = payload if isinstance(payload, list) else payload["items"]
@@ -189,9 +194,14 @@ class Dropping(Echo):
         self.drop = drop
 
     def __call__(
-        self, attempt: int, fingerprint: CallFingerprint, rendered: str = ""
+        self,
+        attempt: int,
+        fingerprint: CallFingerprint,
+        *,
+        system: str | None = None,
+        user: str = "",
     ) -> ProviderResult:
-        result = super().__call__(attempt, fingerprint, rendered)
+        result = super().__call__(attempt, fingerprint, system=system, user=user)
         if not result.ok:
             return result
         items = json.loads(result.output)
@@ -223,9 +233,7 @@ def run(
         providers=providers,
         every_nth=every_nth,
         prompts=prompts(),
-        tokenizer=lambda text: len(text),
         budget=money,
-        tokenizer_id="chars",
         sleep=lambda _delay: None,
         **kwargs,
     )
@@ -309,9 +317,14 @@ def test_missing_id_retries_once_with_defect_list(tmp_path: Path) -> None:
 def test_second_verification_failure_excludes(tmp_path: Path) -> None:
     class AlwaysDropping(Dropping):
         def __call__(
-        self, attempt: int, fingerprint: CallFingerprint, rendered: str = ""
-    ) -> ProviderResult:
-            result = super().__call__(0 if attempt else 0, fingerprint, rendered)
+            self,
+            attempt: int,
+            fingerprint: CallFingerprint,
+            *,
+            system: str | None = None,
+            user: str = "",
+        ) -> ProviderResult:
+            result = super().__call__(0 if attempt else 0, fingerprint, system=system, user=user)
             items = [item for item in json.loads(result.output) if item["id"] != "body"]
             return ProviderResult(True, "stop", json.dumps(items, ensure_ascii=False), result.usage)
 
@@ -495,9 +508,14 @@ def test_unknown_field_rejected(tmp_path: Path) -> None:
 def test_invalid_json_output_retries_then_fails(tmp_path: Path) -> None:
     class Broken(Echo):
         def __call__(
-        self, attempt: int, fingerprint: CallFingerprint, rendered: str = ""
-    ) -> ProviderResult:
-            super().__call__(attempt, fingerprint, rendered)
+            self,
+            attempt: int,
+            fingerprint: CallFingerprint,
+            *,
+            system: str | None = None,
+            user: str = "",
+        ) -> ProviderResult:
+            super().__call__(attempt, fingerprint, system=system, user=user)
             return ProviderResult(True, "stop", "not json", Usage(1, 1))
 
     bad = Broken(role="translator", family="inkling", name="inkling", seed=42)

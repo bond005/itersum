@@ -112,10 +112,8 @@ def run(
         run_id="r1",
         providers=providers,
         prompts=prompts(),
-        tokenizer=lambda text: len(text),
         output_budgets={"long": 2048},
         budget=money,
-        tokenizer_id="chars",
         sleep=lambda _delay: None,
         **kwargs,
     )
@@ -208,8 +206,15 @@ def test_malformed_retries_once_then_ok(tmp_path: Path) -> None:
 
 def test_truncation_counts_as_malformed(tmp_path: Path) -> None:
     class Truncating(FakeProvider):
-        def __call__(self, attempt: int, fingerprint: Any, rendered: str = "") -> Any:
-            result = super().__call__(attempt, fingerprint, rendered)
+        def __call__(
+            self,
+            attempt: int,
+            fingerprint: Any,
+            *,
+            system: str | None = None,
+            user: str = "",
+        ) -> Any:
+            result = super().__call__(attempt, fingerprint, system=system, user=user)
             if attempt == 0 and result.ok:
                 from itersum.evaluation.h10.providers import ProviderResult
 
@@ -303,10 +308,8 @@ def test_send_not_cleared_blocks_external_provider(tmp_path: Path) -> None:
         run_id="r1",
         providers={"qwen": fake},
         prompts=prompts(),
-        tokenizer=lambda text: len(text),
         output_budgets={"long": 2048},
         budget=budget(),
-        tokenizer_id="chars",
         sleep=lambda _delay: None,
         sources=write_jsonl(tmp_path, "sources.jsonl", sources),
     )
@@ -359,11 +362,16 @@ def test_unknown_task_field_rejected(tmp_path: Path) -> None:
 def test_non_string_output_counts_as_malformed(tmp_path: Path) -> None:
     class DictGen(FakeProvider):
         def __call__(
-            self, attempt: int, fingerprint: Any, rendered: str = ""
+            self,
+            attempt: int,
+            fingerprint: Any,
+            *,
+            system: str | None = None,
+            user: str = "",
         ) -> Any:
             from itersum.evaluation.h10.providers import ProviderResult, Usage
 
-            super().__call__(attempt, fingerprint, rendered)
+            super().__call__(attempt, fingerprint, system=system, user=user)
             return ProviderResult(True, "stop", {"unexpected": "dict"}, Usage(1, 1))
 
     fake = DictGen(role="generator", family="qwen", name="qwen", seed=42)

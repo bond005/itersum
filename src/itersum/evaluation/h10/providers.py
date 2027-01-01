@@ -230,7 +230,11 @@ class FakeProvider:
 
     ``script`` задаёт исходы первых попыток: ``"transient"`` — 429, ``"malformed"`` —
     испорченный вывод; остальные вызовы успешны. Выход зависит от роли, seed и
-    хеша входа; цена нулевая; сетевых вызовов нет.
+    хеша входа; цена нулевая; сетевых вызовов нет. Протокол вехи 4: этап
+    передаёт ``system``/``user`` раздельно; подсчёт остаётся по символам
+    (``count_chat`` — склейка ``system + "\\n\\n" + user``, ``count_text`` —
+    длина текста), ``lengths_key="chars"``. ``inputs`` хранит ту же склеенную
+    строку, что и в вехе 2.
     """
 
     def __init__(
@@ -266,9 +270,28 @@ class FakeProvider:
         self.calls: list[tuple[int, str]] = []
         self.inputs: list[tuple[int, str]] = []
 
+    @property
+    def lengths_key(self) -> str:
+        """Ключ ``texts.lengths`` для фейков: подсчёт по символам (веха 2)."""
+        return "chars"
+
+    def count_chat(self, system: str | None, user: str) -> int:
+        """Полный вход по символам — та же склейка, что в вехе 2."""
+        return len(system) + 2 + len(user) if system is not None else len(user)
+
+    def count_text(self, text: str) -> int:
+        """Длина текста по символам."""
+        return len(text)
+
     def __call__(
-        self, attempt: int, fingerprint: CallFingerprint, rendered: str = ""
+        self,
+        attempt: int,
+        fingerprint: CallFingerprint,
+        *,
+        system: str | None = None,
+        user: str = "",
     ) -> ProviderResult:
+        rendered = user if system is None else system + "\n\n" + user
         self.calls.append((attempt, fingerprint.input_sha256))
         self.inputs.append((attempt, rendered))
         if attempt < len(self.script):

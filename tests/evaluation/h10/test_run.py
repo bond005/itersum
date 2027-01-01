@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 
-from itersum.evaluation.h10.errors import BudgetError, IntegrityError, InvalidInputError
+from itersum.evaluation.h10.errors import IntegrityError, InvalidInputError
 from itersum.evaluation.h10.providers import FakeProvider
 from itersum.evaluation.h10.run import bin_budgets, run_stage
 
@@ -249,10 +249,10 @@ def test_unknown_stage_is_invalid_input(tmp_path: Path) -> None:
         run_stage(data, path, "bogus")
 
 
-def test_live_gate_blocks_without_adapter(tmp_path: Path) -> None:
+def test_live_unknown_provider_kind_rejected(tmp_path: Path) -> None:
     data = manifest(tmp_path, [])
     path = write_manifest(tmp_path, data)
-    with pytest.raises(BudgetError):
+    with pytest.raises(InvalidInputError):
         run_stage(data, path, "generate", resume=False, live=True)
 
 
@@ -305,7 +305,7 @@ def test_cli_run_sources_offline(tmp_path: Path) -> None:
     assert (tmp_path / "sources.jsonl").exists()
 
 
-def test_cli_run_live_exits_three(tmp_path: Path) -> None:
+def test_cli_run_live_unknown_kind_exits_two(tmp_path: Path) -> None:
     data = manifest(tmp_path, [])
     path = write_manifest(tmp_path, data)
     script = Path(__file__).resolve().parents[3] / "scripts" / "h10.py"
@@ -324,7 +324,7 @@ def test_cli_run_live_exits_three(tmp_path: Path) -> None:
         text=True,
         timeout=60,
     )
-    assert result.returncode == 3
+    assert result.returncode == 2
 
 
 def test_cli_run_unknown_stage_exits_two(tmp_path: Path) -> None:
@@ -353,12 +353,19 @@ def _model(role: str, family: str, model_id: str) -> dict[str, Any]:
 
 
 class _EchoTranslator(FakeProvider):
-    def __call__(self, attempt: int, fingerprint: Any, rendered: str = "") -> Any:
+    def __call__(
+        self,
+        attempt: int,
+        fingerprint: Any,
+        *,
+        system: str | None = None,
+        user: str = "",
+    ) -> Any:
         from itersum.evaluation.h10.providers import ProviderResult, Usage
 
-        super().__call__(attempt, fingerprint, rendered)
+        super().__call__(attempt, fingerprint, system=system, user=user)
         try:
-            payload = json.loads(rendered.split("\n\n", 1)[1])
+            payload = json.loads(user)
         except Exception:
             return ProviderResult(False, "malformed", None, None)
         items = payload if isinstance(payload, list) else payload["items"]
@@ -369,11 +376,18 @@ class _EchoTranslator(FakeProvider):
 
 
 class _Judge(FakeProvider):
-    def __call__(self, attempt: int, fingerprint: Any, rendered: str = "") -> Any:
+    def __call__(
+        self,
+        attempt: int,
+        fingerprint: Any,
+        *,
+        system: str | None = None,
+        user: str = "",
+    ) -> Any:
         from itersum.evaluation.h10.providers import ProviderResult, Usage
 
-        super().__call__(attempt, fingerprint, rendered)
-        payload = json.loads(rendered.rsplit("\n", 1)[-1])
+        super().__call__(attempt, fingerprint, system=system, user=user)
+        payload = json.loads(user.rsplit("\n", 1)[-1])
         if "anchor" in payload:
             verdict: dict[str, Any] = {"reason": "ok", "choice": "left"}
         else:
