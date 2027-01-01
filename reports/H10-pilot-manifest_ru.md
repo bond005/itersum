@@ -39,7 +39,7 @@
 | `patch_sha256` | `e3b0c442…` | `git diff --binary HEAD` (пусто: дерево чистое) |
 | `lock_sha256` | `36eda329…` | `.venv/bin/pip freeze` (Python 3.12.7) |
 | `protocol_sha256` | `9952bfd1…` | `specifications/H10-execution.md` |
-| `prompts_sha256` | `98f1a258…` | `specifications/H10-prompts.json`, скопирован в корень прогона как `prompts.json` |
+| `prompts_sha256` | `f892a989…` | `specifications/H10-prompts.json` (ключи review/ab/c по языкам, добавлены русские рубрики), скопирован в корень прогона как `prompts.json` |
 | `source_registry_sha256` | `2897b035…` | `runs/H10/data/register-pilot-r1.jsonl` (383 строки, все три разрешения утверждены руководителем, 01.01.2027) |
 | `split_sha256` | `null` | карты разбиения ещё нет (закрепляется в следующей неизменяемой редакции) |
 

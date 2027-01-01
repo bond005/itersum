@@ -39,7 +39,7 @@ Provider pins are hard: `decoding.provider = {"only": ["deepinfra"]}` / `{"only"
 | `patch_sha256` | `e3b0c442…` | `git diff --binary HEAD` (empty: tree clean) |
 | `lock_sha256` | `36eda329…` | `.venv/bin/pip freeze` (Python 3.12.7) |
 | `protocol_sha256` | `9952bfd1…` | `specifications/H10-execution.md` |
-| `prompts_sha256` | `98f1a258…` | `specifications/H10-prompts.json`, copied to the run root as `prompts.json` |
+| `prompts_sha256` | `f892a989…` | `specifications/H10-prompts.json` (review/ab/c keyed by language, RU rubrics added), copied to the run root as `prompts.json` |
 | `source_registry_sha256` | `2897b035…` | `runs/H10/data/register-pilot-r1.jsonl` (383 rows, all three permissions approved by the lead, 2027-01-01) |
 | `split_sha256` | `null` | no split map yet (pinned in the next immutable revision) |
 
