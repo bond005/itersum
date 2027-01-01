@@ -258,9 +258,13 @@ class FakeProvider:
         self.seed = seed
         self.script = list(script)
         self.calls: list[tuple[int, str]] = []
+        self.inputs: list[tuple[int, str]] = []
 
-    def __call__(self, attempt: int, fingerprint: CallFingerprint) -> ProviderResult:
+    def __call__(
+        self, attempt: int, fingerprint: CallFingerprint, rendered: str = ""
+    ) -> ProviderResult:
         self.calls.append((attempt, fingerprint.input_sha256))
+        self.inputs.append((attempt, rendered))
         if attempt < len(self.script):
             step = self.script[attempt]
             if step == "transient":

@@ -20,6 +20,14 @@ from typing import Any
 from itersum.evaluation.h10.canonical import canonical_sha256, sha256_hex
 from itersum.evaluation.h10.errors import IntegrityError, InvalidInputError
 from itersum.evaluation.h10.logs import EventLog
+from itersum.evaluation.h10.providers import (
+    CallFingerprint,
+    ProviderResult,
+    TransientFailure,
+    check_send,
+    reservation_cost,
+    with_retries,
+)
 
 REGISTER_REQUIRED = (
     "locator",
@@ -104,6 +112,53 @@ def _normalize(raw: bytes) -> str:
     """Нормализация D4a: CRLF/CR → LF, NFC, только внешние пробелы."""
     text = raw.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
     return unicodedata.normalize("NFC", text).strip()
+
+
+TASK_FIELDS = (
+    "task_id",
+    "track",
+    "task",
+    "language",
+    "domain",
+    "topic_id",
+    "group_id",
+    "split",
+    "instruction",
+    "evidence_ids",
+    "reference_id",
+    "target_bin",
+    "provenance",
+    "reserved",
+)
+PAIR_FIELDS = (
+    "pair_id",
+    "task_id",
+    "candidate_id",
+    "origin",
+    "variant",
+    "bin_ref",
+    "bin_cand",
+    "status",
+)
+PAIR_OPTIONAL = ("reason",)
+LINEAGE_FIELDS = ("item_id", "parent_ids", "operation", "flags")
+LOCAL_PROVIDERS = frozenset({"local", "fake", "cascade"})
+
+
+def _render_generator_prompt(
+    system: str, task: Mapping[str, Any], evidence: Sequence[Mapping[str, Any]]
+) -> str:
+    """Системное сообщение + канонический пользовательский JSON с порядковыми
+    номерами вместо ID документов; эталон и чужие ответы не попадают в промпт."""
+    payload = {
+        "instruction": task["instruction"],
+        "evidence": [
+            {"id": str(index), "text": row["text"]}
+            for index, row in enumerate(evidence, 1)
+        ],
+    }
+    user = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+    return system + "\n\n" + user
 
 
 def _check_register_row(row: Mapping[str, Any], number: int, path: Path) -> None:
@@ -495,5 +550,361 @@ def run_sources(
         _write_rows(run_root / "sources.jsonl", sources)
     if exclusions:
         _write_rows(run_root / "exclusions.jsonl", exclusions)
+    events.event("exit", **counts)
+    return counts
+
+
+def _cell_pair_id(task_id: str, origin: str, candidate_id: str | None) -> str:
+    return canonical_sha256(["pair", task_id, origin, candidate_id])
+
+
+def run_generate(
+    tasks: Path,
+    texts: Path,
+    run_root: Path,
+    *,
+    run_id: str,
+    providers: Mapping[str, Any],
+    prompts: Mapping[str, Any],
+    tokenizer: Callable[[str], int],
+    output_budgets: Mapping[str, int],
+    budget: Any,
+    tokenizer_id: str = "tokens",
+    sources: Path | None = None,
+    flag_fn: Callable[[str], Sequence[str]] | None = None,
+    sleep: Callable[[float], None] | None = None,
+    clock: Callable[[], float] | None = None,
+) -> dict[str, int]:
+    """Этап generate: задания A × генераторы → тексты кандидатов и пары.
+
+    Промпт — системное сообщение языка задания и канонический JSON
+    ``{instruction, evidence:[{id,text}]}`` с порядковыми номерами; эталон и
+    чужие ответы не попадают в запрос. Перед каждым вызовом считается полный
+    вход и проверяется контекст (ячейка недоступна — до вызова); испорченный
+    или усечённый вывод повторяется один раз с удвоенным резервом. Отказы и
+    ответы не на том языке сохраняются с флагами в ``lineage.jsonl``.
+    Внешним провайдерам запрещены источники без ``send_ok``.
+    """
+    from itersum.evaluation.h10.logs import AttemptLog
+
+    if not providers:
+        raise InvalidInputError("no generator providers")
+    system_prompts = prompts.get("generator")
+    if not isinstance(system_prompts, dict):
+        raise InvalidInputError("prompts: missing generator section")
+    events = EventLog(run_root, run_id=run_id, stage="generate", clock=clock)
+    events.event("start")
+    attempts_log = AttemptLog(run_root, run_id=run_id, clock=clock)
+    task_rows = _read_rows(tasks, TASK_FIELDS, ())
+    if len({str(row["task_id"]) for row in task_rows}) != len(task_rows):
+        raise InvalidInputError(f"duplicate task_id in {tasks}")
+    text_rows = _read_rows(texts, TEXT_FIELDS, ())
+    by_text_id: dict[str, dict[str, Any]] = {}
+    for row in text_rows:
+        key = str(row["text_id"])
+        if key in by_text_id:
+            raise IntegrityError(f"duplicate text_id {key!r} in {texts}")
+        by_text_id[key] = row
+    sources_map: dict[str, dict[str, Any]] = {}
+    if sources is not None:
+        for row in _read_rows(sources, SOURCES_REQUIRED, SOURCES_OPTIONAL):
+            sources_map[str(row["source_id"])] = row
+    pairs_path = run_root / "pairs.jsonl"
+    existing_pairs: dict[str, dict[str, Any]] = {}
+    if pairs_path.exists():
+        for row in _read_rows(pairs_path, PAIR_FIELDS, PAIR_OPTIONAL):
+            existing_pairs[str(row["pair_id"])] = row
+    existing_texts: dict[str, dict[str, Any]] = {}
+    run_texts_path = run_root / "texts.jsonl"
+    if run_texts_path.exists():
+        for row in _read_rows(run_texts_path, TEXT_FIELDS, ()):
+            existing_texts[str(row["text_id"])] = row
+    flagger = flag_fn if flag_fn is not None else (lambda _text: ())
+    sleeper = sleep if sleep is not None else (lambda _delay: None)
+    counts = {
+        "rows_in": len(task_rows) * len(providers),
+        "rows_ok": 0,
+        "rows_excluded": 0,
+        "rows_failed": 0,
+        "rows_pending": 0,
+    }
+    pairs_out = list(existing_pairs.values())
+    pairs_out = [dict(row) for row in pairs_out]
+    lineage_rows: list[dict[str, Any]] = []
+    for task in task_rows:
+        for family, provider in sorted(providers.items()):
+            if task["track"] != "A":
+                counts["rows_excluded"] += 1
+                continue
+            if task["language"] not in ("en", "ru"):
+                raise InvalidInputError(f"task {task['task_id']!r}: language must be en or ru")
+            key = f"{task['task_id']}:{family}"
+            spec = getattr(provider, "spec", None)
+            if spec is None:
+                raise InvalidInputError(f"provider {family!r} has no spec")
+            max_output = output_budgets.get(str(task["target_bin"]))
+            if not isinstance(max_output, int) or max_output <= 0:
+                raise InvalidInputError(
+                    f"missing output budget for bin {task['target_bin']!r}"
+                )
+            if any(
+                row["status"] == "ok" and row["task_id"] == task["task_id"]
+                and row["origin"] == family
+                for row in pairs_out
+            ):
+                counts["rows_ok"] += 1
+                continue
+            pairs_out = [
+                row
+                for row in pairs_out
+                if not (
+                    row["task_id"] == task["task_id"]
+                    and row["origin"] == family
+                    and row["variant"] == "core"
+                )
+            ]
+            system = system_prompts.get(str(task["language"]))
+            if not isinstance(system, str):
+                raise InvalidInputError(
+                    f"missing generator prompt for language {task['language']!r}"
+                )
+            evidence: list[dict[str, Any]] = []
+            missing: list[str] = []
+            for evidence_id in task["evidence_ids"]:
+                evidence_row = by_text_id.get(str(evidence_id))
+                if evidence_row is None or evidence_row["role"] != "source":
+                    missing.append(str(evidence_id))
+                else:
+                    evidence.append(evidence_row)
+            if missing:
+                counts["rows_pending"] += 1
+                pairs_out.append(
+                    {
+                        "pair_id": _cell_pair_id(str(task["task_id"]), family, None),
+                        "task_id": task["task_id"],
+                        "candidate_id": None,
+                        "origin": family,
+                        "variant": "core",
+                        "bin_ref": task["target_bin"],
+                        "bin_cand": task["target_bin"],
+                        "status": "pending",
+                        "reason": f"evidence documents missing: {sorted(missing)}",
+                    }
+                )
+                events.event("pending", item_id=key, reason="missing evidence")
+                continue
+            if spec.provider not in LOCAL_PROVIDERS:
+                denied = []
+                for evidence_row in evidence:
+                    for source in evidence_row["source_ids"]:
+                        source_row = sources_map.get(str(source))
+                        if source_row is None or source_row.get("send_ok") is not True:
+                            denied.append(str(source))
+                if denied:
+                    counts["rows_failed"] += 1
+                    pairs_out.append(
+                        {
+                            "pair_id": _cell_pair_id(str(task["task_id"]), family, None),
+                            "task_id": task["task_id"],
+                            "candidate_id": None,
+                            "origin": family,
+                            "variant": "core",
+                            "bin_ref": task["target_bin"],
+                            "bin_cand": task["target_bin"],
+                            "status": "failed",
+                            "reason": (
+                                "evidence not cleared for transmission: "
+                                + ", ".join(sorted(set(denied)))
+                            ),
+                        }
+                    )
+                    events.event("failed", item_id=key, reason="rights denied")
+                    continue
+            rendered = _render_generator_prompt(system, task, evidence)
+            input_tokens = tokenizer(rendered)
+            try:
+                check_send(int(spec.context_cap), input_tokens, max_output)
+            except Exception as exc:
+                from itersum.evaluation.h10.errors import BudgetError
+
+                if not isinstance(exc, BudgetError):
+                    raise
+                counts["rows_failed"] += 1
+                pairs_out.append(
+                    {
+                        "pair_id": _cell_pair_id(str(task["task_id"]), family, None),
+                        "task_id": task["task_id"],
+                        "candidate_id": None,
+                        "origin": family,
+                        "variant": "core",
+                        "bin_ref": task["target_bin"],
+                        "bin_cand": task["target_bin"],
+                        "status": "failed",
+                        "reason": (
+                            f"cell unavailable: input {input_tokens} + reserve "
+                            f"{max_output} exceed context {spec.context_cap}"
+                        ),
+                    }
+                )
+                events.event("failed", item_id=key, reason="cell unavailable")
+                continue
+
+            def call(
+                attempt: int,
+                _spec: Any = spec,
+                _max_output: int = max_output,
+                _rendered: str = rendered,
+                _input_tokens: int = input_tokens,
+                _key: str = key,
+                _provider: Callable[[int, CallFingerprint, str], ProviderResult] = provider,
+            ) -> ProviderResult:
+                max_for_attempt = _max_output * (2 if attempt else 1)
+                fingerprint = CallFingerprint(
+                    role="generator",
+                    model=str(_spec.name),
+                    revision=_spec.revision,
+                    parameters=(
+                        ("temperature", 0.65),
+                        ("top_p", 0.95),
+                        ("seed", 42),
+                        ("reasoning", "off"),
+                    ),
+                    view=None,
+                    order=None,
+                    limits=(_input_tokens, max_for_attempt),
+                    input_sha256=sha256_hex(_rendered.encode("utf-8")),
+                )
+                request_id = canonical_sha256(
+                    ["request", run_id, _key, attempt, fingerprint.digest()]
+                )
+                try:
+                    result = _provider(attempt, fingerprint, _rendered)
+                except TransientFailure as exc:
+                    attempts_log.attempt(
+                        request_id=request_id,
+                        key=_key,
+                        attempt=attempt,
+                        finish_reason=exc.kind,
+                        input_tokens=_input_tokens,
+                        output_tokens=0,
+                        cost=0.0,
+                        ok=False,
+                    )
+                    raise
+                usage = result.usage
+                cost = (
+                    reservation_cost(
+                        float(_spec.price_per_million),
+                        usage.input_tokens,
+                        usage.output_tokens,
+                    )
+                    if usage is not None
+                    else reservation_cost(
+                        float(_spec.price_per_million), _input_tokens, max_for_attempt
+                    )
+                )
+                attempts_log.attempt(
+                    request_id=request_id,
+                    key=_key,
+                    attempt=attempt,
+                    finish_reason=result.finish_reason,
+                    input_tokens=_input_tokens,
+                    output_tokens=usage.output_tokens if usage is not None else 0,
+                    cost=cost,
+                    ok=result.ok,
+                )
+                budget.settle(_input_tokens, max_for_attempt, usage)
+                if result.ok and (
+                    not isinstance(result.output, str) or not result.output.strip()
+                ):
+                    return ProviderResult(False, "malformed", None, None)
+                if result.ok and result.finish_reason == "length":
+                    return ProviderResult(False, "malformed", None, None)
+                return result
+
+            def reserve_for(
+                attempt: int,
+                _max_output: int = max_output,
+                _input_tokens: int = input_tokens,
+            ) -> None:
+                budget.reserve(_input_tokens, _max_output * (2 if attempt else 1))
+
+            result = with_retries(call, sleep=sleeper, reserve=reserve_for)
+            if not result.ok:
+                counts["rows_failed"] += 1
+                pairs_out.append(
+                    {
+                        "pair_id": _cell_pair_id(str(task["task_id"]), family, None),
+                        "task_id": task["task_id"],
+                        "candidate_id": None,
+                        "origin": family,
+                        "variant": "core",
+                        "bin_ref": task["target_bin"],
+                        "bin_cand": task["target_bin"],
+                        "status": "failed",
+                        "reason": f"generation failed: {result.finish_reason}",
+                    }
+                )
+                events.event("failed", item_id=key, reason=result.finish_reason)
+                continue
+            answer = str(result.output)
+            text_id = canonical_sha256(
+                ["text", "candidate", [], sha256_hex(answer.encode("utf-8"))]
+            )
+            candidate_row: dict[str, Any] = {
+                "text_id": text_id,
+                "source_ids": [],
+                "language": task["language"],
+                "role": "candidate",
+                "text": answer,
+                "sha256": sha256_hex(answer.encode("utf-8")),
+                "sections": [],
+                "lengths": {tokenizer_id: tokenizer(answer)},
+            }
+            existing_texts[text_id] = candidate_row
+            flags = list(flagger(answer))
+            if flags:
+                lineage_rows.append(
+                    {
+                        "item_id": _cell_pair_id(str(task["task_id"]), family, text_id),
+                        "parent_ids": [task["task_id"], text_id],
+                        "operation": "generate",
+                        "flags": flags,
+                    }
+                )
+            pairs_out.append(
+                {
+                    "pair_id": _cell_pair_id(str(task["task_id"]), family, text_id),
+                    "task_id": task["task_id"],
+                    "candidate_id": text_id,
+                    "origin": family,
+                    "variant": "core",
+                    "bin_ref": task["target_bin"],
+                    "bin_cand": task["target_bin"],
+                    "status": "ok",
+                }
+            )
+            counts["rows_ok"] += 1
+            events.event("item", item_id=key, status="ok")
+    pairs_out.sort(key=lambda row: str(row["pair_id"]))
+    _write_rows(pairs_path, pairs_out)
+    merged_texts: dict[str, dict[str, Any]] = {
+        str(row["text_id"]): row for row in text_rows
+    }
+    merged_texts.update(existing_texts)
+    _write_rows(
+        run_texts_path,
+        [merged_texts[key] for key in sorted(merged_texts)],
+    )
+    if lineage_rows:
+        lineage_path = run_root / "lineage.jsonl"
+        prior: list[dict[str, Any]] = []
+        if lineage_path.exists():
+            prior = _read_rows(lineage_path, LINEAGE_FIELDS, ())
+        known_ids = {str(row["item_id"]) for row in prior}
+        _write_rows(
+            lineage_path,
+            [*prior, *[row for row in lineage_rows if row["item_id"] not in known_ids]],
+        )
     events.event("exit", **counts)
     return counts
