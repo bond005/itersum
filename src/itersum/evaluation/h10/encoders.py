@@ -95,7 +95,9 @@ class LayerEncoder:
     def tokenize(self, text: str) -> list[int]:
         return self._handle.tokenize(text)
 
+    @property
     def special_token_count(self) -> int:
+        """Число обрамляющих спецтокенов (свойство — как у WindowedEncoder)."""
         return self._handle.special_token_count()
 
     def hidden_states(self, chunk_ids: Sequence[Sequence[int]]) -> np.ndarray:
@@ -178,7 +180,7 @@ class EncoderHandle:
                 "(layer 0 is the embedding output and is excluded, H10-D5a)"
             )
         if layer not in self._layers:
-            self._layers[layer] = LayerEncoder(self, self._build_encoder(layer), layer)
+            self._layers[layer] = LayerEncoder(self, self._build_encoder(self, layer), layer)
         return self._layers[layer]
 
 
@@ -305,6 +307,7 @@ class FakeLayerEncoder:
     def tokenize(self, text: str) -> list[int]:
         return self._parent.tokenize(text)
 
+    @property
     def special_token_count(self) -> int:
         return self._parent.special_token_count()
 

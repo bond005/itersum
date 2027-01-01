@@ -43,6 +43,7 @@ class FakeAdapter:
     def tokenize(self, text: str) -> list[int]:
         return [int(part) for part in text.split()] if text.strip() else []
 
+    @property
     def special_token_count(self) -> int:
         return self._specials
 

@@ -447,7 +447,7 @@ def _score_cell(
                 row["elapsed_ms"] = (time.perf_counter() - started) * 1000.0
                 return row
         encoder = handle.encoder(ref.layer)
-        specials = encoder.special_token_count()
+        specials = int(encoder.special_token_count)
         row["n_ref"] = len(encoder.tokenize(reference_text)) + int(specials)
         row["n_cand"] = len(encoder.tokenize(candidate_text)) + int(specials)
         cell_cache = cache.setdefault((ref.key, ref.layer), {})

@@ -46,9 +46,9 @@ class Adapter(Protocol):
 
     max_length: int
     tokenizer: Any  # с build_inputs_with_special_tokens
+    special_token_count: int
 
     def tokenize(self, text: str) -> list[int]: ...
-    def special_token_count(self) -> int: ...
     def hidden_states(self, chunk_ids: Sequence[Sequence[int]]) -> np.ndarray: ...
 
 
@@ -107,7 +107,7 @@ def plan_side(
     content_ids = list(adapter.tokenize(text))
     if not content_ids:
         raise EmptySideError("empty side has no content tokens (H10-D5a)")
-    specials = adapter.special_token_count()
+    specials = int(adapter.special_token_count)
     effective_limit = adapter.max_length if limit is None else limit
     spans = spans_for(len(content_ids), mode, limit=effective_limit, specials=specials)
     if mode == "prefix":
