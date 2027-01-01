@@ -59,7 +59,7 @@ Survivor analysis:
 
 ## Deviations and environment notes
 
-- Token counting uses a character-length placeholder (`tokenizer_for`) until the D5a tokenizers arrive in milestone 3; `texts.lengths` is keyed `chars` in offline runs. Live adapters must re-render per chat template and count with the real tokenizer.
+- Token counting uses a character-length placeholder (`tokenizer_for`) in `generate`/`translate` until the live adapters render per chat template and count with the real tokenizer (milestone 4); `texts.lengths` is keyed `chars` in offline runs. The D5a tokenizers arrived in milestone 3 and now serve the `score` stage (see the [scoring contract](../specifications/H10-d6a-scoring.md)).
 - The compare stage proxies the Wikidata class by `topic_id` until the D4a register carries it; recorded in the contract and to be amended in H10-corpus.md before pilot use.
 - Bin labels (`1-512`, …) and the fixed D6a output budgets are derived provisionally in `run.bin_budgets`; the pilot manifest (milestone 4) pins them.
 - Judge reasoning settings (off/low per judge) are live-adapter parameters and are not exercised offline.
