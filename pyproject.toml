@@ -48,6 +48,12 @@ eval = [
 h9 = [
     "ragas==0.4.4",
 ]
+# H10-D5b: component resampling and TF-IDF controls (lazy imports; the
+# offline default suite requires numpy, sklearn only for D5b.5).
+h10 = [
+    "numpy>=1.26",
+    "scikit-learn>=1.4",
+]
 med-eval = [
     # 0.2.x не существует на PyPI (последний релиз 0.1.18; проверено 30.12.2026).
     "radgraph>=0.1.18",
@@ -110,7 +116,7 @@ warn_unused_ignores = false
 # Evaluation extras are untyped third-party packages (no stubs / py.typed):
 # with them installed the imports are fine, without them they must not error.
 [[tool.mypy.overrides]]
-module = ["bert_score", "bert_score.*", "rouge_score", "rouge_score.*", "lm_eval", "lm_eval.*", "pyarrow", "pyarrow.*", "snowballstemmer", "ragas", "ragas.*"]
+module = ["bert_score", "bert_score.*", "rouge_score", "rouge_score.*", "lm_eval", "lm_eval.*", "pyarrow", "pyarrow.*", "snowballstemmer", "ragas", "ragas.*", "sklearn", "sklearn.*"]
 ignore_missing_imports = true
 
 # The F1 training workspace imports spaCy/sklearn/datasets lazily (optional
