@@ -43,6 +43,9 @@ STAGE_NAMES = (
     "review",
     "aggregate",
     "score",
+    "validate",
+    "freeze",
+    "test",
 )
 LIVE_ADAPTERS: dict[str, Any] = {}
 BIN_BUDGETS = (1024, 2048, 4096, 8192, 12288)
@@ -367,5 +370,65 @@ def run_stage(
             configs=[str(entry) for entry in analysis.get("models") or []],
             adapter_factory=factory,
         )
+    elif stage in ("validate", "freeze", "test"):
+        if live:
+            raise InvalidInputError(
+                f"stage {stage!r} has no live operations (H10-D6a milestone 4)"
+            )
+        from itersum.evaluation.h10.stages_final import run_freeze, run_test, run_validate
+
+        selections = sorted(
+            artifacts[kind]
+            for kind in sorted(artifacts)
+            if kind == "selection" or kind.startswith("selection:")
+        )
+        if not selections:
+            raise InvalidInputError(f"stage {stage!r} needs selection artifacts (H10-D6a)")
+        if stage == "validate":
+            run_validate(
+                selections=selections,
+                labels=artifacts["labels"],
+                pairs=artifacts["pairs"],
+                split=artifacts["split"],
+                tasks=artifacts["tasks"],
+                reviews=artifacts["reviews"],
+                agreement=artifacts.get("agreement", base_dir / "agreement.json"),
+                comparisons=artifacts["comparisons"],
+                attempts=(
+                    base_dir / "attempts.jsonl"
+                    if (base_dir / "attempts.jsonl").exists()
+                    else None
+                ),
+                run_root=base_dir,
+                run_id=run_id,
+                clock=clock,
+            )
+        elif stage == "freeze":
+            run_freeze(
+                selections=selections,
+                split=artifacts["split"],
+                labels=artifacts["labels"],
+                pairs=artifacts["pairs"],
+                tasks=artifacts["tasks"],
+                manifest=manifest,
+                run_root=base_dir,
+                run_id=run_id,
+                clock=clock,
+            )
+        else:
+            run_test(
+                freeze=base_dir / "freeze.json",
+                selections=selections,
+                labels=artifacts["labels"],
+                pairs=artifacts["pairs"],
+                tasks=artifacts["tasks"],
+                split=artifacts["split"],
+                scores=artifacts.get("scores", base_dir / "scores.parquet"),
+                texts=artifacts.get("texts", base_dir / "texts.jsonl"),
+                run_root=base_dir,
+                run_id=run_id,
+                clock=clock,
+                n_draws=int(analysis.get("resamples") or 10_000),
+            )
     _record_state(base_dir, stage, manifest_sha)
     return 0

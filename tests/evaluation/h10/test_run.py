@@ -952,3 +952,190 @@ def test_cli_run_score_offline(tmp_path: Path) -> None:
     )
     assert result.returncode == 0, result.stderr
     assert (tmp_path / "scores.parquet").exists()
+
+
+def _final_scene(tmp_path: Path) -> dict[str, Any]:
+    """Мини-сцена для validate: 2 группы validation, согласованные читатели."""
+    rows = {
+        "split.jsonl": [
+            {"group_id": "g1", "split": "validation", "reserved": False, "source_ids": []},
+            {"group_id": "g2", "split": "validation", "reserved": False, "source_ids": []},
+        ],
+        "tasks.jsonl": [
+            {
+                "task_id": "t1",
+                "track": "A",
+                "task": "grounded_qa",
+                "language": "en",
+                "domain": "tech",
+                "topic_id": "top1",
+                "group_id": "g1",
+                "split": "validation",
+                "instruction": "Q",
+                "evidence_ids": [],
+                "reference_id": "ref1",
+                "target_bin": "long",
+                "provenance": "expert",
+                "reserved": False,
+            },
+            {
+                "task_id": "t2",
+                "track": "A",
+                "task": "grounded_qa",
+                "language": "en",
+                "domain": "tech",
+                "topic_id": "top1",
+                "group_id": "g2",
+                "split": "validation",
+                "instruction": "Q",
+                "evidence_ids": [],
+                "reference_id": "ref2",
+                "target_bin": "long",
+                "provenance": "expert",
+                "reserved": False,
+            },
+        ],
+        "pairs.jsonl": [
+            {
+                "pair_id": "p1",
+                "task_id": "t1",
+                "candidate_id": "c1",
+                "origin": "qwen",
+                "variant": "core",
+                "bin_ref": "long",
+                "bin_cand": "long",
+                "status": "ok",
+            },
+            {
+                "pair_id": "p2",
+                "task_id": "t2",
+                "candidate_id": "c2",
+                "origin": "qwen",
+                "variant": "core",
+                "bin_ref": "long",
+                "bin_cand": "long",
+                "status": "ok",
+            },
+        ],
+        "labels.jsonl": [
+            {"item_id": "p1", "quality": 0.6, "human": 0.5, "n_valid": 6, "status": "ok"},
+            {"item_id": "p2", "quality": 0.7, "human": 0.6, "n_valid": 6, "status": "ok"},
+        ],
+        "reviews.jsonl": [
+            {
+                "review_id": "r1a",
+                "item_id": "p1",
+                "reviewer_id": "reader1",
+                "kind": "human",
+                "view": 0,
+                "order": "RC",
+                "score": 4,
+                "status": "ok",
+            },
+            {
+                "review_id": "r1b",
+                "item_id": "p1",
+                "reviewer_id": "reader2",
+                "kind": "human",
+                "view": 0,
+                "order": "RC",
+                "score": 4,
+                "status": "ok",
+            },
+            {
+                "review_id": "r2a",
+                "item_id": "p2",
+                "reviewer_id": "reader1",
+                "kind": "human",
+                "view": 0,
+                "order": "RC",
+                "score": 5,
+                "status": "ok",
+            },
+            {
+                "review_id": "r2b",
+                "item_id": "p2",
+                "reviewer_id": "reader2",
+                "kind": "human",
+                "view": 0,
+                "order": "RC",
+                "score": 5,
+                "status": "ok",
+            },
+        ],
+        "agreement.json": [
+            {"item_id": "p1", "n_valid": 2, "status": "ok"},
+            {"item_id": "p2", "n_valid": 2, "status": "ok"},
+        ],
+        "comparisons.jsonl": [],
+        "selection.json": [
+            {
+                "schema": "H10.1",
+                "track": "A",
+                "language": "en",
+                "task": "grounded_qa",
+                "bin": "long",
+                "panel": "development",
+                "target": "quality",
+                "modern": "gte:8:full",
+                "legacy": "mbert:9:window",
+                "overall": "gte:8:full",
+                "r": {},
+                "undefined": [],
+                "fixed": {},
+                "panels": {},
+                "leave_one_out": {},
+                "n_pairs": 4,
+                "n_groups": 2,
+                "exclusions": 0,
+                "input_sha256": "0" * 64,
+            }
+        ],
+    }
+    for name, table_rows in rows.items():
+        write_jsonl(tmp_path, name, table_rows)
+    artifacts = [
+        {"path": name, "type": name.split(".")[0]}
+        for name in (
+            "selection.json",
+            "labels.jsonl",
+            "pairs.jsonl",
+            "split.jsonl",
+            "tasks.jsonl",
+            "reviews.jsonl",
+            "agreement.json",
+            "comparisons.jsonl",
+        )
+    ]
+    data = manifest(tmp_path, artifacts)
+    path = write_manifest(tmp_path, data)
+    return {"manifest": data, "path": path}
+
+
+def test_run_stage_validate_end_to_end(tmp_path: Path) -> None:
+    scene = _final_scene(tmp_path)
+    code = run_stage(scene["manifest"], scene["path"], "validate")
+    assert code == 0
+    payload = json.loads((tmp_path / "validation.json").read_text(encoding="utf-8"))
+    assert payload["pass"] is True
+
+
+def test_run_stage_validate_rejects_live(tmp_path: Path) -> None:
+    scene = _final_scene(tmp_path)
+    with pytest.raises(InvalidInputError):
+        run_stage(scene["manifest"], scene["path"], "validate", live=True)
+
+
+def test_run_stage_validate_needs_selection_artifact(tmp_path: Path) -> None:
+    data = manifest(tmp_path, [{"path": "labels.jsonl", "type": "labels"}])
+    path = write_manifest(tmp_path, data)
+    with pytest.raises(InvalidInputError, match="selection"):
+        run_stage(data, path, "validate")
+
+
+def test_run_stage_test_needs_freeze(tmp_path: Path) -> None:
+    scene = _final_scene(tmp_path)
+    from itersum.evaluation.h10.errors import IntegrityError
+
+    with pytest.raises(IntegrityError, match="freeze"):
+        run_stage(scene["manifest"], scene["path"], "test")
