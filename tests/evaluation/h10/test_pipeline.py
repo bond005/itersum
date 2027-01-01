@@ -296,3 +296,21 @@ def test_select_manifest_candidate_language_mismatch(tmp_path: Path) -> None:
     )
     with pytest.raises(InvalidInputError):
         select_manifest(path, "ru", "grounded_qa", "long")
+
+
+def test_select_manifest_candidate_language_mismatch_reverse(tmp_path: Path) -> None:
+    tmp = tmp_path / "langrev"
+    tmp.mkdir()
+    _, path = select_tables(tmp)
+    texts_path = tmp / "texts"
+    text_rows = [
+        json.loads(line) for line in texts_path.read_text(encoding="utf-8").splitlines()
+    ]
+    for row in text_rows:
+        if row["role"] == "candidate":
+            row["language"] = "ru"
+    texts_path.write_text(
+        "".join(json.dumps(row) + "\n" for row in text_rows), encoding="utf-8"
+    )
+    with pytest.raises(InvalidInputError):
+        select_manifest(path, "en", "grounded_qa", "long")

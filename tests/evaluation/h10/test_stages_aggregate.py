@@ -317,3 +317,20 @@ def test_agreement_model_side(tmp_path: Path) -> None:
 def test_unknown_field_rejected(tmp_path: Path) -> None:
     with pytest.raises(InvalidInputError):
         run(tmp_path, [dict(review("p1", "mistral", 0, score=5), extra="x")], comparisons=[])
+
+
+def test_pending_pair_not_aggregated(tmp_path: Path) -> None:
+    reviews = [
+        review("p1", "mistral", 0, score=10),
+        review("p1", "mistral", 1, score=8),
+        review("p1", "mistral", 2, score=9),
+        review("p1", "glm", 0, score=4),
+        review("p1", "glm", 1, score=7),
+        review("p1", "glm", 2, score=5),
+    ]
+    pairs = [pair_rows()[0], dict(pair_rows()[1], status="pending")]
+    summary = run(tmp_path, reviews, pairs=pairs, comparisons=[])
+    assert summary["rows_in"] == 1
+    assert summary["rows_ok"] == 1
+    labels = {row["item_id"]: row for row in read_jsonl(tmp_path / "labels.jsonl")}
+    assert set(labels) == {"p1"}
