@@ -35,7 +35,24 @@ def read_jsonl(path: Path) -> list[dict[str, Any]]:
     ]
 
 
-def manifest(tmp_path: Path, artifacts: list[dict[str, str]]) -> dict[str, Any]:
+def manifest(
+    tmp_path: Path,
+    artifacts: list[dict[str, str]],
+    *,
+    models: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    if models is None:
+        models = [
+            {
+                "role": "generator",
+                "family": "qwen",
+                "id": "Qwen/Qwen3-8B",
+                "provider": "cascade",
+                "context_cap": 131072,
+                "output_cap": 8192,
+                "price": 0.0,
+            }
+        ]
     return {
         "schema": "H10.1",
         "run_id": "pilot-test",
@@ -49,17 +66,7 @@ def manifest(tmp_path: Path, artifacts: list[dict[str, str]]) -> dict[str, Any]:
         "prompts_sha256": "0" * 64,
         "source_registry_sha256": "0" * 64,
         "split_sha256": None,
-        "models": [
-            {
-                "role": "generator",
-                "family": "qwen",
-                "id": "Qwen/Qwen3-8B",
-                "provider": "cascade",
-                "context_cap": 131072,
-                "output_cap": 8192,
-                "price": 0.0,
-            }
-        ],
+        "models": models,
         "software": {"python": "3.12"},
         "hardware": {"gpu": "none"},
         "budget": {
@@ -331,3 +338,436 @@ def test_cli_run_unknown_stage_exits_two(tmp_path: Path) -> None:
         timeout=60,
     )
     assert result.returncode == 2
+
+
+def _model(role: str, family: str, model_id: str) -> dict[str, Any]:
+    return {
+        "role": role,
+        "family": family,
+        "id": model_id,
+        "provider": "cascade",
+        "context_cap": 131072,
+        "output_cap": 8192,
+        "price": 0.0,
+    }
+
+
+class _EchoTranslator(FakeProvider):
+    def __call__(self, attempt: int, fingerprint: Any, rendered: str = "") -> Any:
+        from itersum.evaluation.h10.providers import ProviderResult, Usage
+
+        super().__call__(attempt, fingerprint, rendered)
+        try:
+            payload = json.loads(rendered.split("\n\n", 1)[1])
+        except Exception:
+            return ProviderResult(False, "malformed", None, None)
+        items = payload if isinstance(payload, list) else payload["items"]
+        out = [{"id": item["id"], "text": "TR " + item["text"]} for item in items]
+        return ProviderResult(
+            True, "stop", json.dumps(out, ensure_ascii=False), Usage(1, 1)
+        )
+
+
+class _Judge(FakeProvider):
+    def __call__(self, attempt: int, fingerprint: Any, rendered: str = "") -> Any:
+        from itersum.evaluation.h10.providers import ProviderResult, Usage
+
+        super().__call__(attempt, fingerprint, rendered)
+        payload = json.loads(rendered.rsplit("\n", 1)[-1])
+        if "anchor" in payload:
+            verdict = {"reason": "ok", "choice": "left"}
+        else:
+            verdict = {"reason": "ok", "score": 7}
+            if self.spec.family == "mistral":
+                verdict["coverage"] = 6
+                verdict["support"] = 8
+        return ProviderResult(
+            True, "stop", json.dumps(verdict, ensure_ascii=False), Usage(1, 1)
+        )
+
+
+def test_translate_end_to_end(tmp_path: Path) -> None:
+    edition = "Заголовок.\nПервый абзац."
+    texts = [
+        {
+            "text_id": "ru_ed",
+            "source_ids": ["s_ru"],
+            "language": "ru",
+            "role": "source",
+            "text": edition,
+            "sha256": sha256(edition),
+            "sections": [],
+            "lengths": {},
+        },
+        {
+            "text_id": "en_ref",
+            "source_ids": ["s_en"],
+            "language": "en",
+            "role": "reference",
+            "text": "English original.",
+            "sha256": sha256("English original."),
+            "sections": [],
+            "lengths": {},
+        },
+    ]
+    tasks = [
+        {
+            "task_id": "b1",
+            "track": "B",
+            "task": "edition",
+            "language": "en",
+            "domain": "history",
+            "topic_id": "top1",
+            "group_id": "g1",
+            "split": "development",
+            "instruction": "Compare editions.",
+            "evidence_ids": [],
+            "reference_id": "en_ref",
+            "target_bin": "1-512",
+            "provenance": "editorial",
+            "reserved": False,
+        }
+    ]
+    split = [
+        {
+            "group_id": "g1",
+            "split": "development",
+            "reserved": False,
+            "source_ids": ["s_ru", "s_en"],
+        }
+    ]
+    sources = [
+        {
+            "source_id": "s_ru",
+            "dataset": "wiki",
+            "revision": "r1",
+            "locator": "unused",
+            "retrieved_utc": "2027-01-01T00:00:00Z",
+            "language": "ru",
+            "license": "CC",
+            "attribution": "a",
+            "use_ok": True,
+            "send_ok": True,
+            "redistribute_ok": True,
+            "reviewer": "r",
+            "review_ref": "r1",
+            "raw_sha256": "0" * 64,
+            "clean_sha256": "0" * 64,
+            "qid": "Q1",
+        },
+        {
+            "source_id": "s_en",
+            "dataset": "wiki",
+            "revision": "r1",
+            "locator": "unused",
+            "retrieved_utc": "2027-01-01T00:00:00Z",
+            "language": "en",
+            "license": "CC",
+            "attribution": "a",
+            "use_ok": True,
+            "send_ok": True,
+            "redistribute_ok": True,
+            "reviewer": "r",
+            "review_ref": "r1",
+            "raw_sha256": "0" * 64,
+            "clean_sha256": "0" * 64,
+            "qid": "Q1",
+        },
+    ]
+    write_jsonl(tmp_path, "texts.jsonl", texts)
+    write_jsonl(tmp_path, "tasks.jsonl", tasks)
+    write_jsonl(tmp_path, "split.jsonl", split)
+    write_jsonl(tmp_path, "sources.jsonl", sources)
+    (tmp_path / "prompts.json").write_text(
+        json.dumps(
+            {"translator": {"en": "SYS-EN", "ru": "SYS-RU"}}, ensure_ascii=False
+        ),
+        encoding="utf-8",
+    )
+    data = manifest(
+        tmp_path,
+        [
+            {"path": "tasks.jsonl", "type": "tasks"},
+            {"path": "texts.jsonl", "type": "texts"},
+            {"path": "split.jsonl", "type": "split"},
+            {"path": "sources.jsonl", "type": "sources"},
+            {"path": "prompts.json", "type": "prompts"},
+        ],
+        models=[
+            _model("translator", "inkling", "inkling-2-mini"),
+            _model("translator", "qwen", "qwen3.8-27b"),
+        ],
+    )
+    path = write_manifest(tmp_path, data)
+
+    def factory(entry: dict[str, Any]) -> Any:
+        return _EchoTranslator(
+            role="translator", family=entry["family"], name=entry["id"], seed=42
+        )
+
+    assert run_stage(data, path, "translate", provider_factory=factory) == 0
+    pairs = read_jsonl(tmp_path / "pairs.jsonl")
+    assert len(pairs) == 1
+    assert pairs[0]["status"] == "ok"
+
+
+def test_compare_end_to_end(tmp_path: Path) -> None:
+    anchor_text = "Якорная статья с достаточной длиной текста."
+    linked_text = "Статья напрямую связанная с якорем."
+    class_text = "Статья того же класса без прямой связи."
+    far_text = "Статья из другого домена о другом."
+    texts = [
+        {
+            "text_id": "anchor",
+            "source_ids": ["s_anchor"],
+            "language": "ru",
+            "role": "anchor",
+            "text": anchor_text,
+            "sha256": sha256(anchor_text),
+            "sections": [],
+            "lengths": {},
+        },
+        {
+            "text_id": "linked",
+            "source_ids": ["s_linked"],
+            "language": "ru",
+            "role": "source",
+            "text": linked_text,
+            "sha256": sha256(linked_text),
+            "sections": [],
+            "lengths": {},
+        },
+        {
+            "text_id": "class",
+            "source_ids": ["s_class"],
+            "language": "ru",
+            "role": "source",
+            "text": class_text,
+            "sha256": sha256(class_text),
+            "sections": [],
+            "lengths": {},
+        },
+        {
+            "text_id": "far",
+            "source_ids": ["s_far"],
+            "language": "ru",
+            "role": "source",
+            "text": far_text,
+            "sha256": sha256(far_text),
+            "sections": [],
+            "lengths": {},
+        },
+    ]
+    tasks = [
+        {
+            "task_id": "c1",
+            "track": "C",
+            "task": "relatedness",
+            "language": "ru",
+            "domain": "history",
+            "topic_id": "top1",
+            "group_id": "g1",
+            "split": "development",
+            "instruction": "Which is closer?",
+            "evidence_ids": [],
+            "reference_id": "anchor",
+            "target_bin": "1-512",
+            "provenance": "editorial",
+            "reserved": False,
+        }
+    ]
+
+    def source_row(source_id: str, qid: str, domain: str, topic: str) -> dict[str, Any]:
+        return {
+            "source_id": source_id,
+            "dataset": "wiki",
+            "revision": "r1",
+            "locator": "unused",
+            "retrieved_utc": "2027-01-01T00:00:00Z",
+            "language": "ru",
+            "license": "CC",
+            "attribution": "a",
+            "use_ok": True,
+            "send_ok": True,
+            "redistribute_ok": True,
+            "reviewer": "r",
+            "review_ref": "r1",
+            "raw_sha256": "0" * 64,
+            "clean_sha256": "0" * 64,
+            "qid": qid,
+            "domain": domain,
+            "topic_id": topic,
+        }
+
+    sources = [
+        source_row("s_anchor", "Q1", "history", "top1"),
+        source_row("s_linked", "Q2", "history", "top2"),
+        source_row("s_class", "Q3", "history", "top1"),
+        source_row("s_far", "Q4", "biology", "top3"),
+    ]
+    write_jsonl(tmp_path, "texts.jsonl", texts)
+    write_jsonl(tmp_path, "tasks.jsonl", tasks)
+    write_jsonl(tmp_path, "sources.jsonl", sources)
+    write_jsonl(tmp_path, "links.jsonl", [{"qid": "Q1", "linked_qids": ["Q2"]}])
+    data = manifest(
+        tmp_path,
+        [
+            {"path": "tasks.jsonl", "type": "tasks"},
+            {"path": "texts.jsonl", "type": "texts"},
+            {"path": "sources.jsonl", "type": "sources"},
+            {"path": "links.jsonl", "type": "links"},
+        ],
+    )
+    path = write_manifest(tmp_path, data)
+    assert run_stage(data, path, "compare") == 0
+    assert len(read_jsonl(tmp_path / "comparisons.jsonl")) == 3
+
+
+def test_review_end_to_end(tmp_path: Path) -> None:
+    texts = [
+        {
+            "text_id": "ref1",
+            "source_ids": [],
+            "language": "en",
+            "role": "reference",
+            "text": "Reference answer.",
+            "sha256": sha256("Reference answer."),
+            "sections": [],
+            "lengths": {},
+        },
+        {
+            "text_id": "cand1",
+            "source_ids": [],
+            "language": "en",
+            "role": "candidate",
+            "text": "Candidate answer.",
+            "sha256": sha256("Candidate answer."),
+            "sections": [],
+            "lengths": {},
+        },
+    ]
+    pairs = [
+        {
+            "pair_id": "p1",
+            "task_id": "t1",
+            "candidate_id": "cand1",
+            "origin": "qwen",
+            "variant": "core",
+            "bin_ref": "1-512",
+            "bin_cand": "1-512",
+            "status": "ok",
+        }
+    ]
+    tasks = [
+        {
+            "task_id": "t1",
+            "track": "A",
+            "task": "grounded_qa",
+            "language": "en",
+            "domain": "science",
+            "topic_id": "top1",
+            "group_id": "g1",
+            "split": "development",
+            "instruction": "Answer.",
+            "evidence_ids": [],
+            "reference_id": "ref1",
+            "target_bin": "1-512",
+            "provenance": "expert",
+            "reserved": False,
+        }
+    ]
+    write_jsonl(tmp_path, "texts.jsonl", texts)
+    write_jsonl(tmp_path, "pairs.jsonl", pairs)
+    write_jsonl(tmp_path, "comparisons.jsonl", [])
+    write_jsonl(tmp_path, "tasks.jsonl", tasks)
+    (tmp_path / "prompts.json").write_text(
+        json.dumps(
+            {
+                "review": {"en": "REV", "ru": "REV"},
+                "ab": {"en": "AB", "ru": "AB"},
+                "c": {"en": "C", "ru": "C"},
+                "views": ["V0", "V1", "V2"],
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+    data = manifest(
+        tmp_path,
+        [
+            {"path": "pairs.jsonl", "type": "pairs"},
+            {"path": "comparisons.jsonl", "type": "comparisons"},
+            {"path": "texts.jsonl", "type": "texts"},
+            {"path": "tasks.jsonl", "type": "tasks"},
+            {"path": "prompts.json", "type": "prompts"},
+        ],
+        models=[
+            _model("judge", "mistral", "Mistral-Small-4-119B-2603"),
+            _model("judge", "glm", "glm-5.3-flash"),
+        ],
+    )
+    path = write_manifest(tmp_path, data)
+
+    def factory(entry: dict[str, Any]) -> Any:
+        return _Judge(role="judge", family=entry["family"], name=entry["id"], seed=42)
+
+    assert run_stage(data, path, "review", provider_factory=factory) == 0
+    assert len(read_jsonl(tmp_path / "reviews.jsonl")) == 6
+
+
+def test_aggregate_end_to_end(tmp_path: Path) -> None:
+    reviews = [
+        {
+            "review_id": f"r-{view}",
+            "item_id": "p1",
+            "reviewer_id": "mistral",
+            "kind": "model",
+            "view": view,
+            "order": "RC",
+            "status": "ok",
+            "score": 8,
+            "reason": "ok",
+        }
+        for view in range(3)
+    ]
+    reviews += [
+        {
+            "review_id": f"g-{view}",
+            "item_id": "p1",
+            "reviewer_id": "glm",
+            "kind": "model",
+            "view": view,
+            "order": "RC",
+            "status": "ok",
+            "score": 6,
+            "reason": "ok",
+        }
+        for view in range(3)
+    ]
+    pairs = [
+        {
+            "pair_id": "p1",
+            "task_id": "t1",
+            "candidate_id": "cand1",
+            "origin": "qwen",
+            "variant": "core",
+            "bin_ref": "1-512",
+            "bin_cand": "1-512",
+            "status": "ok",
+        }
+    ]
+    write_jsonl(tmp_path, "reviews.jsonl", reviews)
+    write_jsonl(tmp_path, "pairs.jsonl", pairs)
+    write_jsonl(tmp_path, "comparisons.jsonl", [])
+    data = manifest(
+        tmp_path,
+        [
+            {"path": "reviews.jsonl", "type": "reviews"},
+            {"path": "pairs.jsonl", "type": "pairs"},
+            {"path": "comparisons.jsonl", "type": "comparisons"},
+        ],
+    )
+    path = write_manifest(tmp_path, data)
+    assert run_stage(data, path, "aggregate") == 0
+    labels = read_jsonl(tmp_path / "labels.jsonl")
+    assert labels[0]["quality"] == 0.7
