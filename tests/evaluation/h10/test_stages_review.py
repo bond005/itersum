@@ -372,3 +372,13 @@ def test_unknown_field_rejected(tmp_path: Path) -> None:
     mistral = Judge(family="mistral", name="mistral", seed=42)
     with pytest.raises(InvalidInputError):
         run(tmp_path, [dict(pair_row(), extra="x")], {"mistral": mistral})
+
+
+def test_pending_pair_excluded_from_review(tmp_path: Path) -> None:
+    mistral = Judge(family="mistral", name="mistral", seed=42)
+    summary = run(
+        tmp_path, [pair_row(status="pending")], {"mistral": mistral}
+    )
+    assert summary["rows_excluded"] == 1
+    assert summary["rows_in"] == 0
+    assert mistral.calls == []
