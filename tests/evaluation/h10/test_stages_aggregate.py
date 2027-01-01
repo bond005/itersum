@@ -116,6 +116,7 @@ def test_d4b_example_quality(tmp_path: Path) -> None:
     assert labels["p1"]["quality"] == 0.7
     assert labels["p1"]["n_valid"] == 6
     assert labels["p1"]["status"] == "ok"
+    assert not (tmp_path / "facts.jsonl").exists()  # для A фактов нет
 
 
 def test_five_of_six_gives_no_quality(tmp_path: Path) -> None:

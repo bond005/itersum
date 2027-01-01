@@ -235,7 +235,7 @@ def test_doubled_reserve_settled(tmp_path: Path) -> None:
         {"qwen": fake},
         budget=money,
     )
-    assert money.reserved_output > 0  # испорченная попытка 0 удерживает свой резерв
+    assert money.reserved_output == 2048  # попытка 0 удерживает ровно свой резерв выхода
     assert money.spent_input > 0  # успешная попытка 1 зачтена по фактическому расходу
 
 
@@ -354,3 +354,20 @@ def test_unknown_task_field_rejected(tmp_path: Path) -> None:
     fake = FakeProvider(role="generator", family="qwen", name="qwen", seed=42)
     with pytest.raises(InvalidInputError):
         run(tmp_path, [task], {"qwen": fake})
+
+
+def test_non_string_output_counts_as_malformed(tmp_path: Path) -> None:
+    class DictGen(FakeProvider):
+        def __call__(
+            self, attempt: int, fingerprint: Any, rendered: str = ""
+        ) -> Any:
+            from itersum.evaluation.h10.providers import ProviderResult, Usage
+
+            super().__call__(attempt, fingerprint, rendered)
+            return ProviderResult(True, "stop", {"unexpected": "dict"}, Usage(1, 1))
+
+    fake = DictGen(role="generator", family="qwen", name="qwen", seed=42)
+    summary = run(tmp_path, [TASK], {"qwen": fake})
+    assert summary["rows_failed"] == 1
+    attempts = read_jsonl(tmp_path / "attempts.jsonl")
+    assert len(attempts) == 2

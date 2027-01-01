@@ -771,3 +771,16 @@ def test_aggregate_end_to_end(tmp_path: Path) -> None:
     assert run_stage(data, path, "aggregate") == 0
     labels = read_jsonl(tmp_path / "labels.jsonl")
     assert labels[0]["quality"] == 0.7
+
+
+def test_check_state_detects_both_hash_orderings(tmp_path: Path) -> None:
+    from itersum.evaluation.h10.run import _check_state
+
+    (tmp_path / "state.json").write_text(
+        json.dumps({"sources": "a" * 64}), encoding="utf-8"
+    )
+    with pytest.raises(IntegrityError):
+        _check_state(tmp_path, "sources", "b" * 64, True)
+    with pytest.raises(IntegrityError):
+        _check_state(tmp_path, "sources", "9" * 64, True)
+    _check_state(tmp_path, "sources", "a" * 64, True)

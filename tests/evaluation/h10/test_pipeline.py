@@ -271,3 +271,28 @@ def test_run_select_manifest_propagates_integrity(tmp_path: Path) -> None:
     )
     with pytest.raises(IntegrityError):
         run_select_manifest(path, "en", "grounded_qa", "long")
+
+
+def test_select_manifest_candidate_language_mismatch(tmp_path: Path) -> None:
+    tmp = tmp_path / "lang"
+    tmp.mkdir()
+    _, path = select_tables(tmp)
+    tasks_path = tmp / "tasks"
+    rows = [json.loads(line) for line in tasks_path.read_text(encoding="utf-8").splitlines()]
+    for row in rows:
+        row["language"] = "ru"
+    tasks_path.write_text(
+        "".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8"
+    )
+    texts_path = tmp / "texts"
+    text_rows = [
+        json.loads(line) for line in texts_path.read_text(encoding="utf-8").splitlines()
+    ]
+    for row in text_rows:
+        if row["role"] == "reference":
+            row["language"] = "ru"
+    texts_path.write_text(
+        "".join(json.dumps(row) + "\n" for row in text_rows), encoding="utf-8"
+    )
+    with pytest.raises(InvalidInputError):
+        select_manifest(path, "ru", "grounded_qa", "long")

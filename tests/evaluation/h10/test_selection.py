@@ -244,3 +244,14 @@ def test_evaluate_test_incomplete_side_column() -> None:
     outcome = evaluate_test(TEST_TARGETS, scores, modern, legacy, delta=0.02)
     assert outcome.contrasts["H2"] is None
     assert outcome.reasons["H2"] == "constant_window"
+
+
+def test_evaluate_test_constant_modern_h2_reason() -> None:
+    modern = parse_config("gte:8:full")
+    legacy = parse_config("mnli:19:window")
+    scores = dict(TEST_SCORES)
+    scores["gte:8:full"] = {"d1": 0.4, "d2": 0.4, "e1": 0.4}  # константа → r None
+    scores["gte:8:window"] = {"d1": 0.4, "d2": 0.4, "e1": 0.4}  # константа
+    outcome = evaluate_test(TEST_TARGETS, scores, modern, legacy, delta=0.02)
+    assert outcome.contrasts["H2"] is None
+    assert outcome.reasons["H2"] == "constant_full"

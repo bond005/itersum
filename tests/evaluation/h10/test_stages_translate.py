@@ -505,3 +505,34 @@ def test_invalid_json_output_retries_then_fails(tmp_path: Path) -> None:
     assert summary["rows_failed"] == 1
     attempts = read_jsonl(tmp_path / "attempts.jsonl")
     assert len(attempts) == 2
+
+
+def test_ambiguous_edition_is_pending(tmp_path: Path) -> None:
+    extra = {
+        "text_id": "ru_ed2",
+        "source_ids": ["s_ru2"],
+        "language": "ru",
+        "role": "source",
+        "text": "Вторая русская версия.",
+        "sha256": sha256("Вторая русская версия."),
+        "sections": [],
+        "lengths": {},
+    }
+    split = [
+        {
+            "group_id": "g1",
+            "split": "development",
+            "reserved": False,
+            "source_ids": ["s_ru", "s_en", "s_ru2"],
+        }
+    ]
+    echo = Echo(role="translator", family="inkling", name="inkling", seed=42)
+    summary = run(
+        tmp_path,
+        [task_row()],
+        {"primary": echo},
+        texts=texts_rows() + [extra],
+        split=split,
+    )
+    assert summary["rows_pending"] == 1
+    assert echo.calls == []
