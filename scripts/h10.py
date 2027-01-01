@@ -18,11 +18,7 @@ from itersum.evaluation.h10.pipeline import (
     run_check_manifest,
     run_select_manifest,
 )
-
-PENDING_RUN_MESSAGE = (
-    "error: H10 run stages are pending the D4a register; "
-    "the offline D6a fixture is the first milestone (H10-D6a)"
-)
+from itersum.evaluation.h10.run import run_stage
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -49,10 +45,15 @@ def build_parser() -> argparse.ArgumentParser:
     select_mode.add_argument("--live", action="store_true", help="allow network (not implemented)")
     select.add_argument("--out", metavar="PATH", help="write selection.json here instead of stdout")
 
-    run = subparsers.add_parser("run", help="run one stage (pending the D4a register)")
+    run = subparsers.add_parser("run", help="run one stage of the D6a pipeline")
     run.add_argument("--manifest", metavar="PATH", required=True)
     run.add_argument("--stage", required=True)
     run.add_argument("--resume", action="store_true")
+    run_mode = run.add_mutually_exclusive_group()
+    run_mode.add_argument("--offline", action="store_true", help="no network (default)")
+    run_mode.add_argument(
+        "--live", action="store_true", help="require live adapters (milestone 3)"
+    )
     return parser
 
 
@@ -78,7 +79,26 @@ def main(argv: Sequence[str] | None = None) -> int:
                 return 2
             out = Path(args.out) if args.out else None
             return run_select_manifest(Path(args.manifest), args.language, args.task, args.bin, out)
-        print(PENDING_RUN_MESSAGE, file=sys.stderr)
+        if args.command == "run":
+            manifest = Path(args.manifest)
+            try:
+                import json
+
+                data = json.loads(manifest.read_text(encoding="utf-8"))
+            except (OSError, ValueError) as exc:
+                from itersum.evaluation.h10.errors import InvalidInputError
+
+                raise InvalidInputError(f"cannot read manifest {manifest}: {exc}") from exc
+            return run_stage(
+                data,
+                manifest,
+                args.stage,
+                resume=args.resume,
+                live=args.live,
+            )
+        print(
+            "error: unknown command", file=sys.stderr,
+        )
         return 2
     except H10Error as exc:
         print(f"error: {exc}", file=sys.stderr)

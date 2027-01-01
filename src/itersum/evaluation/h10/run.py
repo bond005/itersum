@@ -1,0 +1,296 @@
+"""H10-D6a milestone 2: ``run --stage`` dispatch, resume and live gating.
+
+Разрешает артефакты манифеста, строит бюджет по лимитам и ценам моделей,
+собирает провайдеров по ролям и вызывает этапы. По умолчанию офлайн: этапы,
+которым нужны провайдеры, принимают фабрику (тесты и дым); ``--live`` требует
+реализованного адаптера в ``LIVE_ADAPTERS`` (веха 3) и утверждения манифеста,
+иначе код 3 до любого вызова. Состояние прогона хранит хеш манифеста по
+этапу: изменение входа без новой ревизии — нарушение целостности (код 4).
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Callable, Mapping
+from pathlib import Path
+from typing import Any
+
+from itersum.evaluation.h10.canonical import sha256_hex
+from itersum.evaluation.h10.contracts import validate_manifest
+from itersum.evaluation.h10.errors import BudgetError, IntegrityError, InvalidInputError
+from itersum.evaluation.h10.logs import EventLog
+from itersum.evaluation.h10.providers import TokenBudget
+from itersum.evaluation.h10.stages import (
+    run_aggregate,
+    run_compare,
+    run_generate,
+    run_review,
+    run_sources,
+    run_split,
+    run_translate,
+)
+
+STAGE_NAMES = ("sources", "split", "generate", "translate", "compare", "review", "aggregate")
+LIVE_ADAPTERS: dict[str, Any] = {}
+BIN_BUDGETS = (1024, 2048, 4096, 8192, 12288)
+STATE_FILE = "state.json"
+
+
+def resolve_artifacts(manifest: Mapping[str, Any], base_dir: Path) -> dict[str, Path]:
+    """Артефакты манифеста по типу; дубли и отсутствие — InvalidInputError."""
+    artifacts = manifest.get("artifacts")
+    if not isinstance(artifacts, list):
+        raise InvalidInputError("manifest has no artifacts list")
+    resolved: dict[str, Path] = {}
+    for entry in artifacts:
+        if not isinstance(entry, dict):
+            raise InvalidInputError(f"invalid artifact entry {entry!r}")
+        path = entry.get("path")
+        kind = entry.get("type")
+        if not isinstance(path, str) or not isinstance(kind, str):
+            raise InvalidInputError(f"invalid artifact entry {entry!r}")
+        if kind in resolved:
+            raise InvalidInputError(f"multiple artifacts of type {kind!r}")
+        resolved[kind] = base_dir / path
+    return resolved
+
+
+def bin_budgets(analysis: Mapping[str, Any]) -> dict[str, int]:
+    """Метки корзин по границам → фиксированные бюджеты вывода D6a."""
+    boundaries = analysis.get("boundaries")
+    if not isinstance(boundaries, list) or len(boundaries) != len(BIN_BUDGETS):
+        raise InvalidInputError(
+            f"analysis boundaries must have {len(BIN_BUDGETS)} values (H10-D6a)"
+        )
+    labels: list[str] = []
+    previous = 0
+    for boundary in boundaries:
+        if not isinstance(boundary, int) or isinstance(boundary, bool) or boundary <= previous:
+            raise InvalidInputError(f"invalid boundaries {boundaries!r}")
+        labels.append(f"{previous + 1}-{boundary}")
+        previous = boundary
+    return dict(zip(labels, BIN_BUDGETS, strict=True))
+
+
+def _build_budget(manifest: Mapping[str, Any], models: list[dict[str, Any]]) -> TokenBudget:
+    budget = manifest["budget"]
+    price = max(
+        (float(entry.get("price", 0.0)) for entry in models),
+        default=0.0,
+    )
+    return TokenBudget(
+        ceiling=float(budget["ceiling"]),
+        input_cap=int(budget["input_token_cap"]),
+        output_cap=int(budget["output_token_cap"]),
+        price_per_million=price,
+    )
+
+
+def _models_for_role(manifest: Mapping[str, Any], role: str) -> list[dict[str, Any]]:
+    models = manifest.get("models")
+    if not isinstance(models, list):
+        raise InvalidInputError("manifest has no models list")
+    return [entry for entry in models if isinstance(entry, dict) and entry.get("role") == role]
+
+
+def _providers(
+    manifest: Mapping[str, Any],
+    role: str,
+    *,
+    live: bool,
+    factory: Callable[[dict[str, Any]], Any] | None,
+) -> dict[str, Any]:
+    models = _models_for_role(manifest, role)
+    if not models:
+        raise InvalidInputError(f"manifest has no models with role {role!r}")
+    providers: dict[str, Any] = {}
+    for entry in models:
+        if live:
+            adapter = LIVE_ADAPTERS.get(str(entry["id"]))
+            if adapter is None:
+                raise BudgetError(
+                    f"live adapter for {entry['id']!r} is not implemented (milestone 2)"
+                )
+            providers[str(entry["family"])] = adapter
+        else:
+            if factory is None:
+                raise InvalidInputError(
+                    f"offline stage needs a provider factory for role {role!r} "
+                    "(milestone 2: inject fakes; live adapters arrive in milestone 3)"
+                )
+            providers[str(entry["family"])] = factory(entry)
+    return providers
+
+
+def _load_prompts(path: Path) -> dict[str, Any]:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise InvalidInputError(f"cannot read prompts {path}: {exc}") from exc
+    if not isinstance(data, dict):
+        raise InvalidInputError(f"prompts {path} is not a JSON object")
+    return data
+
+
+def _check_state(base_dir: Path, stage: str, manifest_sha: str, resume: bool) -> None:
+    state_path = base_dir / STATE_FILE
+    if not state_path.exists():
+        return
+    try:
+        state = json.loads(state_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise IntegrityError(f"corrupted run state {state_path}: {exc}") from exc
+    recorded = state.get(stage) if isinstance(state, dict) else None
+    if recorded is not None and recorded != manifest_sha:
+        raise IntegrityError(
+            f"manifest changed since the {stage} run ({recorded[:12]}… != "
+            f"{manifest_sha[:12]}…); a new revision is required (H10-D6a)"
+        )
+    del resume  # идемпотентность этапов даёт пропуск корректных записей
+
+
+def _record_state(base_dir: Path, stage: str, manifest_sha: str) -> None:
+    state_path = base_dir / STATE_FILE
+    state: dict[str, Any] = {}
+    if state_path.exists():
+        try:
+            loaded = json.loads(state_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            raise IntegrityError(f"corrupted run state {state_path}: {exc}") from exc
+        if isinstance(loaded, dict):
+            state = loaded
+    state[stage] = manifest_sha
+    tmp = state_path.with_suffix(".json.tmp")
+    tmp.write_text(
+        json.dumps(state, ensure_ascii=False, sort_keys=True, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    tmp.replace(state_path)
+
+
+def run_stage(
+    manifest: Mapping[str, Any],
+    manifest_path: Path,
+    stage: str,
+    *,
+    resume: bool = False,
+    live: bool = False,
+    provider_factory: Callable[[dict[str, Any]], Any] | None = None,
+    sleep: Callable[[float], None] | None = None,
+    clock: Callable[[], float] | None = None,
+) -> int:
+    """Выполнить один этап D6a; код выхода 0, ошибки — H10Error."""
+    validate_manifest(manifest)
+    if stage not in STAGE_NAMES:
+        raise InvalidInputError(
+            f"unknown stage {stage!r}; expected one of {', '.join(STAGE_NAMES)}"
+        )
+    base_dir = manifest_path.parent
+    run_id = str(manifest["run_id"])
+    manifest_sha = sha256_hex(manifest_path.read_bytes())
+    _check_state(base_dir, stage, manifest_sha, resume)
+    events = EventLog(base_dir, run_id=run_id, stage=stage, clock=clock)
+    events.event("start", mode="live" if live else "offline", resume=resume)
+    artifacts = resolve_artifacts(manifest, base_dir)
+    analysis = manifest.get("analysis") or {}
+
+    def tokenizer(text: str) -> int:
+        return len(text)
+
+    if stage == "sources":
+        run_sources(
+            artifacts.get("register", base_dir / "register.jsonl"),
+            base_dir,
+            run_id=run_id,
+            clock=clock,
+        )
+    elif stage == "split":
+        run_split(
+            artifacts["sources"],
+            base_dir,
+            run_id=run_id,
+            phase=str(manifest["phase"]),
+            texts=artifacts.get("texts"),
+            reserved_topics=frozenset(analysis.get("reserved_topics") or []),
+            clock=clock,
+        )
+    elif stage == "generate":
+        providers = _providers(
+            manifest, "generator", live=live, factory=provider_factory
+        )
+        run_generate(
+            artifacts["tasks"],
+            artifacts["texts"],
+            base_dir,
+            run_id=run_id,
+            providers=providers,
+            prompts=_load_prompts(artifacts["prompts"]),
+            tokenizer=tokenizer,
+            output_budgets=bin_budgets(analysis),
+            budget=_build_budget(manifest, _models_for_role(manifest, "generator")),
+            tokenizer_id="chars",
+            sources=artifacts.get("sources"),
+            sleep=sleep,
+            clock=clock,
+        )
+    elif stage == "translate":
+        providers = _providers(
+            manifest, "translator", live=live, factory=provider_factory
+        )
+        families = sorted(providers)
+        mapped: dict[str, Any] = {"primary": providers[families[0]]}
+        if len(families) > 1:
+            mapped["second"] = providers[families[1]]
+        run_translate(
+            artifacts["tasks"],
+            artifacts["texts"],
+            artifacts["split"],
+            artifacts["sources"],
+            base_dir,
+            run_id=run_id,
+            providers=mapped,
+            every_nth=10,
+            prompts=_load_prompts(artifacts["prompts"]),
+            tokenizer=tokenizer,
+            budget=_build_budget(manifest, _models_for_role(manifest, "translator")),
+            tokenizer_id="chars",
+            sleep=sleep,
+            clock=clock,
+        )
+    elif stage == "compare":
+        run_compare(
+            artifacts["tasks"],
+            artifacts["texts"],
+            artifacts["sources"],
+            artifacts["links"],
+            base_dir,
+            run_id=run_id,
+            tokenizer=tokenizer,
+            clock=clock,
+        )
+    elif stage == "review":
+        providers = _providers(manifest, "judge", live=live, factory=provider_factory)
+        run_review(
+            artifacts["pairs"],
+            artifacts["comparisons"],
+            artifacts["texts"],
+            artifacts["tasks"],
+            base_dir,
+            run_id=run_id,
+            providers=providers,
+            prompts=_load_prompts(artifacts["prompts"]),
+            budget=_build_budget(manifest, _models_for_role(manifest, "judge")),
+            sleep=sleep,
+            clock=clock,
+        )
+    elif stage == "aggregate":
+        run_aggregate(
+            artifacts["reviews"],
+            artifacts["pairs"],
+            artifacts["comparisons"],
+            base_dir,
+            run_id=run_id,
+            clock=clock,
+        )
+    _record_state(base_dir, stage, manifest_sha)
+    return 0
