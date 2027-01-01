@@ -197,3 +197,11 @@ def test_register_row_carries_optional_fields(tmp_path: Path) -> None:
     assert row["page_id"] == "p1"
     assert row["topic_id"] == "t1"
     assert row["use_ok"] is False
+
+
+def test_mtrag_two_targets_skipped(tmp_path: Path) -> None:
+    rows, skipped = extract(
+        tmp_path, [mtrag_row("t1", targets=[{"text": "a"}, {"text": "b"}])]
+    )
+    assert rows == []
+    assert skipped == {"not_single_target": 1}

@@ -392,3 +392,41 @@ def test_pending_pair_excluded_from_review(tmp_path: Path) -> None:
     assert summary["rows_excluded"] == 1
     assert summary["rows_in"] == 0
     assert mistral.calls == []
+
+
+def test_score_ten_accepted_as_boundary(tmp_path: Path) -> None:
+    mistral = Judge(
+        family="mistral", name="mistral", seed=42,
+        verdict={"reason": "ok", "score": 10},
+    )
+    summary = run(tmp_path, [pair_row()], {"mistral": mistral})
+    assert summary["rows_ok"] == 1
+
+
+def test_reference_with_wrong_role_fails_pair(tmp_path: Path) -> None:
+    mistral = Judge(family="mistral", name="mistral", seed=42)
+    texts = texts_rows()
+    for row in texts:
+        if row["text_id"] == "ref1":
+            row["role"] = "candidate"  # лексикографически меньше "reference"
+    summary = run(tmp_path, [pair_row()], {"mistral": mistral}, texts=texts)
+    assert summary["rows_failed"] == 1
+
+
+def test_candidate_with_wrong_role_fails_pair(tmp_path: Path) -> None:
+    mistral = Judge(family="mistral", name="mistral", seed=42)
+    texts = texts_rows()
+    for row in texts:
+        if row["text_id"] == "cand1":
+            row["role"] = "anchor"  # лексикографически меньше "candidate"
+    summary = run(tmp_path, [pair_row()], {"mistral": mistral}, texts=texts)
+    assert summary["rows_failed"] == 1
+
+
+def test_score_zero_accepted_as_boundary(tmp_path: Path) -> None:
+    mistral = Judge(
+        family="mistral", name="mistral", seed=42,
+        verdict={"reason": "ok", "score": 0},
+    )
+    summary = run(tmp_path, [pair_row()], {"mistral": mistral})
+    assert summary["rows_ok"] == 1

@@ -590,13 +590,16 @@ def test_verify_replay_failure_detected(tmp_path: Path) -> None:
     from itersum.evaluation.h10.stages_release import run_verify
 
     export(tmp_path)
-    (tmp_path / "release" / "ab.jsonl").write_text(
-        (tmp_path / "release" / "ab.jsonl")
-        .read_text(encoding="utf-8")
-        .replace('"quality": 0.6', '"quality": 0.1'),
-        encoding="utf-8",
+    # Правка замороженного выбора в манифесте выпуска: повтор подбора
+    # расходится с опубликованным r, при этом хеши файлов не затронуты.
+    release_manifest = json.loads(
+        (tmp_path / "release" / "release.json").read_text(encoding="utf-8")
     )
-    with pytest.raises(IntegrityError):
+    release_manifest["selection"]["r"]["gte:8:full"] = 0.123
+    (tmp_path / "release" / "release.json").write_text(
+        json.dumps(release_manifest, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+    with pytest.raises(IntegrityError, match="selection_replay"):
         run_verify(release_dir=tmp_path / "release", run_root=tmp_path, run_id="pilot-test")
 
 

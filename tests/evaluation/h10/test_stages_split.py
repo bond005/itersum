@@ -274,3 +274,70 @@ def test_fill_quotas_hash_order_no_duplicates(tmp_path: Path) -> None:
 def test_fill_quotas_shortfall_documented(tmp_path: Path) -> None:
     picked = fill_quotas({"development": 3}, ["a"])
     assert picked == {"development": ["a"]}
+
+
+def test_split_with_texts_validates_references_and_sections(tmp_path: Path) -> None:
+    sources = write_sources(tmp_path, [source_row(tmp_path, "s1", "Source words")])
+    texts = write_texts(
+        tmp_path,
+        [
+            {
+                "text_id": "ref1",
+                "source_ids": ["s1"],
+                "language": "ru",
+                "role": "reference",
+                "text": "Long reference text with at least fifty words to allow merging",
+                "sha256": "0" * 64,
+                "sections": [{"id": "a", "start": 0, "end": 5}],
+                "lengths": {},
+            }
+        ],
+    )
+    summary = run_split(sources, tmp_path, run_id="r1", texts=texts)
+    assert summary["groups"] == 1
+    assert summary["development"] == 1
+
+
+def test_split_with_texts_rejects_unknown_source(tmp_path: Path) -> None:
+    sources = write_sources(tmp_path, [source_row(tmp_path, "s1", "Source words")])
+    texts = write_texts(
+        tmp_path,
+        [
+            {
+                "text_id": "ref1",
+                "source_ids": ["unknown-source"],
+                "language": "ru",
+                "role": "reference",
+                "text": "Reference text.",
+                "sha256": "0" * 64,
+                "sections": [],
+                "lengths": {},
+            }
+        ],
+    )
+    with pytest.raises(IntegrityError, match="unknown source"):
+        run_split(sources, tmp_path, run_id="r1", texts=texts)
+
+
+def test_split_with_texts_rejects_repeated_section_ids(tmp_path: Path) -> None:
+    sources = write_sources(tmp_path, [source_row(tmp_path, "s1", "Source words")])
+    texts = write_texts(
+        tmp_path,
+        [
+            {
+                "text_id": "ref1",
+                "source_ids": ["s1"],
+                "language": "ru",
+                "role": "reference",
+                "text": "Reference text.",
+                "sha256": "0" * 64,
+                "sections": [
+                    {"id": "a", "start": 0, "end": 5},
+                    {"id": "a", "start": 6, "end": 9},
+                ],
+                "lengths": {},
+            }
+        ],
+    )
+    with pytest.raises(IntegrityError, match="repeated section"):
+        run_split(sources, tmp_path, run_id="r1", texts=texts)

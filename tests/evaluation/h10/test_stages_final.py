@@ -1305,3 +1305,98 @@ def test_h4_absent_without_a_row(tmp_path: Path) -> None:
         n_draws=50,
     )
     assert "H4" not in payload
+
+
+def test_validate_kappa_uses_only_human_reviews(tmp_path: Path) -> None:
+    from itersum.evaluation.h10.stages_final import run_validate
+
+    scene = validate_scene(tmp_path)
+    reviews = read_jsonl(scene["reviews"])
+    reviews.append(
+        {
+            "review_id": "model-1",
+            "item_id": "p1",
+            "reviewer_id": "mistral",
+            "kind": "model",
+            "view": 0,
+            "order": "RC",
+            "score": 0,  # модельная оценка не должна влиять на каппу читателей
+            "status": "ok",
+        }
+    )
+    write_jsonl(tmp_path, "reviews.jsonl", reviews)
+    payload = run_validate(
+        selections=[scene["selection"]],
+        labels=scene["labels"],
+        pairs=scene["pairs"],
+        split=scene["split"],
+        tasks=scene["tasks"],
+        reviews=scene["reviews"],
+        agreement=scene["agreement"],
+        attempts=scene["attempts"],
+        comparisons=scene["comparisons"],
+        run_root=tmp_path,
+        run_id="r1",
+    )
+    kappa = next(g for g in payload["gates"] if g["gate"] == "reader_kappa")
+    assert kappa["n"] == 4  # только человеческие пары разборов
+    assert kappa["value"] == pytest.approx(1.0)
+
+
+def test_validate_kappa_exactly_at_threshold_passes(tmp_path: Path) -> None:
+    from itersum.evaluation.h10.stages_final import run_validate
+
+    scene = validate_scene(tmp_path)
+    # 10 пунктов, обе читательницы дают по 5 нулей и 5 единиц,
+    # ровно 2 расхождения → каппа ровно 0.6 (порог ≥ 0.60 выполняется).
+    splits = {f"g{i}": "validation" for i in range(1, 11)}
+    write_jsonl(tmp_path, "split.jsonl", split_rows(splits))
+    write_jsonl(
+        tmp_path,
+        "tasks.jsonl",
+        [task_row(f"t{i}", f"g{i}", split="validation") for i in range(1, 11)],
+    )
+    write_jsonl(
+        tmp_path,
+        "pairs.jsonl",
+        [pair_row(f"p{i}", f"t{i}") for i in range(1, 11)],
+    )
+    write_jsonl(
+        tmp_path,
+        "labels.jsonl",
+        [
+            label_row(f"p{i}", quality=0.5 + 0.01 * i, human=0.5 + 0.01 * i)
+            for i in range(1, 11)
+        ],
+    )
+    first = [0] * 5 + [1] * 5
+    second = [0] * 6 + [1] * 4
+    # Одно расхождение (0,1) и одно (1,0): поменяем p6 и p10.
+    second[5] = 0  # p6: (0,0)
+    second[9] = 1  # p10: (1,1) — пока согласие
+    reviews = []
+    for i in range(10):
+        reviews.append(human_review(f"a{i}", f"p{i + 1}", "reader1", first[i]))
+        reviews.append(human_review(f"b{i}", f"p{i + 1}", "reader2", second[i]))
+    # Два расхождения: p5 (0,1) и p6 (1,0).
+    reviews[8] = human_review("a5", "p5", "reader1", 0)
+    reviews[9] = human_review("b5", "p5", "reader2", 1)
+    reviews[10] = human_review("a6", "p6", "reader1", 1)
+    reviews[11] = human_review("b6", "p6", "reader2", 0)
+    write_jsonl(tmp_path, "reviews.jsonl", reviews)
+    payload = run_validate(
+        selections=[scene["selection"]],
+        labels=scene["labels"],
+        pairs=scene["pairs"],
+        split=scene["split"],
+        tasks=scene["tasks"],
+        reviews=scene["reviews"],
+        agreement=scene["agreement"],
+        attempts=scene["attempts"],
+        comparisons=scene["comparisons"],
+        run_root=tmp_path,
+        run_id="r1",
+    )
+    kappa = next(g for g in payload["gates"] if g["gate"] == "reader_kappa")
+    assert kappa["value"] == pytest.approx(0.6)
+    assert kappa["pass"] is True
