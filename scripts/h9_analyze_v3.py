@@ -222,8 +222,10 @@ def main() -> None:
                 per_pair=True,
             )
             raw = results["bertscore"]
-            values: list[float] = list(raw) if isinstance(raw, list) else [float(raw)]
-            for row, f1 in zip(lang_pairs, values, strict=True):
+            legacy_values: list[float] = (
+                list(raw) if isinstance(raw, list) else [float(raw)]
+            )
+            for row, f1 in zip(lang_pairs, legacy_values, strict=True):
                 score_rows_legacy.append(
                     {
                         "doc_id": row["doc_id"],

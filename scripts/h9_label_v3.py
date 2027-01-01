@@ -49,7 +49,7 @@ def main() -> None:
 
         def doc_bucket(doc_id: str) -> int:
             digest = hashlib.sha256(str(doc_id).encode("utf-8")).digest()
-            return int(digest[0]) % args.workers
+            return int(digest[0]) % int(args.workers)
 
         pairs = [
             row
