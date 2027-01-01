@@ -63,7 +63,11 @@ class ProviderResult:
 
 @dataclass(frozen=True)
 class CallFingerprint:
-    """Отпечаток запроса: модель, параметры, вид, порядок, лимиты, хеш входа."""
+    """Отпечаток запроса: модель, параметры, вид, порядок, лимиты, хеш входа.
+
+    ``template_sha256`` (веха 4) — хеш исходника чат-шаблона, применённого к
+    живым вызовам; ``None`` у фейков и офлайн-прогонов.
+    """
 
     role: str
     model: str
@@ -73,6 +77,7 @@ class CallFingerprint:
     order: str | None
     limits: tuple[int, int]
     input_sha256: str
+    template_sha256: str | None = None
 
     def digest(self) -> str:
         """SHA-256 канонической формы; порядок параметров не влияет на хеш."""
@@ -85,6 +90,7 @@ class CallFingerprint:
             "order": self.order,
             "limits": list(self.limits),
             "input_sha256": self.input_sha256,
+            "template_sha256": self.template_sha256,
         }
         return canonical_sha256(payload)
 
