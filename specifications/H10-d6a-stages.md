@@ -8,7 +8,7 @@
 
 In scope: stage orchestration and dispatch, table writing with the D4a field contracts, the provider interface with fail-closed budgeting, retries, event and attempt logs with flush discipline, caching and resume, rights gates (`use_ok`/`send_ok`/`redistribute_ok`), blinding and masked rater copies.
 
-Out of scope for this milestone: D5a scoring adapters (tokenizers, window/prefix matching, F1) and D5b resampling, intervals and preference accuracy (milestone 3); `validate`, `freeze`, `test`, `export`, `verify` (milestone 4); live provider adapters (vLLM on Cascade, Z.AI, RouterAI, local GGUF) and the pilot itself. Nothing here imports the `itersum` runtime (`core`, `scoring`) or assumes a summarization use case; the package stays standard-library-only with pyarrow loaded lazily, as in milestone 1.
+Out of scope for this milestone: D5a scoring adapters (tokenizers, window/prefix matching, F1) and D5b resampling, intervals and preference accuracy (milestone 3); `validate`, `freeze`, `test`, `export`, `verify` (milestone 4); live provider adapters (vLLM on Cascade, Z.AI, RouterAI, local GGUF) — implemented in milestone 4, see the [live contract](H10-d6a-live.md); the pilot itself. Nothing here imports the `itersum` runtime (`core`, `scoring`) or assumes a summarization use case; the package stays standard-library-only with pyarrow loaded lazily, as in milestone 1.
 
 ## Modules
 
@@ -46,7 +46,7 @@ python scripts/h10.py run --manifest runs/H10/pilot/manifest.json --stage source
 python scripts/h10.py run --manifest runs/H10/pilot/manifest.json --stage split
 ```
 
-`--stage` takes one stage from the D6a table. Default offline; `--live` requires an approved manifest covering the operation and an implemented live adapter, otherwise exit 3 before any call. Exit codes: 0 success, 2 invalid inputs or permissions, 3 budget/external failure, 4 integrity failure, 5 no eligible choice. `--resume` verifies the manifest and input hashes, skips valid entries, recomputes the rest; changing inputs mid-run without a new manifest revision exits 4.
+`--stage` takes one stage from the D6a table. Default offline; `--live` requires an approved manifest covering the operation and, since milestone 4, a buildable live adapter ([live contract](H10-d6a-live.md)), otherwise exit 2/3 before any call. Exit codes: 0 success, 2 invalid inputs or permissions, 3 budget/external failure, 4 integrity failure, 5 no eligible choice. `--resume` verifies the manifest and input hashes, skips valid entries, recomputes the rest; changing inputs mid-run without a new manifest revision exits 4.
 
 ## Acceptance tests
 
