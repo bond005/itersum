@@ -1759,3 +1759,468 @@ def run_compare(
         _write_rows(exclusions_path, exclusions_out)
     events.event("exit", **counts)
     return counts
+
+
+JUDGE_RESERVE = 4096
+
+
+def _judge_verdict(
+    output: str, *, need_coverage: bool, is_comparison: bool
+) -> dict[str, Any] | None:
+    """Разобрать JSON-вердикт судьи; проза, булевы значения и 11 отклоняются."""
+    try:
+        verdict = json.loads(output)
+    except ValueError:
+        return None
+    if not isinstance(verdict, dict):
+        return None
+    reason = verdict.get("reason")
+    if not isinstance(reason, str) or not reason.strip():
+        return None
+    if is_comparison:
+        choice = verdict.get("choice")
+        if choice not in ("left", "right", "tie", "insufficient"):
+            return None
+        return {"reason": reason, "choice": choice}
+    score = verdict.get("score")
+    if isinstance(score, bool) or not isinstance(score, int) or not 0 <= score <= 10:
+        return None
+    parsed: dict[str, Any] = {"reason": reason, "score": score}
+    if need_coverage:
+        for field in ("coverage", "support"):
+            value = verdict.get(field)
+            if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 10:
+                return None
+            parsed[field] = value
+    return parsed
+
+
+def _judge_call(
+    *,
+    judge: Callable[[int, CallFingerprint, str], ProviderResult],
+    spec: Any,
+    rendered: str,
+    key: str,
+    run_id: str,
+    view: int,
+    order: str,
+    tokenizer: Callable[[str], int],
+    budget: Any,
+    attempts_log: Any,
+    sleeper: Callable[[float], None],
+    need_coverage: bool,
+    is_comparison: bool,
+) -> tuple[dict[str, Any] | None, str]:
+    """Один вызов судьи с повторами; возвращает (вердикт, причина провала)."""
+    input_tokens = tokenizer(rendered)
+    last_request_id = [""]
+
+    def call(
+        attempt: int,
+        _judge: Callable[[int, CallFingerprint, str], ProviderResult] = judge,
+        _spec: Any = spec,
+    ) -> ProviderResult:
+        fingerprint = CallFingerprint(
+            role="judge",
+            model=str(_spec.name),
+            revision=_spec.revision,
+            parameters=(("temperature", 0),),
+            view=view,
+            order=order,
+            limits=(input_tokens, JUDGE_RESERVE),
+            input_sha256=sha256_hex(rendered.encode("utf-8")),
+        )
+        request_id = canonical_sha256(
+            ["request", run_id, key, attempt, fingerprint.digest()]
+        )
+        last_request_id[0] = request_id
+        try:
+            result = _judge(attempt, fingerprint, rendered)
+        except TransientFailure as exc:
+            attempts_log.attempt(
+                request_id=request_id,
+                key=key,
+                attempt=attempt,
+                finish_reason=exc.kind,
+                input_tokens=input_tokens,
+                output_tokens=0,
+                cost=0.0,
+                ok=False,
+            )
+            raise
+        usage = result.usage
+        cost = (
+            reservation_cost(
+                float(_spec.price_per_million),
+                usage.input_tokens,
+                usage.output_tokens,
+            )
+            if usage is not None
+            else reservation_cost(
+                float(_spec.price_per_million), input_tokens, JUDGE_RESERVE
+            )
+        )
+        attempts_log.attempt(
+            request_id=request_id,
+            key=key,
+            attempt=attempt,
+            finish_reason=result.finish_reason,
+            input_tokens=input_tokens,
+            output_tokens=usage.output_tokens if usage is not None else 0,
+            cost=cost,
+            ok=result.ok,
+        )
+        budget.settle(input_tokens, JUDGE_RESERVE, usage)
+        if not result.ok or not isinstance(result.output, str) or result.finish_reason == "length":
+            return ProviderResult(False, "malformed", None, None)
+        parsed = _judge_verdict(
+            result.output, need_coverage=need_coverage, is_comparison=is_comparison
+        )
+        if parsed is None:
+            return ProviderResult(False, "malformed", None, None)
+        return ProviderResult(True, "stop", parsed, usage)
+
+    def reserve_for(attempt: int) -> None:
+        budget.reserve(input_tokens, JUDGE_RESERVE * (2 if attempt else 1))
+
+    result = with_retries(call, sleep=sleeper, reserve=reserve_for)
+    if not result.ok or not isinstance(result.output, dict):
+        return None, result.finish_reason
+    return dict(result.output), last_request_id[0]
+
+
+def run_review(
+    pairs: Path,
+    comparisons: Path,
+    texts: Path,
+    tasks: Path,
+    run_root: Path,
+    *,
+    run_id: str,
+    providers: Mapping[str, Any],
+    prompts: Mapping[str, Any],
+    budget: Any,
+    mask_fn: Callable[[str], tuple[str, bool]] | None = None,
+    sleep: Callable[[float], None] | None = None,
+    clock: Callable[[], float] | None = None,
+) -> dict[str, int]:
+    """Этап review: слепые модельные оценки пар A/B и сравнений C.
+
+    Для A/B — три вида на судью (порядки RC, CR, RC), отдельный диалог на
+    вид, оба текста целиком; для B дополнительно coverage и support. Для C —
+    два порядка на судью (LR, RL) со сменой текстов местами и отображением
+    выбора обратно в канонические ID. Требуется JSON без постороннего текста:
+    непустой reason, целые оценки 0–10 (булевы и 11 отклоняются). Маскировка
+    идентификаторов генераторов: подстановки и компрометация ослепления
+    записываются в ``lineage.jsonl``; оригиналы сохраняются для подсчёта.
+    """
+    from itersum.evaluation.h10.logs import AttemptLog
+
+    if not providers:
+        raise InvalidInputError("no judge providers")
+    review_prompts = prompts.get("review")
+    ab_prompts = prompts.get("ab")
+    c_prompts = prompts.get("c")
+    views = prompts.get("views")
+    if (
+        not isinstance(review_prompts, dict)
+        or not isinstance(ab_prompts, dict)
+        or not isinstance(c_prompts, dict)
+        or not isinstance(views, list)
+        or len(views) < 3
+    ):
+        raise InvalidInputError("prompts: review/ab/c sections and views list required")
+    masker = mask_fn if mask_fn is not None else (lambda text: (text, False))
+    sleeper = sleep if sleep is not None else (lambda _delay: None)
+    events = EventLog(run_root, run_id=run_id, stage="review", clock=clock)
+    events.event("start")
+    attempts_log = AttemptLog(run_root, run_id=run_id, clock=clock)
+    pair_rows = _read_rows(pairs, PAIR_FIELDS, PAIR_OPTIONAL)
+    comparison_rows = _read_rows(comparisons, COMPARISON_FIELDS, ())
+    text_rows = _read_rows(texts, TEXT_FIELDS, ())
+    by_text_id: dict[str, dict[str, Any]] = {}
+    for row in text_rows:
+        key = str(row["text_id"])
+        if key in by_text_id:
+            raise IntegrityError(f"duplicate text_id {key!r} in {texts}")
+        by_text_id[key] = row
+    task_rows = _read_rows(tasks, TASK_FIELDS, ())
+    tasks_by_id: dict[str, dict[str, Any]] = {}
+    for row in task_rows:
+        key = str(row["task_id"])
+        if key in tasks_by_id:
+            raise IntegrityError(f"duplicate task_id {key!r} in {tasks}")
+        tasks_by_id[key] = row
+    reviews_path = run_root / "reviews.jsonl"
+    existing_reviews: dict[str, dict[str, Any]] = {}
+    if reviews_path.exists():
+        for row in _read_rows(reviews_path, REVIEW_FIELDS, REVIEW_OPTIONAL):
+            existing_reviews[str(row["review_id"])] = row
+    lineage_path = run_root / "lineage.jsonl"
+    prior_lineage: list[dict[str, Any]] = []
+    if lineage_path.exists():
+        prior_lineage = _read_rows(lineage_path, LINEAGE_FIELDS, ())
+    lineage_ids = {str(row["item_id"]) for row in prior_lineage}
+    lineage_out = [dict(row) for row in prior_lineage]
+    counts = {
+        "rows_in": 0,
+        "rows_ok": 0,
+        "rows_excluded": 0,
+        "rows_failed": 0,
+        "rows_pending": 0,
+    }
+    reviews_out = [dict(row) for row in existing_reviews.values()]
+    judge_families = sorted(providers)
+    for pair in pair_rows:
+        if pair["status"] != "ok":
+            counts["rows_excluded"] += 1
+            continue
+        counts["rows_in"] += 1
+        variant = str(pair["variant"])
+        if variant not in ("core", "translation"):
+            counts["rows_excluded"] += 1
+            continue
+        pair_id = str(pair["pair_id"])
+        task = tasks_by_id.get(str(pair["task_id"]))
+        language = str(task["language"]) if task is not None else "en"
+        if language not in ("en", "ru"):
+            raise InvalidInputError(f"pair {pair_id}: language must be en or ru")
+        reference_row = by_text_id.get(str(task["reference_id"])) if task is not None else None
+        candidate_row = by_text_id.get(str(pair["candidate_id"]))
+        if (
+            reference_row is None
+            or reference_row["role"] != "reference"
+            or candidate_row is None
+            or candidate_row["role"] != "candidate"
+        ):
+            counts["rows_failed"] += 1
+            events.event("failed", item_id=pair_id, reason="pair texts missing")
+            continue
+        order_names = ("RC", "CR", "RC")
+        payloads = [
+            {"reference": reference_row["text"], "candidate": candidate_row["text"]},
+            {"candidate": candidate_row["text"], "reference": reference_row["text"]},
+            {"reference": reference_row["text"], "candidate": candidate_row["text"]},
+        ]
+        item_failed = False
+        for family in judge_families:
+            judge = providers[family]
+            judge_spec = getattr(judge, "spec", None)
+            if judge_spec is None:
+                raise InvalidInputError(f"judge {family!r} has no spec")
+            rubric = ab_prompts[language]
+            review_text = review_prompts[language]
+            for view, order in enumerate(order_names):
+                instruction = sha256_hex(str(views[view]).encode("utf-8"))
+                expected_id = canonical_sha256(
+                    ["review", pair_id, family, instruction, variant, order]
+                )
+                if expected_id in {str(r["review_id"]) for r in reviews_out}:
+                    continue
+                masked_payload: dict[str, str] = {}
+                substitutions: list[str] = []
+                for name, text in payloads[view].items():
+                    masked, compromised = masker(str(text))
+                    masked_payload[name] = masked
+                    if masked != text:
+                        substitutions.append(name)
+                        if compromised and "compromised_blinding" not in substitutions:
+                            substitutions.append("compromised_blinding")
+                if substitutions:
+                    flags = ["masked"]
+                    if "compromised_blinding" in substitutions:
+                        flags.append("compromised_blinding")
+                    row_id = canonical_sha256(["mask", pair_id, family, str(view)])
+                    if row_id not in lineage_ids:
+                        lineage_ids.add(row_id)
+                        lineage_out.append(
+                            {
+                                "item_id": row_id,
+                                "parent_ids": [pair_id],
+                                "operation": "mask",
+                                "flags": flags,
+                            }
+                        )
+                user = "\n".join(
+                    [
+                        review_text,
+                        rubric,
+                        str(views[view]),
+                        json.dumps(masked_payload, ensure_ascii=False, separators=(",", ":")),
+                    ]
+                )
+                parsed, request_id = _judge_call(
+                    judge=judge,
+                    spec=judge_spec,
+                    rendered=user,
+                    key=f"{pair_id}:{family}:{view}",
+                    run_id=run_id,
+                    view=view,
+                    order=order,
+                    tokenizer=tokenizer_for(judge_spec),
+                    budget=budget,
+                    attempts_log=attempts_log,
+                    sleeper=sleeper,
+                    need_coverage=variant == "translation",
+                    is_comparison=False,
+                )
+                if parsed is None:
+                    item_failed = True
+                    events.event(
+                        "failed",
+                        item_id=f"{pair_id}:{family}:{view}",
+                        reason="judge output invalid",
+                    )
+                    continue
+                review_row: dict[str, Any] = {
+                    "review_id": expected_id,
+                    "item_id": pair_id,
+                    "reviewer_id": family,
+                    "kind": "model",
+                    "view": view,
+                    "order": order,
+                    "status": "ok",
+                    "reason": parsed["reason"],
+                    "request_id": request_id,
+                }
+                if "score" in parsed:
+                    review_row["score"] = parsed["score"]
+                if "coverage" in parsed:
+                    review_row["coverage"] = parsed["coverage"]
+                    review_row["support"] = parsed["support"]
+                reviews_out.append(review_row)
+        if item_failed:
+            counts["rows_failed"] += 1
+        else:
+            counts["rows_ok"] += 1
+    for comparison in comparison_rows:
+        counts["rows_in"] += 1
+        comparison_id = str(comparison["comparison_id"])
+        task = tasks_by_id.get(str(comparison["task_id"]))
+        if task is None or task["track"] != "C":
+            raise InvalidInputError(
+                f"comparison {comparison_id}: task missing or not track C"
+            )
+        language = str(task["language"])
+        if language not in ("en", "ru"):
+            raise InvalidInputError(f"comparison {comparison_id}: language must be en or ru")
+        anchor_row = by_text_id.get(str(task["reference_id"]))
+        left_pair = next(
+            (p for p in pair_rows if str(p["pair_id"]) == str(comparison["left_pair"])),
+            None,
+        )
+        right_pair = next(
+            (p for p in pair_rows if str(p["pair_id"]) == str(comparison["right_pair"])),
+            None,
+        )
+        if (
+            anchor_row is None
+            or anchor_row["role"] != "anchor"
+            or left_pair is None
+            or right_pair is None
+        ):
+            counts["rows_failed"] += 1
+            events.event("failed", item_id=comparison_id, reason="comparison texts missing")
+            continue
+        left_text = by_text_id.get(str(left_pair["candidate_id"]))
+        right_text = by_text_id.get(str(right_pair["candidate_id"]))
+        if left_text is None or right_text is None:
+            counts["rows_failed"] += 1
+            events.event("failed", item_id=comparison_id, reason="comparison texts missing")
+            continue
+        orders = ("LR", "RL")
+        base = {
+            "anchor": str(anchor_row["text"]),
+            "left": str(left_text["text"]),
+            "right": str(right_text["text"]),
+        }
+        item_failed = False
+        for family in judge_families:
+            judge = providers[family]
+            judge_spec = getattr(judge, "spec", None)
+            if judge_spec is None:
+                raise InvalidInputError(f"judge {family!r} has no spec")
+            for view, order in enumerate(orders):
+                expected_id = canonical_sha256(
+                    ["review", comparison_id, family, "c", "c", order]
+                )
+                if expected_id in {str(r["review_id"]) for r in reviews_out}:
+                    continue
+                payload = (
+                    dict(base)
+                    if view == 0
+                    else {"anchor": base["anchor"], "left": base["right"], "right": base["left"]}
+                )
+                masked_c_payload: dict[str, str] = {}
+                for name, text in payload.items():
+                    masked, _compromised = masker(str(text))
+                    masked_c_payload[name] = masked
+                user = "\n".join(
+                    [
+                        c_prompts[language],
+                        json.dumps(
+                            masked_c_payload, ensure_ascii=False, separators=(",", ":")
+                        ),
+                    ]
+                )
+                parsed, request_id = _judge_call(
+                    judge=judge,
+                    spec=judge_spec,
+                    rendered=user,
+                    key=f"{comparison_id}:{family}:{view}",
+                    run_id=run_id,
+                    view=view,
+                    order=order,
+                    tokenizer=tokenizer_for(judge_spec),
+                    budget=budget,
+                    attempts_log=attempts_log,
+                    sleeper=sleeper,
+                    need_coverage=False,
+                    is_comparison=True,
+                )
+                if parsed is None:
+                    item_failed = True
+                    events.event(
+                        "failed",
+                        item_id=f"{comparison_id}:{family}:{view}",
+                        reason="judge output invalid",
+                    )
+                    continue
+                choice = str(parsed["choice"])
+                canonical_choice = choice
+                if choice in ("left", "right") and view == 1:
+                    canonical_choice = "right" if choice == "left" else "left"
+                reviews_out.append(
+                    {
+                        "review_id": expected_id,
+                        "item_id": comparison_id,
+                        "reviewer_id": family,
+                        "kind": "model",
+                        "view": view,
+                        "order": order,
+                        "status": "ok",
+                        "choice": canonical_choice,
+                        "reason": parsed["reason"],
+                        "request_id": request_id,
+                    }
+                )
+        if item_failed:
+            counts["rows_failed"] += 1
+        else:
+            counts["rows_ok"] += 1
+    reviews_out.sort(key=lambda row: str(row["review_id"]))
+    if reviews_out:
+        _write_rows(reviews_path, reviews_out)
+    if lineage_out:
+        _write_rows(lineage_path, lineage_out)
+    events.event("exit", **counts)
+    return counts
+
+
+def tokenizer_for(spec: Any) -> Callable[[str], int]:
+    """Заглушка токенизатора для вехи 2: грубая оценка по символам.
+
+    Живые токенизаторы подключаются в вехе 3; здесь счёт стабилен и не
+    обращается к сети.
+    """
+    return lambda text: len(text)
