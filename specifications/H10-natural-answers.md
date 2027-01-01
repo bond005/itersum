@@ -2,7 +2,7 @@
 
 [Русский](H10-natural-answers_ru.md) · [Plan](PLAN.md) · [Corpus and annotation](H10-corpus.md) · [Execution and acceptance](H10-execution.md)
 
-**H10-D1 · revision 1 · preregistration draft.** Requirements specified. The offline D6a example is implemented and verified ([contract](H10-d6a-offline.md), [report](../reports/H10-d6a-offline.md)); human validation, budget approval and experiments are pending. This revision authorizes no spending. The study lead approved the decision thresholds δ=0.02 and ε=0.02 on 2027-01-01. Changing them after seeing final results requires fresh evaluation data.
+**H10-D1 · revision 1 · preregistration draft.** Requirements specified. The offline D6a example is implemented and verified ([contract](H10-d6a-offline.md), [report](../reports/H10-d6a-offline.md)); human validation, main-run budget approval and experiments are pending (pilot ceiling: 1,000 RUB, lead, 2027-01-01). This revision authorizes no spending. The study lead approved the decision thresholds δ=0.02 and ε=0.02 on 2027-01-01. Changing them after seeing final results requires fresh evaluation data.
 
 ## Objective and scope of inference
 

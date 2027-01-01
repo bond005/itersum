@@ -2,7 +2,7 @@
 
 [Русский](H10-d6a-stages_ru.md) · [Execution D5–D6](H10-execution.md) · [Data D2–D4](H10-corpus.md) · [Offline milestone 1](H10-d6a-offline.md)
 
-**Milestone contract.** Decomposition, module interfaces, edge cases and acceptance tests for the second H10-D6a step: the `run --stage` pipeline for `sources`, `split`, `generate`, `translate`, `compare`, `review` and `aggregate`, the injectable provider layer, the attempt/event logs and `--resume`. The semantic contract stays in [H10-execution.md](H10-execution.md) D6a and the table contracts in [H10-corpus.md](H10-corpus.md) D4a; this document records how the code is split and what the tests pin down. Milestone 2 remains offline: only fake providers are shipped, and `--live` stays blocked until an approved manifest passes `check` (budget caps and reviewer assignments are still pending as of 2027-01-01).
+**Milestone contract.** Decomposition, module interfaces, edge cases and acceptance tests for the second H10-D6a step: the `run --stage` pipeline for `sources`, `split`, `generate`, `translate`, `compare`, `review` and `aggregate`, the injectable provider layer, the attempt/event logs and `--resume`. The semantic contract stays in [H10-execution.md](H10-execution.md) D6a and the table contracts in [H10-corpus.md](H10-corpus.md) D4a; this document records how the code is split and what the tests pin down. Milestone 2 remains offline: only fake providers are shipped, and `--live` stays blocked until an approved manifest passes `check`. The lead's decisions of 2027-01-01 are recorded in H10-execution: pilot budget ceiling 1,000 RUB, reviewer pool (lead and students) and provider assignments including the fourth generator `x-ai/grok-4.7`.
 
 ## Scope and boundaries
 
