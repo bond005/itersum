@@ -2224,3 +2224,169 @@ def tokenizer_for(spec: Any) -> Callable[[str], int]:
     обращается к сети.
     """
     return lambda text: len(text)
+
+
+LABELS_FIELDS = ("item_id", "n_valid", "status")
+LABELS_OPTIONAL = (
+    "mistral",
+    "glm",
+    "quality",
+    "human",
+    "choice",
+    "human_choice",
+    "reason",
+)
+FACTS_FIELDS = ("item_id", "reviewer_id", "coverage", "support")
+AGREEMENT_FIELDS = ("item_id", "n_valid", "status")
+
+
+def _median(values: Sequence[float]) -> float | None:
+    if not values:
+        return None
+    ordered = sorted(values)
+    middle = len(ordered) // 2
+    if len(ordered) % 2:
+        return ordered[middle]
+    return (ordered[middle - 1] + ordered[middle]) / 2.0
+
+
+def run_aggregate(
+    reviews: Path,
+    pairs: Path,
+    comparisons: Path,
+    run_root: Path,
+    *,
+    run_id: str,
+    clock: Callable[[], float] | None = None,
+) -> dict[str, int]:
+    """Этап aggregate: отзывы → labels, facts и agreement (модельная часть).
+
+    A/B: медиана каждого судьи по видам, делённая на 10; ``quality`` — среднее
+    двух судей, требуется шесть из шести ответов, пять из шести не дают
+    ``quality``. Пропуски нулём не подменяются. B: медианы coverage/support в
+    ``facts``. C: консенсус — только четыре одинаковых решения (включая
+    ничью), ``insufficient`` даёт неопределённость; несогласие — не провал.
+    Человеческая часть: среднее первых двух оценок / 10; ``human_choice``
+    требует совпадения двух читателей.
+    """
+    events = EventLog(run_root, run_id=run_id, stage="aggregate", clock=clock)
+    events.event("start")
+    review_rows = _read_rows(reviews, REVIEW_FIELDS, REVIEW_OPTIONAL)
+    pair_rows = _read_rows(pairs, PAIR_FIELDS, PAIR_OPTIONAL)
+    comparison_rows = _read_rows(comparisons, COMPARISON_FIELDS, ())
+    items: list[tuple[str, str]] = []  # (item_id, track: "ab"/"c")
+    for pair in pair_rows:
+        if pair["status"] != "ok":
+            continue
+        items.append((str(pair["pair_id"]), "ab"))
+    for comparison in comparison_rows:
+        items.append((str(comparison["comparison_id"]), "c"))
+    model_reviews: dict[str, list[dict[str, Any]]] = {}
+    human_reviews: dict[str, list[dict[str, Any]]] = {}
+    for row in review_rows:
+        item_id = str(row["item_id"])
+        target = model_reviews if row["kind"] == "model" else human_reviews
+        target.setdefault(item_id, []).append(row)
+    labels: list[dict[str, Any]] = []
+    facts: list[dict[str, Any]] = []
+    agreement: list[dict[str, Any]] = []
+    counts = {"rows_in": len(items), "rows_ok": 0, "rows_excluded": 0,
+              "rows_failed": 0, "rows_pending": 0}
+    for item_id, track in items:
+        model_rows = model_reviews.get(item_id, [])
+        human_rows = human_reviews.get(item_id, [])
+        if track == "ab":
+            scores_by_judge: dict[str, list[float]] = {}
+            for row in model_rows:
+                if row.get("score") is not None:
+                    scores_by_judge.setdefault(str(row["reviewer_id"]), []).append(
+                        float(row["score"])
+                    )
+            n_valid = sum(len(scores) for scores in scores_by_judge.values())
+            label: dict[str, Any] = {"item_id": item_id, "n_valid": n_valid, "status": "ok"}
+            agreement_row: dict[str, Any] = {"item_id": item_id, "n_valid": n_valid, "status": "ok"}
+            medians: dict[str, float] = {}
+            for judge in sorted(scores_by_judge):
+                median = _median(scores_by_judge[judge])
+                if median is not None:
+                    value = median / 10.0
+                    medians[judge] = value
+                    label[judge] = value
+                    agreement_row[judge] = value
+            if len(medians) == 2 and n_valid == 6:
+                label["quality"] = (medians["glm"] + medians["mistral"]) / 2.0
+            else:
+                label["status"] = "failed"
+                label["reason"] = f"{n_valid} of 6 model responses"
+                agreement_row["status"] = "failed"
+            coverage_by_judge: dict[str, list[float]] = {}
+            support_by_judge: dict[str, list[float]] = {}
+            for row in model_rows:
+                if row.get("coverage") is not None and row.get("support") is not None:
+                    coverage_by_judge.setdefault(str(row["reviewer_id"]), []).append(
+                        float(row["coverage"])
+                    )
+                    support_by_judge.setdefault(str(row["reviewer_id"]), []).append(
+                        float(row["support"])
+                    )
+            for judge in sorted(coverage_by_judge):
+                coverage = _median(coverage_by_judge[judge])
+                support = _median(support_by_judge[judge])
+                if coverage is not None and support is not None:
+                    facts.append(
+                        {
+                            "item_id": item_id,
+                            "reviewer_id": judge,
+                            "coverage": coverage,
+                            "support": support,
+                        }
+                    )
+            human_scores = [
+                float(row["score"])
+                for row in sorted(
+                    human_rows, key=lambda row: (int(row["view"]), str(row["reviewer_id"]))
+                )
+                if row.get("score") is not None
+            ]
+            if len(human_scores) >= 2:
+                label["human"] = (human_scores[0] + human_scores[1]) / 20.0
+        else:
+            choices = [
+                str(row["choice"])
+                for row in model_rows
+                if row.get("choice") in ("left", "right", "tie", "insufficient")
+            ]
+            n_valid = len(choices)
+            label = {"item_id": item_id, "n_valid": n_valid, "status": "ok"}
+            agreement_row = {"item_id": item_id, "n_valid": n_valid, "status": "ok"}
+            if "insufficient" in choices:
+                label["reason"] = "indeterminate: insufficient evidence"
+            elif n_valid == 4 and len(set(choices)) == 1:
+                label["choice"] = choices[0]
+                agreement_row["choice"] = choices[0]
+            else:
+                label["reason"] = "no consensus"
+            human_choices = [
+                str(row["choice"])
+                for row in human_rows
+                if row.get("choice") in ("left", "right", "tie")
+            ]
+            if len(human_choices) == 2 and human_choices[0] == human_choices[1]:
+                label["human_choice"] = human_choices[0]
+        if label["status"] == "ok":
+            counts["rows_ok"] += 1
+        else:
+            counts["rows_failed"] += 1
+        labels.append(label)
+        agreement.append(agreement_row)
+    labels.sort(key=lambda row: str(row["item_id"]))
+    agreement.sort(key=lambda row: str(row["item_id"]))
+    facts.sort(key=lambda row: (str(row["item_id"]), str(row["reviewer_id"])))
+    if labels:
+        _write_rows(run_root / "labels.jsonl", labels)
+    if facts:
+        _write_rows(run_root / "facts.jsonl", facts)
+    if agreement:
+        _write_rows(run_root / "agreement.jsonl", agreement)
+    events.event("exit", **counts)
+    return counts
