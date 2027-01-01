@@ -99,4 +99,4 @@ Give users recommendations by length and genre: where gains are robust or uncert
 
 ## H. Public benchmarks and long-context metrics
 
-**Planned, independent of G3.** [H1–H8: RuLongSum](H-ru-longsum.md) covers E7 data, two Hub releases and one harness PR. [H9: RU/EN GTE BERTScore](H9-gte-bertscore.md) runs in parallel. H9 does not block publication or change E9 thresholds.
+**Planned, independent of G3 — complete.** [H1–H8: RuLongSum](H-ru-longsum.md) covers E7 data, two Hub releases and one harness PR. [H9: RU/EN GTE BERTScore](H9-gte-bertscore.md) is complete: v2 (pooled protocol, GTE not adopted) and v3 (reference-based protocol, BGE-M3 L24 is the recommended encoder) — see the [stage report](../reports/H9-gte-bertscore.md). H9 does not block publication or change E9 thresholds.
