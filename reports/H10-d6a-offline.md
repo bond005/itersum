@@ -63,4 +63,4 @@ After the two fixes the sample has no unresolved survivors: **47 / (47 + 0) = 10
 
 ## Pending (milestone 2+)
 
-`run --stage` (sources, split, generate, translate, compare, review, aggregate) needs the D4a register and provider adapters; D5a scoring adapters (tokenizers, window/prefix encodings, F1), D5b resampling and intervals, `freeze`/`test`/`export`/`verify` for manifest runs, preference accuracy, and the pilot itself. Live provider calls stay closed until manifests are approved.
+`run --stage` (sources, split, generate, translate, compare, review, aggregate) needs the D4a register and provider adapters; its implementation contract is [H10-d6a-stages.md](../specifications/H10-d6a-stages.md) (milestone 2). D5a scoring adapters (tokenizers, window/prefix encodings, F1), D5b resampling and intervals, `freeze`/`test`/`export`/`verify` for manifest runs, preference accuracy, and the pilot itself remain pending. Live provider calls stay closed until manifests are approved.

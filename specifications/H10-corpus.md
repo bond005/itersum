@@ -21,6 +21,8 @@ Run root `runs/H10/<run_id>/` outside version control. Each table name means `<n
 
 Record statuses: `ok`, `excluded`, `failed`, `pending`; require reasons for the last three in the record or log. Never impute zero for missingness. `0` is a valid judgment. For `ok`, require all applicable fields, valid foreign keys and matching reference and candidate languages. Unresolved statuses cannot enter primary analysis.
 
+`register.jsonl` (input to the `sources` stage, not a public table) lists candidate rows with `locator` (local path), `dataset`, `revision`, `language`, `license`, `attribution`, the three permissions, `reviewer`, `review_ref`, `retrieved_utc` and optional `page_id`/`qid`/`parent_ids`/`domain`/`topic_id`. The stage checks the file exists, hashes raw bytes, applies the normalization below and emits `sources` with computed `raw_sha256` and `clean_sha256`; the register itself stays outside version control.
+
 Normalize CRLF/CR to LF, Unicode NFC, trim outer whitespace only, preserve case, numbers, negations, headings and paragraph order. Hash UTF-8 bytes with SHA-256. Stable IDs are SHA-256 of canonical JSON (D6a) arrays `[type, components...]`: source uses dataset, revision and locator; text uses role, sorted sources and hash; task uses track, language, task locator and reference ID; pair uses task, origin and candidate ID; comparison uses sorted pair IDs; review uses item, judge, instruction version, variant and order. Keep identical outputs of different models with different IDs. A key collision with differing contents stops the stage.
 
 ### Control records and examples

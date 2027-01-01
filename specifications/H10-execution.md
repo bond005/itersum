@@ -1,6 +1,6 @@
 # H10. Computation, execution and acceptance criteria
 
-[Русский](H10-execution_ru.md) · [Protocol D1](H10-natural-answers.md) · [Data D2–D4](H10-corpus.md) · [Offline milestone](H10-d6a-offline.md) · [Example](H10-example.json)
+[Русский](H10-execution_ru.md) · [Protocol D1](H10-natural-answers.md) · [Data D2–D4](H10-corpus.md) · [Offline milestone](H10-d6a-offline.md) · [Stages milestone](H10-d6a-stages.md) · [Example](H10-example.json)
 
 **Revision 1.** The offline D6a example is implemented and verified: see the [milestone contract](H10-d6a-offline.md) and the [run report](../reports/H10-d6a-offline.md). `scripts/h10.py check` (fixture and manifest) and `select` work offline; `run` stages await the D4a register. The offline fixture contains invented numbers and supplies no research evidence. Decision thresholds δ=0.02 and ε=0.02 are approved (study lead, 2027-01-01). Provider assignments (lead, 2027-01-01): judges `mistralai/Mistral-Small-4-119B-2603` on the Cascade cluster (vLLM) and `glm-5.3-flash` on Z.AI; A-track generators `Qwen/Qwen3-8B` (full weights, Cascade) and the GGUF models on the local workstation; B-track translator candidate `google/gemini-4-neon` via RouterAI with an explicitly pinned provider. The second translator family and the fourth A generator family await the lead's selection. Budget caps and reviewer assignments remain pending, so live calls stay blocked until an approved manifest passes `check`.
 
