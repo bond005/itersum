@@ -87,6 +87,43 @@ def _dedup_provenance(length: int, spans: Sequence[tuple[int, int]]) -> list[int
     return [index for index in provenance if index is not None]
 
 
+# Публичные планировщики для H10-D5a (веха 3): те же правила, что и у
+# приватных функций выше; окна 510/460, центральность и ничья в пользу
+# раннего окна, сборка чанков со спецтокенами (контракт H10-d6a-scoring).
+
+
+def chunk_spans(length: int, chunk: int, stride: int) -> list[tuple[int, int]]:
+    """Полупромежутки чанков ``[stride·i, min(stride·i + chunk, length))``.
+
+    Публичный эквивалент ``_chunk_spans`` (H10-D5a): сторона ≤ chunk —
+    один чанк; пустая — ноль чанков.
+    """
+    return _chunk_spans(length, chunk, stride)
+
+
+def dedup_provenance(length: int, spans: Sequence[tuple[int, int]]) -> list[int]:
+    """Для каждой позиции — индекс чанка, дающего её строку (H10-D5a).
+
+    Публичный эквивалент ``_dedup_provenance``: перекрытие отдаётся более
+    центральному чанку, при равенстве — более раннему.
+    """
+    return _dedup_provenance(length, spans)
+
+
+def side_plan(
+    ids: Sequence[Any],
+    spans: Sequence[tuple[int, int]],
+    provenance: Sequence[int],
+    tokenizer: Any,
+) -> tuple[list[list[Any]], list[tuple[int, int]]]:
+    """Чанк-списки ID со спецтокенами и план строк стороны (H10-D5a).
+
+    Публичный эквивалент ``_side_plan``: ``[CLS чанка 0]`` + содержательные
+    позиции (дедуплицированные) + ``[SEP последнего чанка]``.
+    """
+    return _side_plan(ids, spans, provenance, tokenizer)
+
+
 def _side_plan(
     ids: Sequence[Any],
     spans: Sequence[tuple[int, int]],
