@@ -17,6 +17,7 @@ import argparse
 import json
 import sys
 from collections.abc import Sequence
+from datetime import UTC, datetime
 from pathlib import Path
 
 from itersum.evaluation.h10.errors import H10Error
@@ -54,7 +55,10 @@ def build_parser() -> argparse.ArgumentParser:
     wiki.add_argument("--revision", required=True, help="dump date (cutoff), e.g. 2027-01-01")
     wiki.add_argument("--reviewer", default="lead")
     wiki.add_argument("--review-ref", default="lead decision 2027-01-02: public Wikipedia dumps")
-    wiki.add_argument("--retrieved-utc", default="")
+    wiki.add_argument(
+        "--retrieved-utc",
+        default=datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    )
     wiki.add_argument("--min-chars", type=int, default=3000)
     wiki.add_argument("--max-rows", type=int, default=None)
     wiki.add_argument("--page-props", metavar="PATH", help="page_props.sql.gz (QID mapping)")

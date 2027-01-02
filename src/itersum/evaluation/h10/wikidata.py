@@ -32,4 +32,4 @@ def load_page_props(path: Path) -> dict[int, str]:
 
 def pair_qids(left: Mapping[int, str], right: Mapping[int, str]) -> list[str]:
     """QID, присутствующие в обоих словарях page_id → QID (кандидаты B)."""
-    return sorted(set(left.values()) & set(right.values()))
+    return sorted(set(left.values()) & set(right.values()), key=lambda q: int(q[1:]))
