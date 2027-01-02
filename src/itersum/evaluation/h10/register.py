@@ -225,6 +225,90 @@ def extract_mtrag(
     return rows, skipped
 
 
+def extract_wikipedia_hf(
+    parquet_dir: Path,
+    out_dir: Path,
+    *,
+    language: str,
+    revision: str,
+    reviewer: str,
+    review_ref: str,
+    retrieved_utc: str,
+    qid_by_page_id: Mapping[int, str] | None = None,
+    min_chars: int = 3000,
+    max_rows: int | None = None,
+) -> tuple[list[dict[str, Any]], dict[str, int]]:
+    """Строки-кандидаты из HF-снимка ``wikimedia/wikipedia`` (EN, решение
+    руководителя от 02.01.2027). Колонки parquet: ``id, url, title, text``;
+    текст очищен, разделы свёрнуты — файл-выгрузка несёт один раздел ``s1``.
+    ``qid_by_page_id`` привязывает QID из page_props; провенанс — ``url``
+    (``oldid`` для кандидатов короткого списка добирается через API).
+    """
+    import pyarrow.parquet as pq
+
+    files = sorted(parquet_dir.glob("*.parquet"))
+    if not files:
+        raise InvalidInputError(f"no parquet files in {parquet_dir}")
+    qids = qid_by_page_id or {}
+    out_dir.mkdir(parents=True, exist_ok=True)
+    rows: list[dict[str, Any]] = []
+    skipped: dict[str, int] = {}
+    for path in files:
+        table = pq.read_table(path)
+        for record in table.to_pylist():
+            title = str(record.get("title") or "")
+            page_id = record.get("id")
+            text = str(record.get("text") or "")
+            url = str(record.get("url") or "")
+            if title.endswith("(disambiguation)") or title.startswith("List of"):
+                skipped["disambig_or_list"] = skipped.get("disambig_or_list", 0) + 1
+                continue
+            if len(text.strip()) < min_chars:
+                skipped["too_short"] = skipped.get("too_short", 0) + 1
+                continue
+            if max_rows is not None and len(rows) >= max_rows:
+                skipped["cap"] = skipped.get("cap", 0) + 1
+                return rows, skipped
+            safe_title = title.replace("/", "_").replace(" ", "_")
+            extraction_path = out_dir / f"{language}-{safe_title[:120]}-{page_id}.json"
+            extraction = {
+                "title": title,
+                "page_id": str(page_id),
+                "permalink": url,
+                "language": language,
+                "license": "CC BY-SA 4.0 and GFDL",
+                "sections": [{"id": "s1", "title": "lead", "text": text.strip()}],
+                "links": [],
+            }
+            extraction_path.write_text(
+                json.dumps(extraction, ensure_ascii=False, separators=(",", ":")) + "\n",
+                encoding="utf-8",
+            )
+            optional: dict[str, Any] = {"page_id": str(page_id)}
+            if isinstance(page_id, int):
+                qid = qids.get(page_id)
+                if qid is not None:
+                    optional["qid"] = qid
+            rows.append(
+                register_row(
+                    dataset="wikipedia",
+                    revision=revision,
+                    locator=str(extraction_path),
+                    language=language,
+                    license="CC BY-SA 4.0 and GFDL",
+                    attribution=f"Wikipedia contributors, «{title}», {url}",
+                    reviewer=reviewer,
+                    review_ref=review_ref,
+                    retrieved_utc=retrieved_utc,
+                    use_ok=True,
+                    send_ok=True,
+                    redistribute_ok=True,
+                    **optional,
+                )
+            )
+    return rows, skipped
+
+
 def clean_wikitext(wikitext: str) -> dict[str, Any]:
     """Очистить викитекст: разделы с заголовками, проза, внутренние ссылки.
 

@@ -381,3 +381,110 @@ def test_wikipedia_invalid_dump_rejected(tmp_path: Path) -> None:
             review_ref="r1",
             retrieved_utc="2027-01-02T00:00:00Z",
         )
+
+
+def write_parquet(tmp_path: Path, rows: list[dict[str, Any]]) -> Path:
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    path = tmp_path / "hf-en" / "train-00000-of-00001.parquet"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    pq.write_table(
+        pa.table({key: [row.get(key) for row in rows] for key in ("id", "url", "title", "text")}),
+        path,
+    )
+    return path.parent
+
+
+def test_wikipedia_hf_extracts_parquet_rows(tmp_path: Path) -> None:
+    from itersum.evaluation.h10.register import extract_wikipedia_hf
+
+    parquet_dir = write_parquet(
+        tmp_path,
+        [
+            {
+                "id": 42,
+                "url": "https://en.wikipedia.org/wiki/?curid=42",
+                "title": "Lithuania",
+                "text": "Lithuania is a country. " + ("Text " * 300),
+            },
+            {
+                "id": 43,
+                "url": "https://en.wikipedia.org/wiki/?curid=43",
+                "title": "Ambiguous (disambiguation)",
+                "text": "Text " * 300,
+            },
+            {
+                "id": 44,
+                "url": "https://en.wikipedia.org/wiki/?curid=44",
+                "title": "Tiny page",
+                "text": "short",
+            },
+        ],
+    )
+    rows, skipped = extract_wikipedia_hf(
+        parquet_dir,
+        tmp_path / "extracted",
+        language="en",
+        revision="20231101",
+        reviewer="lead",
+        review_ref="lead decision",
+        retrieved_utc="2027-01-02T00:00:00Z",
+        qid_by_page_id={42: "Q37"},
+        min_chars=100,
+    )
+    assert len(rows) == 1
+    assert skipped == {"disambig_or_list": 1, "too_short": 1}
+    row = rows[0]
+    assert row["qid"] == "Q37"
+    assert row["page_id"] == "42"
+    assert row["language"] == "en"
+    assert row["use_ok"] is True and row["redistribute_ok"] is True
+    assert "curid=42" in row["attribution"]
+    extraction = json.loads(Path(row["locator"]).read_text(encoding="utf-8"))
+    assert extraction["sections"][0]["id"] == "s1"
+    assert extraction["permalink"].endswith("curid=42")
+    assert extraction["links"] == []
+
+
+def test_wikipedia_hf_cap_and_missing_dir(tmp_path: Path) -> None:
+    import pytest
+
+    from itersum.evaluation.h10.errors import InvalidInputError
+    from itersum.evaluation.h10.register import extract_wikipedia_hf
+
+    with pytest.raises(InvalidInputError):
+        extract_wikipedia_hf(
+            tmp_path / "absent",
+            tmp_path / "extracted",
+            language="en",
+            revision="r",
+            reviewer="lead",
+            review_ref="r1",
+            retrieved_utc="2027-01-02T00:00:00Z",
+        )
+    parquet_dir = write_parquet(
+        tmp_path,
+        [
+            {
+                "id": index,
+                "url": f"https://en.wikipedia.org/wiki/?curid={index}",
+                "title": f"Page {index}",
+                "text": "Text " * 300,
+            }
+            for index in range(3)
+        ],
+    )
+    rows, skipped = extract_wikipedia_hf(
+        parquet_dir,
+        tmp_path / "extracted",
+        language="en",
+        revision="r",
+        reviewer="lead",
+        review_ref="r1",
+        retrieved_utc="2027-01-02T00:00:00Z",
+        min_chars=100,
+        max_rows=2,
+    )
+    assert len(rows) == 2
+    assert skipped == {"cap": 1}
