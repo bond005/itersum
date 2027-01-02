@@ -1,0 +1,8 @@
+{
+  "errors": [],
+  "manifest": "runs/H10/pilot/manifest.json",
+  "manifest_sha256": "c9fa441a80684d6560375d9032db94d97d93add0ab4e27fd4b2eebbd2ea0af0a",
+  "mode": "manifest",
+  "schema": "H10.1",
+  "status": "ok"
+}

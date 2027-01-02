@@ -1,0 +1,251 @@
+{"glm": 0.6, "human": 0.6, "item_id": "014c3018c96af81d4770269a2766601df006fa004d0e4a377d2d85c5e8544743", "mistral": 0.8, "n_valid": 6, "quality": 0.7, "status": "ok"}
+{"glm": 0.6, "item_id": "032357a39cc443b06a06029042de8a595a54cda82c7502675844ff2c0e3320fe", "mistral": 0.7, "n_valid": 6, "quality": 0.6499999999999999, "status": "ok"}
+{"glm": 0.5, "item_id": "035200d21e99f736bf7f50588776948e13594886a0dd20402552674b46ff34ba", "mistral": 0.7, "n_valid": 6, "quality": 0.6, "status": "ok"}
+{"glm": 0.7, "item_id": "07187bab661dff92fe4d2c5ab03bba484325cb55d63b422a6ae3d6685cc8daa2", "mistral": 0.8, "n_valid": 6, "quality": 0.75, "status": "ok"}
+{"glm": 0.5, "item_id": "0870d84a64a14f18c5e4afc8f8d255ee55f7e9eb230a7619f10cdd0ec845c211", "mistral": 0.8, "n_valid": 6, "quality": 0.65, "status": "ok"}
+{"glm": 0.6, "item_id": "087d06c28a705307a80d5d2858f0686ed1e65a7333a67c46e384c9bd12f7d77d", "mistral": 0.8, "n_valid": 6, "quality": 0.7, "status": "ok"}
+{"glm": 0.9, "human": 0.9, "item_id": "09fe7ea4656c4298f2f066815256602193c5daa14416914d44af03afbf538027", "mistral": 0.9, "n_valid": 6, "quality": 0.9, "status": "ok"}
+{"glm": 0.4, "item_id": "0a339d29a4c58b60a3ce8cf607ef07cc1cca6abb056c11b7348da8f906b07378", "mistral": 0.7, "n_valid": 6, "quality": 0.55, "status": "ok"}
+{"glm": 0.5, "item_id": "0bff796bb608294167225f792396a3c6cea7294707e4228f663113531a67ff31", "mistral": 0.5, "n_valid": 6, "quality": 0.5, "status": "ok"}
+{"glm": 0.5, "item_id": "0c6cbc81b6def103132cc4af277cf344b9315d14159ed453156b5b329bf48532", "mistral": 0.6, "n_valid": 6, "quality": 0.55, "status": "ok"}
+{"glm": 0.5, "item_id": "0cdb8085f67dc6c3771cd93bc7fb51bbd05981b029a55ed783c30928f905b91e", "mistral": 0.7, "n_valid": 6, "quality": 0.6, "status": "ok"}
+{"glm": 0.3, "item_id": "0d40d9b067a7be95083ab75b8b45d81a93f1f20219a505625639b982fac98bf6", "mistral": 0.5, "n_valid": 6, "quality": 0.4, "status": "ok"}
+{"glm": 0.6, "item_id": "0dadec90d474bc5bb95626a78e55cf4094703d0029cd10928dc02df8047c12ce", "mistral": 0.8, "n_valid": 6, "quality": 0.7, "status": "ok"}
+{"glm": 0.4, "item_id": "0f5ab1ab31a4b7af00c1645af9778acfcc6c065f5903c5c1dfc0dd1b1c010137", "mistral": 0.5, "n_valid": 6, "quality": 0.45, "status": "ok"}
+{"glm": 0.7, "item_id": "0fda45b3c5d6cbe91971f43681e5ae6fdc3b90576f531a6843028ca3e5a3b494", "mistral": 0.8, "n_valid": 6, "quality": 0.75, "status": "ok"}
+{"glm": 0.3, "item_id": "101ae628141474c46811e2f4bcbc5ef03e6b1e08620ff71ec7bde8c30d539dca", "mistral": 0.6, "n_valid": 6, "quality": 0.44999999999999996, "status": "ok"}
+{"glm": 0.9, "human": 0.7, "item_id": "11043a8afc0646e52948d2d835ac0f0031ae6f04d32aa27432cbfbb9debcf46e", "mistral": 0.8, "n_valid": 6, "quality": 0.8500000000000001, "status": "ok"}
+{"glm": 0.5, "item_id": "128aae0cd6d6d5d00b5c0a22c739f51891dc8a47c80843339d4fd6b472fe5dfd", "mistral": 0.7, "n_valid": 6, "quality": 0.6, "status": "ok"}
+{"glm": 0.6, "human": 0.55, "item_id": "131eacc362ddd04af186d1500fba7b9df4990a2be9222b6d3d081b7a6dd94044", "mistral": 0.5, "n_valid": 6, "quality": 0.55, "status": "ok"}
+{"glm": 0.7, "human": 0.75, "item_id": "1338ffd2756fdc56d938ac8dcf359838cb5f62f659477926782e746bd7c9ec1b", "mistral": 0.9, "n_valid": 6, "quality": 0.8, "status": "ok"}
+{"glm": 0.7, "item_id": "1452fb4615b3f37b5c5d41065a3a412fb3e209c33a8be0000e34aad477ef7d43", "mistral": 0.8, "n_valid": 6, "quality": 0.75, "status": "ok"}
+{"glm": 0.4, "item_id": "150fa592e5d435f163007977a89eaac0665e162ca3a023bf63d06722d6c2d4a0", "mistral": 0.5, "n_valid": 6, "quality": 0.45, "status": "ok"}
+{"glm": 0.4, "item_id": "15c034d0ff0be6d65cb6604654976351713a77fc88a252d8dccd872f98228ca3", "mistral": 0.6, "n_valid": 6, "quality": 0.5, "status": "ok"}
+{"glm": 0.4, "item_id": "16a97dcc235cf76b552afebbb3673281ab84708236abb8f25ef90bda6f84e6f2", "mistral": 0.6, "n_valid": 6, "quality": 0.5, "status": "ok"}
+{"glm": 0.7, "item_id": "1a1695f0918d0a94e87eb00d09526a269e6a7fed94cc9156532d01454202fe1d", "mistral": 0.8, "n_valid": 6, "quality": 0.75, "status": "ok"}
+{"glm": 0.1, "human": 0.1, "item_id": "1c6679b58744d2a96b71e53a57e9da8b0e62c9a1cd575912387d5722c6dce72f", "mistral": 0.2, "n_valid": 6, "quality": 0.15000000000000002, "status": "ok"}
+{"glm": 0.0, "human": 0.0, "item_id": "1d034cdade0f73c3e6888f1c8f714c95c7b3cee583f454d053e99df2ec4f3ba7", "mistral": 0.2, "n_valid": 6, "quality": 0.1, "status": "ok"}
+{"glm": 0.3, "item_id": "1d15f4148d5d96a3442d2ec36f1b4c379fa88ded04e35f96ff24b074828ca47b", "mistral": 0.7, "n_valid": 6, "quality": 0.5, "status": "ok"}
+{"glm": 0.5, "item_id": "1de66fdbf90f090ee7c596f4ad920c4dd5a74ceed1b1ba274bd259e76b239358", "mistral": 0.7, "n_valid": 6, "quality": 0.6, "status": "ok"}
+{"glm": 0.5, "item_id": "1df207b829b2f228c0685ed6db0037e66e23edb797f4511bfad572cb5b3f006b", "mistral": 0.8, "n_valid": 6, "quality": 0.65, "status": "ok"}
+{"glm": 0.7, "item_id": "1ea6455c4a884671a424c334e4d1fc088bebcc92f6f1e37de15fa1c8afeb58b3", "mistral": 0.8, "n_valid": 6, "quality": 0.75, "status": "ok"}
+{"glm": 0.8, "item_id": "1efecc265ebb5a30d34088d94adc404570399cfe633994a4ad4f7feaf11ab459", "mistral": 0.8, "n_valid": 6, "quality": 0.8, "status": "ok"}
+{"glm": 0.7, "human": 0.75, "item_id": "1fa362a376266a057e68d0dd84d286715459672d56d6574d8479c69d5fcf89da", "mistral": 0.8, "n_valid": 6, "quality": 0.75, "status": "ok"}
+{"glm": 0.3, "item_id": "1fc758330a169318db6eec65591b09bd162e820a370fbcd4b42148c5f8fa882c", "mistral": 0.7, "n_valid": 6, "quality": 0.5, "status": "ok"}
+{"glm": 0.8, "item_id": "25018e9805e2fea857386499322d2be906ae90b9fb6f1fc64fdf18da7f55602e", "mistral": 0.9, "n_valid": 6, "quality": 0.8500000000000001, "status": "ok"}
+{"glm": 0.8, "item_id": "29a72432c1776e38f1b89b2620e4dcf43e5b9ed9032d6f318949d818ba6b3e10", "mistral": 0.8, "n_valid": 6, "quality": 0.8, "status": "ok"}
+{"glm": 0.4, "item_id": "2aa70e9933c497f6e0c7b200d50f0b69f3e0de9b9a5b5559503c7031575b0759", "mistral": 0.7, "n_valid": 6, "quality": 0.55, "status": "ok"}
+{"glm": 0.8, "human": 0.85, "item_id": "2b309aba4adf9c9cd103b3a2dbfeccce99819d47c72330dc647538b52ca1cb39", "mistral": 0.8, "n_valid": 6, "quality": 0.8, "status": "ok"}
+{"glm": 0.3, "item_id": "2e94c976d446ca08ab950536dcd99984e5af989a1e69f7ce98c6611393bb2d4f", "mistral": 0.5, "n_valid": 6, "quality": 0.4, "status": "ok"}
+{"glm": 0.5, "item_id": "2f5125d6684f3d4b2fec18b20ec7ce210dd827f28a33717e66ecfdda11fd3a34", "mistral": 0.6, "n_valid": 6, "quality": 0.55, "status": "ok"}
+{"glm": 0.6, "item_id": "2fba33d1d65b448c8df5e111c6bd1eb620e1f4563d28043f954465bac1630093", "mistral": 0.8, "n_valid": 6, "quality": 0.7, "status": "ok"}
+{"glm": 0.4, "human": 0.4, "item_id": "30bc9de12987da55f7ea25ea7419736e78eb13a7489c1c4b314f81332033d9ad", "mistral": 0.5, "n_valid": 6, "quality": 0.45, "status": "ok"}
+{"glm": 0.8, "item_id": "3274092002af6311d5f5b5d9619ee23feeb4e5ea1184ff7ab89c07d05a50962a", "mistral": 0.7, "n_valid": 6, "quality": 0.75, "status": "ok"}
+{"glm": 0.7, "human": 0.7, "item_id": "328ccf1c8d320d8d381a535815a6e0ec96ecacbf6327c9243fc59e97e7caa80c", "mistral": 0.8, "n_valid": 6, "quality": 0.75, "status": "ok"}
+{"glm": 0.9, "human": 0.95, "item_id": "351476eb412e112f5a4e15d97b072ed946605da39ca5c95538b6cb8d185422e8", "mistral": 1.0, "n_valid": 6, "quality": 0.95, "status": "ok"}
+{"glm": 0.8, "human": 0.7, "item_id": "37663473ddf1b7bfa4e6bd40eb6514938b3dc0b6a50d57b0960f34d69182c381", "mistral": 0.8, "n_valid": 6, "quality": 0.8, "status": "ok"}
+{"glm": 0.5, "item_id": "390da84da57f905c102d25e29d4170c7f1d037c5ad1684f31ebba648963f8c58", "mistral": 0.7, "n_valid": 6, "quality": 0.6, "status": "ok"}
+{"glm": 0.7, "item_id": "39ea3b8ad934af3db86d9cc3bdd84a42486b1c2cc1cad5e984b1bbd78f35a1ef", "mistral": 0.7, "n_valid": 6, "quality": 0.7, "status": "ok"}
+{"glm": 0.4, "item_id": "3ad48ce2849e0d5c110b59313bd6bbfaf4d28caa648a2a405644a333483a7b17", "mistral": 0.7, "n_valid": 6, "quality": 0.55, "status": "ok"}
+{"glm": 0.5, "item_id": "3d21cec42236aab311a37371f2a5c4e8993d58f81d0a0b6a446595ccd8fa1111", "mistral": 0.8, "n_valid": 6, "quality": 0.65, "status": "ok"}
+{"glm": 0.8, "item_id": "402fdf33464ed4de507d2f5c4083442ffaf7c2fb0ceb81adb5c9ab83a8649da8", "mistral": 0.7, "n_valid": 6, "quality": 0.75, "status": "ok"}
+{"glm": 0.5, "item_id": "4198dc302ebad6edcbba618d7349008ae3c0e9a86373162d9b3c5a40bc8e1228", "mistral": 0.8, "n_valid": 6, "quality": 0.65, "status": "ok"}
+{"glm": 0.8, "item_id": "41b0deceffbdb86445c6e7a37f01b72632f532e13a2973bfca3b6b61c865d93f", "mistral": 0.9, "n_valid": 6, "quality": 0.8500000000000001, "status": "ok"}
+{"glm": 0.4, "item_id": "43bca9e019066fcd78dce034db6fc04a8f7eff81314aceb0eed6f0f749074ad1", "mistral": 0.6, "n_valid": 6, "quality": 0.5, "status": "ok"}
+{"glm": 0.6, "item_id": "444546840617c7db57793a4476353d92e6c2c7dbdd44eb4939d530dfb10ed764", "mistral": 0.8, "n_valid": 6, "quality": 0.7, "status": "ok"}
+{"glm": 0.3, "item_id": "45a20b35ccd8bb75f11adea06c83ef280237b681fe6615702f13147fa567ddac", "mistral": 0.5, "n_valid": 6, "quality": 0.4, "status": "ok"}
+{"glm": 0.7, "item_id": "45d44e374eb3112f6bde50467557bcb063e4ced70f89c42839ce43290c996617", "mistral": 0.7, "n_valid": 6, "quality": 0.7, "status": "ok"}
+{"glm": 0.6, "item_id": "46b3efc347958ba63fc9f627d5d2f5e3ea9bb38c40e9b1476ddde04b4a5023c0", "mistral": 0.7, "n_valid": 6, "quality": 0.6499999999999999, "status": "ok"}
+{"glm": 0.7, "item_id": "46d469b146a02166ae6fee76e0ed25444f436f06554735f27fd073826da83f10", "mistral": 0.8, "n_valid": 6, "quality": 0.75, "status": "ok"}
+{"glm": 0.7, "item_id": "47130d9b9d6079e1d81bc9b74981604664ba96b7bb3d53bf96521b9326e4a322", "mistral": 0.9, "n_valid": 6, "quality": 0.8, "status": "ok"}
+{"glm": 0.0, "human": 0.05, "item_id": "47d8052cd0b636cebfc23192050404ab15854ff53b51311cd816c32d3ecd8cbf", "mistral": 0.0, "n_valid": 6, "quality": 0.0, "status": "ok"}
+{"glm": 0.7, "item_id": "47e11126060a777a80f9230fa7832c3b72d4834f65134861fbf0cef77ec600a0", "mistral": 0.8, "n_valid": 6, "quality": 0.75, "status": "ok"}
+{"glm": 0.6, "item_id": "480aaaee9ca68dde603f2e03cfbcb9b29c8f33920a84cd7c75d56a127ff1d717", "mistral": 0.7, "n_valid": 6, "quality": 0.6499999999999999, "status": "ok"}
+{"glm": 0.4, "item_id": "4b29bd6ea5e804d36d6939b3d247137e422d24afe3a694ba15bbd7139d9fd857", "mistral": 0.7, "n_valid": 6, "quality": 0.55, "status": "ok"}
+{"glm": 0.6, "item_id": "4b95805da7432d1e75b59fcbda955b4019ada5d4a8ea0c8efe944fc07940963d", "mistral": 0.8, "n_valid": 6, "quality": 0.7, "status": "ok"}
+{"glm": 0.8, "item_id": "4ec97a557a770a27ada9992bc0be7085083dad49cfc950dfe161459a6aed83ed", "mistral": 0.9, "n_valid": 6, "quality": 0.8500000000000001, "status": "ok"}
+{"glm": 0.6, "item_id": "4fc90080a5d61d8614a0d41d6426fd632fca12cc25a625775745074ee8c341ec", "mistral": 0.7, "n_valid": 6, "quality": 0.6499999999999999, "status": "ok"}
+{"glm": 0.6, "item_id": "51139e1a7f7d055e3c8ce0692f3cb2b7d7cbe956b7879a0592a1607ae7c4f3f2", "mistral": 0.7, "n_valid": 6, "quality": 0.6499999999999999, "status": "ok"}
+{"glm": 0.3, "human": 0.45, "item_id": "521a71f06f12d5ed4edb09f4c88c76495520269fd28469b8051c3673ba24ecee", "mistral": 0.5, "n_valid": 6, "quality": 0.4, "status": "ok"}
+{"glm": 0.5, "item_id": "535908255c6421f9a2402b8ab91e118bf8f7252c3c25f1a1b05acfb838d39187", "mistral": 0.5, "n_valid": 6, "quality": 0.5, "status": "ok"}
+{"glm": 0.6, "item_id": "536d83f93df5601f94ddc1fc36cabe19b027c0fc5a17eb3351699d4c5c9229cb", "mistral": 0.7, "n_valid": 6, "quality": 0.6499999999999999, "status": "ok"}
+{"glm": 0.4, "item_id": "5622b369baa4e8d1d543dc10e3a81aabf688d77a77b6a0aaec7c13b871157430", "mistral": 0.5, "n_valid": 6, "quality": 0.45, "status": "ok"}
+{"glm": 0.7, "item_id": "58354690a3dff66ef019765105c89d2375b93d515f263c6330fd8eac7c891002", "mistral": 0.7, "n_valid": 6, "quality": 0.7, "status": "ok"}
+{"glm": 0.5, "item_id": "589a49eb878314eff4de5a71b20b0a14e40691b87d92e567d7b7013e1089336f", "mistral": 0.8, "n_valid": 6, "quality": 0.65, "status": "ok"}
+{"glm": 0.7, "item_id": "59b711182c290431f0960f3baaa14c7a54736ce211004addcf0b2c2a5dc5ce22", "mistral": 0.8, "n_valid": 6, "quality": 0.75, "status": "ok"}
+{"glm": 0.4, "item_id": "5a0dc2cd144cf1e3cd2a0bdecb53ce85daafa9b7f911715887eb12547a4e368b", "mistral": 0.5, "n_valid": 6, "quality": 0.45, "status": "ok"}
+{"glm": 0.8, "item_id": "5a1b198214127a6e9ccb0f6cbc06bb998e148738068bb29f688374111b9f112c", "mistral": 0.8, "n_valid": 6, "quality": 0.8, "status": "ok"}
+{"glm": 0.7, "item_id": "5b63a847670033571f29d0353fa6698bb54131ead9ada6f47294221e2c8f5852", "mistral": 0.8, "n_valid": 6, "quality": 0.75, "status": "ok"}
+{"glm": 0.7, "item_id": "5b8780b80fca01c5541d833455522a0895752aa0d60ebc44e7d47b6223d5ca11", "mistral": 0.6, "n_valid": 6, "quality": 0.6499999999999999, "status": "ok"}
+{"glm": 0.7, "item_id": "5bd4d0a65f312540b9ed5711d249fdded4c1faac1fdd577360b1fda2d0a8ded6", "mistral": 0.8, "n_valid": 6, "quality": 0.75, "status": "ok"}
+{"glm": 0.7, "item_id": "5cee2d15e13977c60162c2ca3019ca55f3346ec9b68ec270768a6cdd4db44f1e", "mistral": 0.8, "n_valid": 6, "quality": 0.75, "status": "ok"}
+{"glm": 0.5, "item_id": "5cef4b2f72a28a607e354faca4af6abbf0a440158b00526adb96472712c96402", "mistral": 0.8, "n_valid": 6, "quality": 0.65, "status": "ok"}
+{"glm": 0.8, "item_id": "5d5690d59376be259fab3b6b275cd739d06eddd40c142ce849bdd6f3335cfa63", "mistral": 0.8, "n_valid": 6, "quality": 0.8, "status": "ok"}
+{"glm": 0.7, "item_id": "60e8c8df50c36836bf7c1f20a92bd5fd50d7d2fd51eda9e760612c739d442a37", "mistral": 0.8, "n_valid": 6, "quality": 0.75, "status": "ok"}
+{"glm": 0.5, "item_id": "618330f7d54e1a34efa189df95056560e9fcd1738b3b663bb0bdae526ceca3c0", "mistral": 0.7, "n_valid": 6, "quality": 0.6, "status": "ok"}
+{"glm": 0.6, "item_id": "61bac8580108f164662d000eab85a0c2da8c85d72930296768144228e67731de", "mistral": 0.8, "n_valid": 6, "quality": 0.7, "status": "ok"}
+{"glm": 0.8, "item_id": "6544b2f67e90015fe2567229d23a6bd1df48c18ce749384c48637ebb11d21d82", "mistral": 0.8, "n_valid": 6, "quality": 0.8, "status": "ok"}
+{"glm": 0.8, "item_id": "655b3e7a408cf26ec89eec66e030a45abd9f9534ef364ac269158c5267a9def0", "mistral": 0.8, "n_valid": 6, "quality": 0.8, "status": "ok"}
+{"glm": 0.6, "item_id": "66966c17603abfd6de8e813161fcbcc4da74191a16b6f2c2849d2ecbf4ce0cd9", "mistral": 0.7, "n_valid": 6, "quality": 0.6499999999999999, "status": "ok"}
+{"glm": 0.5, "human": 0.5, "item_id": "698a0583e2e8b185959cabca9bf1337130d715c8fb91044c191f5e8f6f19f898", "mistral": 0.5, "n_valid": 6, "quality": 0.5, "status": "ok"}
+{"glm": 0.9, "item_id": "69e086cf7e406081326976820f7520313a8b11db34e5b785b65345bea2de2116", "mistral": 0.7, "n_valid": 6, "quality": 0.8, "status": "ok"}
+{"glm": 0.4, "item_id": "69e2d86199aeaef99a9b59efc19ccf6442f6e0968bd3d87c1f51e8e45dda079c", "mistral": 0.7, "n_valid": 6, "quality": 0.55, "status": "ok"}
+{"glm": 0.8, "item_id": "6a03870a5e19a9465a73d330a17b44d341881b7f2dadd792881d8e2914b451c2", "mistral": 0.8, "n_valid": 6, "quality": 0.8, "status": "ok"}
+{"glm": 0.6, "item_id": "6ad5f4106eeb9edfb0826d74fcb467da8e5dfd2d039ca4b234924eda9cb483e0", "mistral": 0.8, "n_valid": 6, "quality": 0.7, "status": "ok"}
+{"glm": 0.5, "item_id": "6b38e94ec3c14376693d26c6680a82dce367e3070748ffea14862ef836de81f0", "mistral": 0.8, "n_valid": 6, "quality": 0.65, "status": "ok"}
+{"glm": 0.7, "item_id": "6c5f0ec6e3c365a5a794f801f9cf309ff9e9d3b43b53156a23e629c86ffd74f3", "mistral": 0.8, "n_valid": 6, "quality": 0.75, "status": "ok"}
+{"glm": 0.8, "item_id": "6ce4df3e97516e7a4d018544c41b6502091ff10c64443d4958faabc486c78f47", "mistral": 0.7, "n_valid": 6, "quality": 0.75, "status": "ok"}
+{"glm": 0.8, "item_id": "6d96638e8c3be3968059ff51247651a4cbb3c2c3d60c883be6d67ca25c8ffe16", "mistral": 0.8, "n_valid": 6, "quality": 0.8, "status": "ok"}
+{"glm": 0.7, "item_id": "70f83abaeaa3ad0c282baeb8bd0f3c82b11296dfa57d8520a1a23902499ca00a", "mistral": 0.8, "n_valid": 6, "quality": 0.75, "status": "ok"}
+{"glm": 0.5, "item_id": "712f154c537b44bf1837b4e99745660029571aad63192e00db00584f7939761d", "mistral": 0.7, "n_valid": 6, "quality": 0.6, "status": "ok"}
+{"glm": 0.7, "item_id": "71c76f7d74839fcfc510e493096492bc9e0e177fc3a2c008fe1aef7e590e050d", "mistral": 0.7, "n_valid": 6, "quality": 0.7, "status": "ok"}
+{"glm": 0.4, "item_id": "722291ac964ceddd9b71c8760ba63eadb9034b7cf523dedf71df49c05ced9eb1", "mistral": 0.5, "n_valid": 6, "quality": 0.45, "status": "ok"}
+{"glm": 0.6, "item_id": "726e0d985b68ca33bdb134aeb54212054188972f1510b80054a6980c1ee1ec32", "mistral": 0.8, "n_valid": 6, "quality": 0.7, "status": "ok"}
+{"glm": 0.7, "human": 0.75, "item_id": "72b776bb8c0944fa8c15fdeca1d12dcbd5e6bb2eb0bd5fcb872653526466d1ca", "mistral": 0.8, "n_valid": 6, "quality": 0.75, "status": "ok"}
+{"glm": 0.6, "item_id": "72baf57b3d5c8856e72a0a6af4aaa6ecd17d6b3c180770343cc3dc8f9f55d25c", "mistral": 0.8, "n_valid": 6, "quality": 0.7, "status": "ok"}
+{"glm": 0.8, "item_id": "7364f578adf0f29fec6770aa9b6a726e1958dbbfbd669189d756a496ca6a5177", "mistral": 0.8, "n_valid": 6, "quality": 0.8, "status": "ok"}
+{"glm": 0.6, "item_id": "73aa8b975d010b906ae72674f4f0baead433e8d0ee304132549d9b0e74c93483", "mistral": 0.7, "n_valid": 6, "quality": 0.6499999999999999, "status": "ok"}
+{"glm": 0.6, "item_id": "74732cd2558acb050ca33729ff4d942205c50272e21925fe60c99b88671cfe30", "mistral": 0.6, "n_valid": 6, "quality": 0.6, "status": "ok"}
+{"glm": 0.4, "item_id": "75631a12cfd20dd8612ee3f2e81e25e5964c5f6715da50f443dc6e4e83709f83", "mistral": 0.7, "n_valid": 6, "quality": 0.55, "status": "ok"}
+{"glm": 0.6, "item_id": "756ceb2dd8bb122fc154633e2a50ad46a335d3ba4b6969c0fa1b28551ce03f57", "mistral": 0.7, "n_valid": 6, "quality": 0.6499999999999999, "status": "ok"}
+{"glm": 0.5, "item_id": "7707ea5528a01cc5f027642183751b7d2b8bc42edb14e0abea62d4a285c2bd00", "mistral": 0.8, "n_valid": 6, "quality": 0.65, "status": "ok"}
+{"glm": 0.4, "item_id": "77710753a241bb355ab02460a52c76d0bd67e01653e9a8e85b42dcb68d2aeb28", "mistral": 0.8, "n_valid": 6, "quality": 0.6000000000000001, "status": "ok"}
+{"glm": 0.7, "human": 0.6, "item_id": "781a359c40c8aac1611abb7f81a70b5e758ad208768868bfd65c7ee529f4fd9e", "mistral": 0.8, "n_valid": 6, "quality": 0.75, "status": "ok"}
+{"glm": 0.6, "item_id": "794df3c53ef575c854e49d94371c7a566a8c93828020849453043d69abb36d0c", "mistral": 0.5, "n_valid": 6, "quality": 0.55, "status": "ok"}
+{"glm": 0.8, "human": 0.8, "item_id": "79916cd9ef4cd56dc7ec8d30f47dfcd9334444f5d0acc756fa999738f99ef641", "mistral": 0.9, "n_valid": 6, "quality": 0.8500000000000001, "status": "ok"}
+{"glm": 0.8, "item_id": "79d7bf02e2d1b15090bfa9607246a614fbeb19b25cd904651bf5886ac98e54e1", "mistral": 0.7, "n_valid": 6, "quality": 0.75, "status": "ok"}
+{"glm": 0.6, "item_id": "7a63b0e6d3bc73e6cdab376aeb9cd4c3f7a69aa4f95bcf56ebec78d88e068ef3", "mistral": 0.7, "n_valid": 6, "quality": 0.6499999999999999, "status": "ok"}
+{"glm": 0.0, "human": 0.0, "item_id": "7b0d9f83a453d1802d92dd2707ab3010c4fddde0f0731e3d808f9380655e3286", "mistral": 0.0, "n_valid": 6, "quality": 0.0, "status": "ok"}
+{"glm": 0.6, "item_id": "7cde7dd192a22119393b540df99e9c00293f88081ede5e1807a4bb6a2027eaca", "mistral": 0.8, "n_valid": 6, "quality": 0.7, "status": "ok"}
+{"glm": 0.4, "item_id": "7f32bf1c1c8f966c73970f756d358572030e3db5d5fb8d3faa06ef78c7f6f5c8", "mistral": 0.7, "n_valid": 6, "quality": 0.55, "status": "ok"}
+{"glm": 0.7, "item_id": "81dccab5a71f7bb152cfa8c648a5300e9fa682fd8d9b8b8dbaeaaaff10913920", "mistral": 0.8, "n_valid": 6, "quality": 0.75, "status": "ok"}
+{"glm": 0.5, "item_id": "8227a36b45627a0ab27c9e91ad034923a446128cb4e21fa07505a88308c7735d", "mistral": 0.6, "n_valid": 6, "quality": 0.55, "status": "ok"}
+{"glm": 0.7, "item_id": "830487e7483d310d13a0c43b281830e13626c2125f4a6122cdea5c5480920cad", "mistral": 0.7, "n_valid": 6, "quality": 0.7, "status": "ok"}
+{"glm": 0.6, "item_id": "83546522e9ef1e79a7dc0bf877b9da76d8e2b6d41a46a5463c9e85eacb351fc0", "mistral": 0.7, "n_valid": 6, "quality": 0.6499999999999999, "status": "ok"}
+{"glm": 0.6, "item_id": "8601df6c10cb817d5ad6858f3ffb302713c5de615dd6ba7f19227eef94f2823e", "mistral": 0.8, "n_valid": 6, "quality": 0.7, "status": "ok"}
+{"glm": 0.6, "item_id": "86f87d07c2d25e6be39fde896832b355ce831bfb20b6c079f812b45ef40cd26f", "mistral": 0.7, "n_valid": 6, "quality": 0.6499999999999999, "status": "ok"}
+{"glm": 0.0, "human": 0.0, "item_id": "878ecc85611ddb497ce4e5fde67afc4618545f74dedb166c4884c8aad4e55559", "mistral": 0.0, "n_valid": 6, "quality": 0.0, "status": "ok"}
+{"glm": 0.7, "item_id": "8ae1f2008e036be97177fbb477a8be47c03d471d4827690a901b4825cdb7c5f8", "mistral": 0.8, "n_valid": 6, "quality": 0.75, "status": "ok"}
+{"glm": 0.6, "item_id": "8b268a7f419106b940298f4802daace50468e00dc0c2c52eab6cd1bd6e3a92ca", "mistral": 0.7, "n_valid": 6, "quality": 0.6499999999999999, "status": "ok"}
+{"glm": 0.5, "item_id": "8c385e32258a1ef8ca2309ddb694d07864973fd118e2b4f8e2fb30b3ede41526", "mistral": 0.7, "n_valid": 6, "quality": 0.6, "status": "ok"}
+{"glm": 0.6, "item_id": "8d29055984b0bc0d83a5e87bdfd1b3b64ae297aeeae0eeee722391b00edfab39", "mistral": 0.8, "n_valid": 6, "quality": 0.7, "status": "ok"}
+{"glm": 0.6, "item_id": "8f1037bd9a31a203e34f62bb28e5027d068dd0a0f82aee057c48b9c92f23eb61", "mistral": 0.6, "n_valid": 6, "quality": 0.6, "status": "ok"}
+{"glm": 0.4, "human": 0.5, "item_id": "8f4e1996534909789013109f2bfac55883e8e52c20ef0be9b8a35e02fcb5c54f", "mistral": 0.5, "n_valid": 6, "quality": 0.45, "status": "ok"}
+{"glm": 0.7, "item_id": "8f8c99a3f118391c950061b8fd36f59483873adfec8f516173400bc85fc17609", "mistral": 0.8, "n_valid": 6, "quality": 0.75, "status": "ok"}
+{"glm": 0.0, "human": 0.0, "item_id": "8f93e8c9f13be6ed78420dc9082f03c5ab08dd3c5ce2a20289e624b3fe4143fa", "mistral": 0.0, "n_valid": 6, "quality": 0.0, "status": "ok"}
+{"glm": 0.8, "item_id": "910038419a9810b06e58cdeeb20c9e9721ec7b1b26dd73ceda694528a4542c75", "mistral": 0.8, "n_valid": 6, "quality": 0.8, "status": "ok"}
+{"glm": 0.5, "item_id": "91a2962cb566afda9c5dc19f81ecbd021e664ee07ded18487242da5c51c4bdec", "mistral": 0.8, "n_valid": 6, "quality": 0.65, "status": "ok"}
+{"glm": 0.7, "item_id": "91cb0bde5d868921dfae1b47492ee0f2e838cb688ff45fc160693326c725c16a", "mistral": 0.8, "n_valid": 6, "quality": 0.75, "status": "ok"}
+{"glm": 0.5, "item_id": "9281e70a21d206540f5b204f078d80b29121ee2c787ee211e33948927d5236b0", "mistral": 0.8, "n_valid": 6, "quality": 0.65, "status": "ok"}
+{"glm": 0.8, "human": 0.65, "item_id": "92dc316bdbc2b8862442839722de08df9b76302e7c633441e69756e0eb4177de", "mistral": 0.8, "n_valid": 6, "quality": 0.8, "status": "ok"}
+{"glm": 0.7, "item_id": "94837a6e3c6b001a9b5634c7a90b1bf7bf221ce5b5dc7ac72bb389a8914c6cf1", "mistral": 0.7, "n_valid": 6, "quality": 0.7, "status": "ok"}
+{"glm": 0.6, "item_id": "9606e1cd52c1b9d471ef3e57912b74aeeb224e3c7c1f1687bda2d21c7d531678", "mistral": 0.7, "n_valid": 6, "quality": 0.6499999999999999, "status": "ok"}
+{"glm": 0.7, "item_id": "96bf27daa5c8cc682bafdd80ae8600446b88d040a50a93f7751fc2bb4856513b", "mistral": 0.8, "n_valid": 6, "quality": 0.75, "status": "ok"}
+{"glm": 0.4, "item_id": "97db1dc0c4c0a5d52c9185aea58e470fdcd378da7923fba19d388d8232c0b705", "mistral": 0.6, "n_valid": 6, "quality": 0.5, "status": "ok"}
+{"glm": 0.8, "item_id": "9866b88a2a129f4c70ed4d0e7f8b2b69fcefb19b5972dbe7c9625493973f2499", "mistral": 0.8, "n_valid": 6, "quality": 0.8, "status": "ok"}
+{"glm": 0.7, "item_id": "9878425eac86faa6aca8ba141eca39b4491f1b6d58bee38ab02bbfeed3a295cc", "mistral": 0.8, "n_valid": 6, "quality": 0.75, "status": "ok"}
+{"glm": 0.9, "item_id": "99786081d76896617ea4fb239eefbde6e8ebcda9375c9ba441f4d768fb005ce4", "mistral": 0.9, "n_valid": 6, "quality": 0.9, "status": "ok"}
+{"glm": 0.7, "human": 0.8, "item_id": "9c2ee891a943c13feb1615bd6f45158dd5da1bd8160dd7ef6198a06c33da9cf9", "mistral": 0.8, "n_valid": 6, "quality": 0.75, "status": "ok"}
+{"glm": 1.0, "human": 0.75, "item_id": "9c3f50ed79f97f1585ce00beb53ca02def50d6500bbac031b5fa1c738d3b1b40", "mistral": 0.8, "n_valid": 6, "quality": 0.9, "status": "ok"}
+{"glm": 0.7, "item_id": "9c8ebd49fa9be822bc309d46c99299f572093a1c65621eec1c188cfeb27c3fe2", "mistral": 0.7, "n_valid": 6, "quality": 0.7, "status": "ok"}
+{"glm": 0.4, "item_id": "9de984b0ac2e6ff68803d8b97c11ddcab4142c93cdd0aac80a5628978bd04500", "mistral": 0.6, "n_valid": 6, "quality": 0.5, "status": "ok"}
+{"glm": 0.6, "item_id": "9e274fe3a876555a2fcdf8da76ef25f4b62ddc6cd6b2a4532372d526d026319c", "mistral": 0.7, "n_valid": 6, "quality": 0.6499999999999999, "status": "ok"}
+{"glm": 0.7, "item_id": "a0534c8e78faa297bd95a6f6bcbe111d592136d8d6c17cbd39636fcaeba5e4a7", "mistral": 0.8, "n_valid": 6, "quality": 0.75, "status": "ok"}
+{"glm": 0.8, "item_id": "a091fdea915ea951b26aa866520caa0e8fa7520b3b5b485d386d8279a6b5eadf", "mistral": 0.8, "n_valid": 6, "quality": 0.8, "status": "ok"}
+{"glm": 0.0, "human": 0.0, "item_id": "a0e086bae45b063778c2d6e4ea3199ad40ec93b7b5945d9f990e20838a65eb5a", "mistral": 0.2, "n_valid": 6, "quality": 0.1, "status": "ok"}
+{"glm": 0.5, "item_id": "a102bff5c4c10287ad3ee2ea7bd00e034b8b2af26921510eec1bcc54dd77986b", "mistral": 0.6, "n_valid": 6, "quality": 0.55, "status": "ok"}
+{"glm": 0.4, "item_id": "a18596dd1f9baa2918c2becb69ed8513bababa578ea5489c38457e2e015336c8", "mistral": 0.5, "n_valid": 6, "quality": 0.45, "status": "ok"}
+{"glm": 0.6, "item_id": "a4a9a85eafdef3cb6957bd3f09256ac2fba9061453857576a92950d0d8cea9fc", "mistral": 0.8, "n_valid": 6, "quality": 0.7, "status": "ok"}
+{"glm": 0.7, "item_id": "a6777560b1a01b1ec0377d6fedb0a06c1f7bd41402026c7fabf61097c2cfcdcf", "mistral": 0.7, "n_valid": 6, "quality": 0.7, "status": "ok"}
+{"glm": 0.6, "item_id": "a845f8d83c8f73ad0850a5836f0de769e4583f8796d533a964102a8e316eb29b", "mistral": 0.7, "n_valid": 6, "quality": 0.6499999999999999, "status": "ok"}
+{"glm": 0.5, "item_id": "a92a8f9f5040a0f20ecc3bfd70fb530f46a22a1cf58c93391e0ddb70e7453a04", "mistral": 0.8, "n_valid": 6, "quality": 0.65, "status": "ok"}
+{"glm": 0.4, "item_id": "a99be39759d08ead6aad5201a1f8673824e311b017e5e7c5fe9ae0269478a3e1", "mistral": 0.5, "n_valid": 6, "quality": 0.45, "status": "ok"}
+{"glm": 0.3, "item_id": "ab605be44f0570804c9c52f3940006f27504d3772a9085e65479b0a367a4bf91", "mistral": 0.6, "n_valid": 6, "quality": 0.44999999999999996, "status": "ok"}
+{"glm": 0.6, "item_id": "abe2423c2b0dc78070ee1223911476908018fbb2e874b80bb786e3311dfad7e7", "mistral": 0.6, "n_valid": 6, "quality": 0.6, "status": "ok"}
+{"glm": 0.6, "item_id": "ac2045c5af6b94f04f20a4d11791a2c7b7092d11e3c8af47dba418307ff09ead", "mistral": 0.8, "n_valid": 6, "quality": 0.7, "status": "ok"}
+{"glm": 0.8, "item_id": "ae08b253c2cf831df2c3ed6a92431db26fd899052b3a791010999dd9e7650a04", "mistral": 0.8, "n_valid": 6, "quality": 0.8, "status": "ok"}
+{"glm": 0.7, "item_id": "ae8784d3a07e880b4108f7629ae57d6dd7530e64b08fb0c3489bc69b964f627e", "mistral": 0.7, "n_valid": 6, "quality": 0.7, "status": "ok"}
+{"glm": 0.5, "item_id": "afcd0694797ccdeadfc9b374b0226dd30b329d9e024704a1d8613229d7f19ce4", "mistral": 0.6, "n_valid": 6, "quality": 0.55, "status": "ok"}
+{"glm": 0.7, "item_id": "b049a122d3f9f7fad56077d20009622247c262a7d97a7ccadfdbcd56cb4f1654", "mistral": 0.8, "n_valid": 6, "quality": 0.75, "status": "ok"}
+{"glm": 0.5, "item_id": "b0c6ffd05f378b6cd808e66c5aec00ff8002044eab7aa13cdffb0dcd13b44dc2", "mistral": 0.5, "n_valid": 6, "quality": 0.5, "status": "ok"}
+{"glm": 0.5, "item_id": "b1fab28d120cd169727700659af32a24c3cc88e2ea441d5ea33f7356e2d5ddfb", "mistral": 0.8, "n_valid": 6, "quality": 0.65, "status": "ok"}
+{"glm": 0.9, "human": 0.85, "item_id": "b2e86b72c191c5ac0c3eee165aa761ce4026578fd5878d1d0ced2b77c6c0b42c", "mistral": 0.9, "n_valid": 6, "quality": 0.9, "status": "ok"}
+{"glm": 0.5, "item_id": "b38025bd29d9a2aa8fc3b943b604527c52d71cf5c3407606216622b20289c902", "mistral": 0.7, "n_valid": 6, "quality": 0.6, "status": "ok"}
+{"glm": 0.7, "item_id": "b39c7088838dcee3972190daaaedf3ca54ce022cdba2832ddd98d109ed7c3173", "mistral": 0.6, "n_valid": 6, "quality": 0.6499999999999999, "status": "ok"}
+{"glm": 0.6, "item_id": "b5eea2d0a46bea21f570898fcd7f7a6e4179af71df5ce14b6a560e39415528ed", "mistral": 0.7, "n_valid": 6, "quality": 0.6499999999999999, "status": "ok"}
+{"glm": 0.6, "item_id": "b6c3bc4d1bb9aced4d69625539efafaeea082cd18c508caf55e1e9b6e055000e", "mistral": 0.8, "n_valid": 6, "quality": 0.7, "status": "ok"}
+{"glm": 0.6, "item_id": "b6d3719cc131d4cfc56ef29526a3586059b9c1473b2d03566959cceb6aac1f56", "mistral": 0.8, "n_valid": 6, "quality": 0.7, "status": "ok"}
+{"glm": 0.0, "human": 0.0, "item_id": "ba71a026641ade046d657fb6846f7ebd45ffd7080feb7058165993bf076e1fbe", "mistral": 0.0, "n_valid": 6, "quality": 0.0, "status": "ok"}
+{"glm": 0.6, "item_id": "baf2ca017f1332f180675451c50f65ab383dc849178dbf29752066df5ec10604", "mistral": 0.7, "n_valid": 6, "quality": 0.6499999999999999, "status": "ok"}
+{"glm": 0.4, "item_id": "bc42c47d95038d09b916251379f5bcfdad5dc29d1213cb7b08e9d6eda0528d0b", "mistral": 0.6, "n_valid": 6, "quality": 0.5, "status": "ok"}
+{"glm": 0.6, "item_id": "bced0d0311f54736ddddad9570e31f17b9f207f88dad145238f13fb67c4e34a4", "mistral": 0.7, "n_valid": 6, "quality": 0.6499999999999999, "status": "ok"}
+{"glm": 0.7, "item_id": "bdca5c0794a67276fc7a9ee7ef0f87a881942ee73c6c2acb0c2f3d76a92f60af", "mistral": 0.5, "n_valid": 6, "quality": 0.6, "status": "ok"}
+{"glm": 0.5, "item_id": "c10c860eba50b6737dd4fac1be558d8439c98a6ae83d6b4bf6e00f9867dc2a7b", "mistral": 0.6, "n_valid": 6, "quality": 0.55, "status": "ok"}
+{"glm": 0.7, "item_id": "c1a826d37a62471eb060ff7a275ba9fa99bfd398f2124e543a68720ce5d2b88f", "mistral": 0.7, "n_valid": 6, "quality": 0.7, "status": "ok"}
+{"glm": 0.6, "item_id": "c33ddab3bb7cae0f70b89821eb43ffdbd04ff630945a323d8b15408eb39276ab", "mistral": 0.8, "n_valid": 6, "quality": 0.7, "status": "ok"}
+{"glm": 0.6, "item_id": "c3f86a968dd3d11f88946ecc41b0cc773195f3f423f174021e4f9eae0e73e44a", "mistral": 0.8, "n_valid": 6, "quality": 0.7, "status": "ok"}
+{"glm": 0.7, "item_id": "c5fe38b94ee6146d668ba7f4fbeeea4413162ae186fca3ff7c4df4958ffdffc2", "mistral": 0.7, "n_valid": 6, "quality": 0.7, "status": "ok"}
+{"glm": 0.5, "item_id": "c6a1b853c25e4a90ac061f6f1e1d030eb9ae95fae84e69925efe601ab797b88b", "mistral": 0.6, "n_valid": 6, "quality": 0.55, "status": "ok"}
+{"glm": 0.7, "item_id": "c7245956320f025b8c9f29a7060737d88c0eedf05ff2101ee2251497791cadc5", "mistral": 0.8, "n_valid": 6, "quality": 0.75, "status": "ok"}
+{"glm": 0.5, "item_id": "c7b647af86137e5bcebd4ae12a00f6c2bcaeeba2fe7ed0ab3c9bffdc7c234eef", "mistral": 0.7, "n_valid": 6, "quality": 0.6, "status": "ok"}
+{"glm": 0.6, "item_id": "c87e8f37bdf7358c6e78a0d713e8a03bdad14bd68ab135e5c37878fa52489891", "mistral": 0.8, "n_valid": 6, "quality": 0.7, "status": "ok"}
+{"glm": 0.6, "item_id": "c95ddb898d4bef49725492db079f27f004fdce31eb7ec255ffc907171a9e034e", "mistral": 0.7, "n_valid": 6, "quality": 0.6499999999999999, "status": "ok"}
+{"glm": 0.6, "item_id": "c97a04598d521e7451d79edbc3e5ec09ada8ab08a44d1eb46e3541cb9679a1c2", "mistral": 0.5, "n_valid": 6, "quality": 0.55, "status": "ok"}
+{"glm": 0.5, "item_id": "c9e1382e54ef8c879dac7bc0394d05a886cacd9e240a3c5e3388d098ab77fef8", "mistral": 0.7, "n_valid": 6, "quality": 0.6, "status": "ok"}
+{"glm": 0.6, "item_id": "ca0f75e8482af8a512fb04b865f244aeb152a7db1bc0a3c5aef2832e92bc6fb0", "mistral": 0.8, "n_valid": 6, "quality": 0.7, "status": "ok"}
+{"glm": 0.5, "item_id": "caf880876b8a2ed8a811e8b4f4b08eab7282436e03d901ecbeeadb93e7c38cd1", "mistral": 0.8, "n_valid": 6, "quality": 0.65, "status": "ok"}
+{"glm": 0.6, "item_id": "cbdd390f9514df709ebc077b55754b7f245001baafa12dc315fbdad93622e123", "mistral": 0.7, "n_valid": 6, "quality": 0.6499999999999999, "status": "ok"}
+{"glm": 0.7, "item_id": "cddc37da75045d967432b48ad467cd94fda8d214737b3b0d65c126a919f1aeb6", "mistral": 0.8, "n_valid": 6, "quality": 0.75, "status": "ok"}
+{"glm": 0.5, "item_id": "cecc554217198c0cab49b8ef882b9191ae44aa7c563b277fff56c2f183e141a3", "mistral": 0.7, "n_valid": 6, "quality": 0.6, "status": "ok"}
+{"glm": 0.5, "item_id": "cefbbcf2931679f61b0b028c9a8108bbd1c9d8e6687132dada4d95b7fc374485", "mistral": 0.7, "n_valid": 6, "quality": 0.6, "status": "ok"}
+{"glm": 0.4, "human": 0.45, "item_id": "cf90f04b059812d31a04ffce997587acf3611e0d0d7b9cf0e13e73b6983a18ee", "mistral": 0.5, "n_valid": 6, "quality": 0.45, "status": "ok"}
+{"glm": 0.6, "item_id": "d0b93c2a713c46fee2fb7a68a051774a266a885e165cccaca0d8cc945df71001", "mistral": 0.8, "n_valid": 6, "quality": 0.7, "status": "ok"}
+{"glm": 0.8, "item_id": "d0d024822ffdabf3da4c1ca22115eb0a8ceb474fe0d8d4f8cc750964a135532b", "mistral": 0.9, "n_valid": 6, "quality": 0.8500000000000001, "status": "ok"}
+{"glm": 0.6, "item_id": "d1028e2d1c0f618b68cb7d0872921feff2a26bc42615775b01bfdcf57ed360e0", "mistral": 0.8, "n_valid": 6, "quality": 0.7, "status": "ok"}
+{"glm": 0.7, "item_id": "d2bbdb9e1ea0fa82eed7ec9f53de61f5444775877bf2806e109523e5a5f93123", "mistral": 0.8, "n_valid": 6, "quality": 0.75, "status": "ok"}
+{"glm": 0.9, "item_id": "d4cbb8588150aa78f7f72ce191c328cd1c9e9ad1f6dcedb047ee3986bcd766a0", "mistral": 0.9, "n_valid": 6, "quality": 0.9, "status": "ok"}
+{"glm": 0.9, "item_id": "d6b84cf77e95ffd9c068b54159d52dc65a86f084256f7259b865f79c1512c4ae", "mistral": 0.9, "n_valid": 6, "quality": 0.9, "status": "ok"}
+{"glm": 0.7, "item_id": "d6cd2647909a183919cc60061d6f9a1f37386eb12e1152e3607046996d7a6ee3", "mistral": 0.8, "n_valid": 6, "quality": 0.75, "status": "ok"}
+{"glm": 0.8, "human": 0.7, "item_id": "d6f829c123497c4668a498f52cf880abdfcbb40d29b3a3c2762fe3ef3f42cdbb", "mistral": 0.8, "n_valid": 6, "quality": 0.8, "status": "ok"}
+{"glm": 0.6, "item_id": "d80b5ffe6da108ff86df8134b64d2d00eb59c3e4814fc8e49c618d5f48a5210d", "mistral": 0.7, "n_valid": 6, "quality": 0.6499999999999999, "status": "ok"}
+{"glm": 0.5, "item_id": "dadc1e9c65c56520209df61109548859eadad6e5bbe25e71853d4245ab2b4a2f", "mistral": 0.7, "n_valid": 6, "quality": 0.6, "status": "ok"}
+{"glm": 0.5, "item_id": "dcb4ec5ae4f457a29c53b63aa8ec96d728ff6546c462f37c071af580d76da761", "mistral": 0.8, "n_valid": 6, "quality": 0.65, "status": "ok"}
+{"glm": 0.3, "item_id": "dd24a97d16e07a003f078eb4888bb8d18599b0646ea904be424f8e3b26d88a7f", "mistral": 0.5, "n_valid": 6, "quality": 0.4, "status": "ok"}
+{"glm": 0.6, "item_id": "dd60fe51bb452a84bf10c6c80ebb2170c6bc4ebfd77e9a79def90f632b3124d3", "mistral": 0.8, "n_valid": 6, "quality": 0.7, "status": "ok"}
+{"glm": 0.5, "item_id": "de86adebc0ca989123271476d52cadd21260052cf1111bf0aec7691228bcadf3", "mistral": 0.7, "n_valid": 6, "quality": 0.6, "status": "ok"}
+{"glm": 0.4, "item_id": "df5f6eaf3d8e1aed17b676ce026b26a3cf969f266cdb2d5480a6646b919f898d", "mistral": 0.7, "n_valid": 6, "quality": 0.55, "status": "ok"}
+{"glm": 0.6, "item_id": "e16847535aaf12cdaa14f46e842c5cc33edf21bd657f76c71f986da764f8702d", "mistral": 0.7, "n_valid": 6, "quality": 0.6499999999999999, "status": "ok"}
+{"glm": 0.6, "item_id": "e2d36801342be77cc899a328bd9acc40d494b8f4d5c26bd56fef2009a4eabe7b", "mistral": 0.7, "n_valid": 6, "quality": 0.6499999999999999, "status": "ok"}
+{"glm": 0.5, "item_id": "e35f891f1b91cb1ae67959a78d9efaeb57fa6add04a18fd603239c75c61bd6a2", "mistral": 0.7, "n_valid": 6, "quality": 0.6, "status": "ok"}
+{"glm": 0.8, "item_id": "e3c3177aa073991158ba0d57be9bb2f5e88f3ee032e5ad0208ea0ce04ba2e9bb", "mistral": 0.8, "n_valid": 6, "quality": 0.8, "status": "ok"}
+{"glm": 0.7, "item_id": "e3fa6341b693d1d63fadec6ad16cbabfd1a11be9cdf7700f27f784f7f58b946b", "mistral": 0.7, "n_valid": 6, "quality": 0.7, "status": "ok"}
+{"glm": 0.6, "item_id": "e4c126bb1c9abaaae182eeec2e6b869595d51637d9c4d7042aa0dbd65527fff8", "mistral": 0.7, "n_valid": 6, "quality": 0.6499999999999999, "status": "ok"}
+{"glm": 0.7, "item_id": "e58f93d156b6bc1dfc6e2d22e2118639a2f2902b67168fb61d8a0700b6153f07", "mistral": 0.8, "n_valid": 6, "quality": 0.75, "status": "ok"}
+{"glm": 0.5, "item_id": "e652135bdce19f580bd72ba173416a734522d3b9d354c7a1b7908d50a548a6df", "mistral": 0.8, "n_valid": 6, "quality": 0.65, "status": "ok"}
+{"glm": 0.4, "item_id": "e97a958369da04be3407650308260e6ffa3009dfd4373521e4081687aafec09a", "mistral": 0.6, "n_valid": 6, "quality": 0.5, "status": "ok"}
+{"glm": 0.6, "item_id": "e9f4429369ce8e42d8c49036c48163ac9258cb9cce3f1a8ea59ff422d783c47b", "mistral": 0.8, "n_valid": 6, "quality": 0.7, "status": "ok"}
+{"glm": 0.7, "item_id": "ebe9d3d09c4a249799b4ceb7b820cfc9be5a32f6ed6370cc91887ec4164d420b", "mistral": 0.8, "n_valid": 6, "quality": 0.75, "status": "ok"}
+{"glm": 0.8, "item_id": "ecb457d14fedae17567bfe18a1a35196c9fa5368c7b84cfd8a0eb2dd7f214607", "mistral": 0.8, "n_valid": 6, "quality": 0.8, "status": "ok"}
+{"glm": 0.5, "item_id": "ed2093190e3b488724493d7a754066de8b51b90a6d03eeec07b8648a3ad39c9a", "mistral": 0.5, "n_valid": 6, "quality": 0.5, "status": "ok"}
+{"glm": 0.7, "item_id": "ee8cf7a605f5e6c6768723c1f9196df3ec6dc11dfea30656e6d3cce2205abab6", "mistral": 0.8, "n_valid": 6, "quality": 0.75, "status": "ok"}
+{"glm": 0.7, "item_id": "eed8b70d884a2668f7942020109d76686d52ddd77d4f079b5a7ae9ec3b1088d3", "mistral": 0.8, "n_valid": 6, "quality": 0.75, "status": "ok"}
+{"glm": 0.6, "item_id": "ef5a1e0140d942fc2bb663aebb07626125f3920b822a462bd14a10fe1e6bc1f2", "mistral": 0.8, "n_valid": 6, "quality": 0.7, "status": "ok"}
+{"glm": 0.0, "human": 0.0, "item_id": "efe0362cb16a8dd80cdff71063e417d08c85f45ba7c25ef3e46e2013abf07c7f", "mistral": 0.0, "n_valid": 6, "quality": 0.0, "status": "ok"}
+{"glm": 0.5, "item_id": "f0c76d5d1c403840534061485470f26c505ec2b854405ab9dc40796cee986db6", "mistral": 0.6, "n_valid": 6, "quality": 0.55, "status": "ok"}
+{"glm": 0.2, "human": 0.3, "item_id": "f21b81b9dbf4b495e8aeccbef4b3352040a5cce89b2fc04b3d37ce45ab2b891f", "mistral": 0.2, "n_valid": 6, "quality": 0.2, "status": "ok"}
+{"glm": 0.5, "item_id": "f304468cb9d9972fd89cfeeecc2e7518aa56048c06677b35f51b8a4ada1418fc", "mistral": 0.7, "n_valid": 6, "quality": 0.6, "status": "ok"}
+{"glm": 0.7, "item_id": "f4ee37fdae08d39f5443259e49c3348dfbf8f01ccc40b571f0d48fedbdd54a06", "mistral": 0.8, "n_valid": 6, "quality": 0.75, "status": "ok"}
+{"glm": 0.8, "item_id": "f6321ace1a99a5e9eca03f6e66836f9933f52cb5ae25cb3fa43b9e91f27117cd", "mistral": 0.8, "n_valid": 6, "quality": 0.8, "status": "ok"}
+{"glm": 0.6, "item_id": "f651e4823d6907407252cc08f02271abd08320460a5f734784f5b4a146dd0659", "mistral": 0.7, "n_valid": 6, "quality": 0.6499999999999999, "status": "ok"}
+{"glm": 0.0, "human": 0.0, "item_id": "f70c0493250258a9553de8f4a9a906b72d56f66a42203d76adaddd8f17003068", "mistral": 0.2, "n_valid": 6, "quality": 0.1, "status": "ok"}
+{"glm": 0.4, "item_id": "f7a1e2fa0ded06679b3be1da404800d1b647e9027642c4d94b6ee81529a5620e", "mistral": 0.6, "n_valid": 6, "quality": 0.5, "status": "ok"}
+{"glm": 0.7, "item_id": "f8c0256eb66e2b51d802e729a8a904f6409d9e0bee6ddaa04767da4bc9c5fedb", "mistral": 0.8, "n_valid": 6, "quality": 0.75, "status": "ok"}
+{"glm": 0.7, "item_id": "fa25795d7e2a2ae5a447ddd31de2aca522915e30c4770530674caa8e7e0e8d0e", "mistral": 0.8, "n_valid": 6, "quality": 0.75, "status": "ok"}
+{"glm": 0.6, "item_id": "fa7d147bf7d768ea7374a294d8f2d34ca0cdc3f5deec73f57c83bbc55a88c7d1", "mistral": 0.7, "n_valid": 6, "quality": 0.6499999999999999, "status": "ok"}
+{"glm": 0.4, "item_id": "fa9e9aad32c70fd44ee5f69d4dcc8f7b57de4379b5dc0d91f82ffa41cb4db951", "mistral": 0.7, "n_valid": 6, "quality": 0.55, "status": "ok"}
+{"glm": 0.5, "item_id": "fd037481b3e35091e0bd713ae82ca9350b55e53ff21d21200d68d16e8359d51a", "mistral": 0.6, "n_valid": 6, "quality": 0.55, "status": "ok"}
+{"glm": 0.6, "item_id": "fd09b58d4599841501cbae12ae818f210463bfc9656f0e65506b4f73d82a4c40", "mistral": 0.7, "n_valid": 6, "quality": 0.6499999999999999, "status": "ok"}
+{"glm": 0.4, "human": 0.55, "item_id": "fe70b53f0bec4c60c3b5928b9c30404e55acc54e3730036c6c9a708250e0fb67", "mistral": 0.8, "n_valid": 6, "quality": 0.6000000000000001, "status": "ok"}
+{"glm": 0.7, "item_id": "febf4006caa7b5bb122d75872e5b18bb656681d5720b509810a489f913b8ed8b", "mistral": 0.7, "n_valid": 6, "quality": 0.7, "status": "ok"}
+{"glm": 0.7, "human": 0.75, "item_id": "fefe2c5002aaa0538166034c0ae9378236805925fd4bb8cf86c9446ea031455c", "mistral": 0.8, "n_valid": 6, "quality": 0.75, "status": "ok"}
+{"glm": 0.4, "item_id": "ffa9d1c2f8bba0658104625263180d52c4dcd6cd3e9f0effa7a3fed8c0c98ed2", "mistral": 0.6, "n_valid": 6, "quality": 0.5, "status": "ok"}

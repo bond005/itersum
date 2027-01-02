@@ -1,0 +1,649 @@
+{
+  "mapping": {
+    "h1-0001": {
+      "item_id": "014c3018c96af81d4770269a2766601df006fa004d0e4a377d2d85c5e8544743",
+      "order": "RC",
+      "reader": "h1",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h1-0002": {
+      "item_id": "014c3018c96af81d4770269a2766601df006fa004d0e4a377d2d85c5e8544743",
+      "order": "RC",
+      "reader": "h1",
+      "repeat": true,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h1-0003": {
+      "item_id": "09fe7ea4656c4298f2f066815256602193c5daa14416914d44af03afbf538027",
+      "order": "RC",
+      "reader": "h1",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h1-0004": {
+      "item_id": "11043a8afc0646e52948d2d835ac0f0031ae6f04d32aa27432cbfbb9debcf46e",
+      "order": "CR",
+      "reader": "h1",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h1-0005": {
+      "item_id": "131eacc362ddd04af186d1500fba7b9df4990a2be9222b6d3d081b7a6dd94044",
+      "order": "CR",
+      "reader": "h1",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h1-0006": {
+      "item_id": "1338ffd2756fdc56d938ac8dcf359838cb5f62f659477926782e746bd7c9ec1b",
+      "order": "RC",
+      "reader": "h1",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h1-0007": {
+      "item_id": "1c6679b58744d2a96b71e53a57e9da8b0e62c9a1cd575912387d5722c6dce72f",
+      "order": "CR",
+      "reader": "h1",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h1-0008": {
+      "item_id": "1d034cdade0f73c3e6888f1c8f714c95c7b3cee583f454d053e99df2ec4f3ba7",
+      "order": "RC",
+      "reader": "h1",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h1-0009": {
+      "item_id": "1fa362a376266a057e68d0dd84d286715459672d56d6574d8479c69d5fcf89da",
+      "order": "CR",
+      "reader": "h1",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h1-0010": {
+      "item_id": "2b309aba4adf9c9cd103b3a2dbfeccce99819d47c72330dc647538b52ca1cb39",
+      "order": "CR",
+      "reader": "h1",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h1-0011": {
+      "item_id": "30bc9de12987da55f7ea25ea7419736e78eb13a7489c1c4b314f81332033d9ad",
+      "order": "RC",
+      "reader": "h1",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h1-0012": {
+      "item_id": "328ccf1c8d320d8d381a535815a6e0ec96ecacbf6327c9243fc59e97e7caa80c",
+      "order": "CR",
+      "reader": "h1",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h1-0013": {
+      "item_id": "328ccf1c8d320d8d381a535815a6e0ec96ecacbf6327c9243fc59e97e7caa80c",
+      "order": "CR",
+      "reader": "h1",
+      "repeat": true,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h1-0014": {
+      "item_id": "351476eb412e112f5a4e15d97b072ed946605da39ca5c95538b6cb8d185422e8",
+      "order": "CR",
+      "reader": "h1",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h1-0015": {
+      "item_id": "37663473ddf1b7bfa4e6bd40eb6514938b3dc0b6a50d57b0960f34d69182c381",
+      "order": "CR",
+      "reader": "h1",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h1-0016": {
+      "item_id": "47d8052cd0b636cebfc23192050404ab15854ff53b51311cd816c32d3ecd8cbf",
+      "order": "RC",
+      "reader": "h1",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h1-0017": {
+      "item_id": "521a71f06f12d5ed4edb09f4c88c76495520269fd28469b8051c3673ba24ecee",
+      "order": "RC",
+      "reader": "h1",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h1-0018": {
+      "item_id": "698a0583e2e8b185959cabca9bf1337130d715c8fb91044c191f5e8f6f19f898",
+      "order": "RC",
+      "reader": "h1",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h1-0019": {
+      "item_id": "72b776bb8c0944fa8c15fdeca1d12dcbd5e6bb2eb0bd5fcb872653526466d1ca",
+      "order": "CR",
+      "reader": "h1",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h1-0020": {
+      "item_id": "781a359c40c8aac1611abb7f81a70b5e758ad208768868bfd65c7ee529f4fd9e",
+      "order": "CR",
+      "reader": "h1",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h1-0021": {
+      "item_id": "79916cd9ef4cd56dc7ec8d30f47dfcd9334444f5d0acc756fa999738f99ef641",
+      "order": "RC",
+      "reader": "h1",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h1-0022": {
+      "item_id": "7b0d9f83a453d1802d92dd2707ab3010c4fddde0f0731e3d808f9380655e3286",
+      "order": "RC",
+      "reader": "h1",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h1-0023": {
+      "item_id": "878ecc85611ddb497ce4e5fde67afc4618545f74dedb166c4884c8aad4e55559",
+      "order": "CR",
+      "reader": "h1",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h1-0024": {
+      "item_id": "878ecc85611ddb497ce4e5fde67afc4618545f74dedb166c4884c8aad4e55559",
+      "order": "CR",
+      "reader": "h1",
+      "repeat": true,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h1-0025": {
+      "item_id": "8f4e1996534909789013109f2bfac55883e8e52c20ef0be9b8a35e02fcb5c54f",
+      "order": "RC",
+      "reader": "h1",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h1-0026": {
+      "item_id": "8f93e8c9f13be6ed78420dc9082f03c5ab08dd3c5ce2a20289e624b3fe4143fa",
+      "order": "RC",
+      "reader": "h1",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h1-0027": {
+      "item_id": "92dc316bdbc2b8862442839722de08df9b76302e7c633441e69756e0eb4177de",
+      "order": "CR",
+      "reader": "h1",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h1-0028": {
+      "item_id": "9c2ee891a943c13feb1615bd6f45158dd5da1bd8160dd7ef6198a06c33da9cf9",
+      "order": "CR",
+      "reader": "h1",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h1-0029": {
+      "item_id": "9c3f50ed79f97f1585ce00beb53ca02def50d6500bbac031b5fa1c738d3b1b40",
+      "order": "RC",
+      "reader": "h1",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h1-0030": {
+      "item_id": "a0e086bae45b063778c2d6e4ea3199ad40ec93b7b5945d9f990e20838a65eb5a",
+      "order": "RC",
+      "reader": "h1",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h1-0031": {
+      "item_id": "b2e86b72c191c5ac0c3eee165aa761ce4026578fd5878d1d0ced2b77c6c0b42c",
+      "order": "RC",
+      "reader": "h1",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h1-0032": {
+      "item_id": "ba71a026641ade046d657fb6846f7ebd45ffd7080feb7058165993bf076e1fbe",
+      "order": "CR",
+      "reader": "h1",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h1-0033": {
+      "item_id": "cf90f04b059812d31a04ffce997587acf3611e0d0d7b9cf0e13e73b6983a18ee",
+      "order": "CR",
+      "reader": "h1",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h1-0034": {
+      "item_id": "d6f829c123497c4668a498f52cf880abdfcbb40d29b3a3c2762fe3ef3f42cdbb",
+      "order": "RC",
+      "reader": "h1",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h1-0035": {
+      "item_id": "d6f829c123497c4668a498f52cf880abdfcbb40d29b3a3c2762fe3ef3f42cdbb",
+      "order": "RC",
+      "reader": "h1",
+      "repeat": true,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h1-0036": {
+      "item_id": "efe0362cb16a8dd80cdff71063e417d08c85f45ba7c25ef3e46e2013abf07c7f",
+      "order": "RC",
+      "reader": "h1",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h1-0037": {
+      "item_id": "f21b81b9dbf4b495e8aeccbef4b3352040a5cce89b2fc04b3d37ce45ab2b891f",
+      "order": "RC",
+      "reader": "h1",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h1-0038": {
+      "item_id": "f70c0493250258a9553de8f4a9a906b72d56f66a42203d76adaddd8f17003068",
+      "order": "RC",
+      "reader": "h1",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h1-0039": {
+      "item_id": "fe70b53f0bec4c60c3b5928b9c30404e55acc54e3730036c6c9a708250e0fb67",
+      "order": "RC",
+      "reader": "h1",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h1-0040": {
+      "item_id": "fefe2c5002aaa0538166034c0ae9378236805925fd4bb8cf86c9446ea031455c",
+      "order": "CR",
+      "reader": "h1",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h2-0001": {
+      "item_id": "014c3018c96af81d4770269a2766601df006fa004d0e4a377d2d85c5e8544743",
+      "order": "RC",
+      "reader": "h2",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h2-0002": {
+      "item_id": "014c3018c96af81d4770269a2766601df006fa004d0e4a377d2d85c5e8544743",
+      "order": "CR",
+      "reader": "h2",
+      "repeat": true,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h2-0003": {
+      "item_id": "09fe7ea4656c4298f2f066815256602193c5daa14416914d44af03afbf538027",
+      "order": "RC",
+      "reader": "h2",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h2-0004": {
+      "item_id": "11043a8afc0646e52948d2d835ac0f0031ae6f04d32aa27432cbfbb9debcf46e",
+      "order": "RC",
+      "reader": "h2",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h2-0005": {
+      "item_id": "131eacc362ddd04af186d1500fba7b9df4990a2be9222b6d3d081b7a6dd94044",
+      "order": "RC",
+      "reader": "h2",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h2-0006": {
+      "item_id": "1338ffd2756fdc56d938ac8dcf359838cb5f62f659477926782e746bd7c9ec1b",
+      "order": "RC",
+      "reader": "h2",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h2-0007": {
+      "item_id": "1c6679b58744d2a96b71e53a57e9da8b0e62c9a1cd575912387d5722c6dce72f",
+      "order": "RC",
+      "reader": "h2",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h2-0008": {
+      "item_id": "1d034cdade0f73c3e6888f1c8f714c95c7b3cee583f454d053e99df2ec4f3ba7",
+      "order": "RC",
+      "reader": "h2",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h2-0009": {
+      "item_id": "1fa362a376266a057e68d0dd84d286715459672d56d6574d8479c69d5fcf89da",
+      "order": "RC",
+      "reader": "h2",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h2-0010": {
+      "item_id": "2b309aba4adf9c9cd103b3a2dbfeccce99819d47c72330dc647538b52ca1cb39",
+      "order": "RC",
+      "reader": "h2",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h2-0011": {
+      "item_id": "30bc9de12987da55f7ea25ea7419736e78eb13a7489c1c4b314f81332033d9ad",
+      "order": "CR",
+      "reader": "h2",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h2-0012": {
+      "item_id": "328ccf1c8d320d8d381a535815a6e0ec96ecacbf6327c9243fc59e97e7caa80c",
+      "order": "CR",
+      "reader": "h2",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h2-0013": {
+      "item_id": "328ccf1c8d320d8d381a535815a6e0ec96ecacbf6327c9243fc59e97e7caa80c",
+      "order": "CR",
+      "reader": "h2",
+      "repeat": true,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h2-0014": {
+      "item_id": "351476eb412e112f5a4e15d97b072ed946605da39ca5c95538b6cb8d185422e8",
+      "order": "RC",
+      "reader": "h2",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h2-0015": {
+      "item_id": "37663473ddf1b7bfa4e6bd40eb6514938b3dc0b6a50d57b0960f34d69182c381",
+      "order": "RC",
+      "reader": "h2",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h2-0016": {
+      "item_id": "47d8052cd0b636cebfc23192050404ab15854ff53b51311cd816c32d3ecd8cbf",
+      "order": "RC",
+      "reader": "h2",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h2-0017": {
+      "item_id": "521a71f06f12d5ed4edb09f4c88c76495520269fd28469b8051c3673ba24ecee",
+      "order": "RC",
+      "reader": "h2",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h2-0018": {
+      "item_id": "698a0583e2e8b185959cabca9bf1337130d715c8fb91044c191f5e8f6f19f898",
+      "order": "RC",
+      "reader": "h2",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h2-0019": {
+      "item_id": "72b776bb8c0944fa8c15fdeca1d12dcbd5e6bb2eb0bd5fcb872653526466d1ca",
+      "order": "CR",
+      "reader": "h2",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h2-0020": {
+      "item_id": "781a359c40c8aac1611abb7f81a70b5e758ad208768868bfd65c7ee529f4fd9e",
+      "order": "RC",
+      "reader": "h2",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h2-0021": {
+      "item_id": "79916cd9ef4cd56dc7ec8d30f47dfcd9334444f5d0acc756fa999738f99ef641",
+      "order": "RC",
+      "reader": "h2",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h2-0022": {
+      "item_id": "7b0d9f83a453d1802d92dd2707ab3010c4fddde0f0731e3d808f9380655e3286",
+      "order": "CR",
+      "reader": "h2",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h2-0023": {
+      "item_id": "878ecc85611ddb497ce4e5fde67afc4618545f74dedb166c4884c8aad4e55559",
+      "order": "CR",
+      "reader": "h2",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h2-0024": {
+      "item_id": "878ecc85611ddb497ce4e5fde67afc4618545f74dedb166c4884c8aad4e55559",
+      "order": "RC",
+      "reader": "h2",
+      "repeat": true,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h2-0025": {
+      "item_id": "8f4e1996534909789013109f2bfac55883e8e52c20ef0be9b8a35e02fcb5c54f",
+      "order": "RC",
+      "reader": "h2",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h2-0026": {
+      "item_id": "8f93e8c9f13be6ed78420dc9082f03c5ab08dd3c5ce2a20289e624b3fe4143fa",
+      "order": "RC",
+      "reader": "h2",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h2-0027": {
+      "item_id": "92dc316bdbc2b8862442839722de08df9b76302e7c633441e69756e0eb4177de",
+      "order": "CR",
+      "reader": "h2",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h2-0028": {
+      "item_id": "9c2ee891a943c13feb1615bd6f45158dd5da1bd8160dd7ef6198a06c33da9cf9",
+      "order": "RC",
+      "reader": "h2",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h2-0029": {
+      "item_id": "9c3f50ed79f97f1585ce00beb53ca02def50d6500bbac031b5fa1c738d3b1b40",
+      "order": "CR",
+      "reader": "h2",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h2-0030": {
+      "item_id": "a0e086bae45b063778c2d6e4ea3199ad40ec93b7b5945d9f990e20838a65eb5a",
+      "order": "RC",
+      "reader": "h2",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h2-0031": {
+      "item_id": "b2e86b72c191c5ac0c3eee165aa761ce4026578fd5878d1d0ced2b77c6c0b42c",
+      "order": "RC",
+      "reader": "h2",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h2-0032": {
+      "item_id": "ba71a026641ade046d657fb6846f7ebd45ffd7080feb7058165993bf076e1fbe",
+      "order": "RC",
+      "reader": "h2",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h2-0033": {
+      "item_id": "cf90f04b059812d31a04ffce997587acf3611e0d0d7b9cf0e13e73b6983a18ee",
+      "order": "RC",
+      "reader": "h2",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h2-0034": {
+      "item_id": "d6f829c123497c4668a498f52cf880abdfcbb40d29b3a3c2762fe3ef3f42cdbb",
+      "order": "RC",
+      "reader": "h2",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h2-0035": {
+      "item_id": "d6f829c123497c4668a498f52cf880abdfcbb40d29b3a3c2762fe3ef3f42cdbb",
+      "order": "CR",
+      "reader": "h2",
+      "repeat": true,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h2-0036": {
+      "item_id": "efe0362cb16a8dd80cdff71063e417d08c85f45ba7c25ef3e46e2013abf07c7f",
+      "order": "RC",
+      "reader": "h2",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h2-0037": {
+      "item_id": "f21b81b9dbf4b495e8aeccbef4b3352040a5cce89b2fc04b3d37ce45ab2b891f",
+      "order": "RC",
+      "reader": "h2",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h2-0038": {
+      "item_id": "f70c0493250258a9553de8f4a9a906b72d56f66a42203d76adaddd8f17003068",
+      "order": "CR",
+      "reader": "h2",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h2-0039": {
+      "item_id": "fe70b53f0bec4c60c3b5928b9c30404e55acc54e3730036c6c9a708250e0fb67",
+      "order": "CR",
+      "reader": "h2",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    },
+    "h2-0040": {
+      "item_id": "fefe2c5002aaa0538166034c0ae9378236805925fd4bb8cf86c9446ea031455c",
+      "order": "RC",
+      "reader": "h2",
+      "repeat": false,
+      "track": "ab",
+      "variant": "core"
+    }
+  },
+  "readers": [
+    "h1",
+    "h2"
+  ],
+  "seed": 42
+}

@@ -1,0 +1,401 @@
+{"kind": "start", "mode": "offline", "resume": true, "run_id": "pilot", "stage": "sources", "utc": "2027-01-01T16:12:02.611525+00:00"}
+{"kind": "start", "run_id": "pilot", "stage": "sources", "utc": "2027-01-01T16:12:02.611893+00:00"}
+{"kind": "exit", "rows_excluded": 0, "rows_failed": 0, "rows_in": 383, "rows_ok": 383, "rows_pending": 0, "run_id": "pilot", "stage": "sources", "utc": "2027-01-01T16:12:02.640969+00:00"}
+{"kind": "start", "mode": "offline", "resume": true, "run_id": "pilot", "stage": "split", "utc": "2027-01-01T16:12:05.886263+00:00"}
+{"kind": "start", "run_id": "pilot", "stage": "split", "utc": "2027-01-01T16:12:05.886739+00:00"}
+{"kind": "start", "mode": "offline", "resume": true, "run_id": "pilot", "stage": "split", "utc": "2027-01-01T16:12:53.520516+00:00"}
+{"kind": "start", "run_id": "pilot", "stage": "split", "utc": "2027-01-01T16:12:53.520977+00:00"}
+{"development": 0, "groups": 379, "kind": "exit", "pilot": 379, "reserved": 0, "run_id": "pilot", "stage": "split", "test": 0, "utc": "2027-01-01T16:12:57.909192+00:00", "validation": 0}
+{"kind": "start", "mode": "live", "resume": false, "run_id": "pilot", "stage": "generate", "utc": "2027-01-01T16:38:18.242352+00:00"}
+{"kind": "start", "run_id": "pilot", "stage": "generate", "utc": "2027-01-01T16:38:18.247377+00:00"}
+{"item_id": "ab530cb931511718ef3dfd1c2954adf8205dc7281bf81163cd18b228a2ead234:gemma4", "kind": "item", "run_id": "pilot", "stage": "generate", "status": "ok", "utc": "2027-01-01T16:38:30.683903+00:00"}
+{"item_id": "ab530cb931511718ef3dfd1c2954adf8205dc7281bf81163cd18b228a2ead234:meno", "kind": "item", "run_id": "pilot", "stage": "generate", "status": "ok", "utc": "2027-01-01T16:38:35.106506+00:00"}
+{"item_id": "ab530cb931511718ef3dfd1c2954adf8205dc7281bf81163cd18b228a2ead234:qwen38", "kind": "item", "run_id": "pilot", "stage": "generate", "status": "ok", "utc": "2027-01-01T16:38:37.525590+00:00"}
+{"item_id": "188b7f8da2be149bc24207fbd51ececeeed663db2f0bb3d5b3704dced65f3c5f:gemma4", "kind": "item", "run_id": "pilot", "stage": "generate", "status": "ok", "utc": "2027-01-01T16:38:44.055063+00:00"}
+{"item_id": "188b7f8da2be149bc24207fbd51ececeeed663db2f0bb3d5b3704dced65f3c5f:meno", "kind": "item", "run_id": "pilot", "stage": "generate", "status": "ok", "utc": "2027-01-01T16:38:48.626598+00:00"}
+{"item_id": "188b7f8da2be149bc24207fbd51ececeeed663db2f0bb3d5b3704dced65f3c5f:qwen38", "kind": "item", "run_id": "pilot", "stage": "generate", "status": "ok", "utc": "2027-01-01T16:38:50.139354+00:00"}
+{"item_id": "c72cd66fe5416af5f07418bf38f484c2b9d2c59ecccc0f3cfed4db276691d339:gemma4", "kind": "item", "run_id": "pilot", "stage": "generate", "status": "ok", "utc": "2027-01-01T16:38:55.897463+00:00"}
+{"item_id": "c72cd66fe5416af5f07418bf38f484c2b9d2c59ecccc0f3cfed4db276691d339:meno", "kind": "item", "run_id": "pilot", "stage": "generate", "status": "ok", "utc": "2027-01-01T16:38:59.818065+00:00"}
+{"item_id": "c72cd66fe5416af5f07418bf38f484c2b9d2c59ecccc0f3cfed4db276691d339:qwen38", "kind": "item", "run_id": "pilot", "stage": "generate", "status": "ok", "utc": "2027-01-01T16:39:04.956719+00:00"}
+{"item_id": "c7ebc99c5641fcc30095fd792e78ba54fcd3a2ba256b994e9e483f0ccbd0b325:gemma4", "kind": "item", "run_id": "pilot", "stage": "generate", "status": "ok", "utc": "2027-01-01T16:39:10.462671+00:00"}
+{"item_id": "c7ebc99c5641fcc30095fd792e78ba54fcd3a2ba256b994e9e483f0ccbd0b325:meno", "kind": "item", "run_id": "pilot", "stage": "generate", "status": "ok", "utc": "2027-01-01T16:39:13.276667+00:00"}
+{"item_id": "c7ebc99c5641fcc30095fd792e78ba54fcd3a2ba256b994e9e483f0ccbd0b325:qwen38", "kind": "item", "run_id": "pilot", "stage": "generate", "status": "ok", "utc": "2027-01-01T16:39:14.494097+00:00"}
+{"item_id": "3e4de2d5b72c1f9f08ce6d3805b7b5b2503aeecd516dd622cddbb84dd45359be:gemma4", "kind": "item", "run_id": "pilot", "stage": "generate", "status": "ok", "utc": "2027-01-01T16:39:15.840183+00:00"}
+{"item_id": "3e4de2d5b72c1f9f08ce6d3805b7b5b2503aeecd516dd622cddbb84dd45359be:meno", "kind": "item", "run_id": "pilot", "stage": "generate", "status": "ok", "utc": "2027-01-01T16:39:17.541208+00:00"}
+{"item_id": "3e4de2d5b72c1f9f08ce6d3805b7b5b2503aeecd516dd622cddbb84dd45359be:qwen38", "kind": "item", "run_id": "pilot", "stage": "generate", "status": "ok", "utc": "2027-01-01T16:39:18.806667+00:00"}
+{"item_id": "223494db45a51e5838e01aa3c5eefaed07baa60ed502182b5a803030536888d8:gemma4", "kind": "item", "run_id": "pilot", "stage": "generate", "status": "ok", "utc": "2027-01-01T16:39:50.759324+00:00"}
+{"item_id": "223494db45a51e5838e01aa3c5eefaed07baa60ed502182b5a803030536888d8:meno", "kind": "item", "run_id": "pilot", "stage": "generate", "status": "ok", "utc": "2027-01-01T16:39:54.508026+00:00"}
+{"item_id": "223494db45a51e5838e01aa3c5eefaed07baa60ed502182b5a803030536888d8:qwen38", "kind": "item", "run_id": "pilot", "stage": "generate", "status": "ok", "utc": "2027-01-01T16:39:56.437737+00:00"}
+{"item_id": "29868e8b50cb90ee28ac728c6991492bb3a74985382861d347f558b788cd4580:gemma4", "kind": "item", "run_id": "pilot", "stage": "generate", "status": "ok", "utc": "2027-01-01T16:40:06.677714+00:00"}
+{"item_id": "29868e8b50cb90ee28ac728c6991492bb3a74985382861d347f558b788cd4580:meno", "kind": "item", "run_id": "pilot", "stage": "generate", "status": "ok", "utc": "2027-01-01T16:40:10.026030+00:00"}
+{"item_id": "29868e8b50cb90ee28ac728c6991492bb3a74985382861d347f558b788cd4580:qwen38", "kind": "item", "run_id": "pilot", "stage": "generate", "status": "ok", "utc": "2027-01-01T16:40:10.387218+00:00"}
+{"item_id": "4f2b7e541e12e7cd22715be07a1be4f99b41a000899da2186f89d43a65c5ce6e:gemma4", "kind": "item", "run_id": "pilot", "stage": "generate", "status": "ok", "utc": "2027-01-01T16:40:33.617444+00:00"}
+{"item_id": "4f2b7e541e12e7cd22715be07a1be4f99b41a000899da2186f89d43a65c5ce6e:meno", "kind": "item", "run_id": "pilot", "stage": "generate", "status": "ok", "utc": "2027-01-01T16:40:39.083142+00:00"}
+{"item_id": "4f2b7e541e12e7cd22715be07a1be4f99b41a000899da2186f89d43a65c5ce6e:qwen38", "kind": "item", "run_id": "pilot", "stage": "generate", "status": "ok", "utc": "2027-01-01T16:40:39.584064+00:00"}
+{"item_id": "9f2b1a7d12146dfbf9e4aa513357e70879556783092f3771c817b4939bdfdddc:gemma4", "kind": "item", "run_id": "pilot", "stage": "generate", "status": "ok", "utc": "2027-01-01T16:40:48.242272+00:00"}
+{"item_id": "9f2b1a7d12146dfbf9e4aa513357e70879556783092f3771c817b4939bdfdddc:meno", "kind": "item", "run_id": "pilot", "stage": "generate", "status": "ok", "utc": "2027-01-01T16:40:49.396062+00:00"}
+{"item_id": "9f2b1a7d12146dfbf9e4aa513357e70879556783092f3771c817b4939bdfdddc:qwen38", "kind": "item", "run_id": "pilot", "stage": "generate", "status": "ok", "utc": "2027-01-01T16:40:51.366429+00:00"}
+{"item_id": "2ffd0ecefe102b1923dcbcaa0981e8155980cb08fa5b113a24aff1c76cb64b82:gemma4", "kind": "item", "run_id": "pilot", "stage": "generate", "status": "ok", "utc": "2027-01-01T16:40:56.022579+00:00"}
+{"item_id": "2ffd0ecefe102b1923dcbcaa0981e8155980cb08fa5b113a24aff1c76cb64b82:meno", "kind": "item", "run_id": "pilot", "stage": "generate", "status": "ok", "utc": "2027-01-01T16:40:59.070633+00:00"}
+{"item_id": "2ffd0ecefe102b1923dcbcaa0981e8155980cb08fa5b113a24aff1c76cb64b82:qwen38", "kind": "item", "run_id": "pilot", "stage": "generate", "status": "ok", "utc": "2027-01-01T16:40:59.815781+00:00"}
+{"item_id": "6f551da165b8664944db4304fda35ebcc6a88cbb012d85681312d7ebdc948685:gemma4", "kind": "item", "run_id": "pilot", "stage": "generate", "status": "ok", "utc": "2027-01-01T16:41:08.045546+00:00"}
+{"item_id": "6f551da165b8664944db4304fda35ebcc6a88cbb012d85681312d7ebdc948685:meno", "kind": "item", "run_id": "pilot", "stage": "generate", "status": "ok", "utc": "2027-01-01T16:41:09.402524+00:00"}
+{"item_id": "6f551da165b8664944db4304fda35ebcc6a88cbb012d85681312d7ebdc948685:qwen38", "kind": "item", "run_id": "pilot", "stage": "generate", "status": "ok", "utc": "2027-01-01T16:41:10.855541+00:00"}
+{"item_id": "7b28f31de4dc897b804edb472419fb57bf78d9adb380b14e4fa78d5c116d844e:gemma4", "kind": "item", "run_id": "pilot", "stage": "generate", "status": "ok", "utc": "2027-01-01T16:41:17.376068+00:00"}
+{"item_id": "7b28f31de4dc897b804edb472419fb57bf78d9adb380b14e4fa78d5c116d844e:meno", "kind": "item", "run_id": "pilot", "stage": "generate", "status": "ok", "utc": "2027-01-01T16:41:18.028843+00:00"}
+{"item_id": "7b28f31de4dc897b804edb472419fb57bf78d9adb380b14e4fa78d5c116d844e:qwen38", "kind": "item", "run_id": "pilot", "stage": "generate", "status": "ok", "utc": "2027-01-01T16:41:18.886932+00:00"}
+{"kind": "exit", "rows_excluded": 0, "rows_failed": 0, "rows_in": 36, "rows_ok": 36, "rows_pending": 0, "run_id": "pilot", "stage": "generate", "utc": "2027-01-01T16:41:18.888513+00:00"}
+{"kind": "start", "mode": "live", "resume": true, "run_id": "pilot", "stage": "review", "utc": "2027-01-01T16:44:42.771073+00:00"}
+{"kind": "start", "run_id": "pilot", "stage": "review", "utc": "2027-01-01T16:44:42.782838+00:00"}
+{"kind": "start", "mode": "live", "resume": true, "run_id": "pilot", "stage": "review", "utc": "2027-01-01T16:45:04.144845+00:00"}
+{"kind": "start", "run_id": "pilot", "stage": "review", "utc": "2027-01-01T16:45:04.153414+00:00"}
+{"kind": "exit", "rows_excluded": 0, "rows_failed": 0, "rows_in": 36, "rows_ok": 36, "rows_pending": 0, "run_id": "pilot", "stage": "review", "utc": "2027-01-01T16:51:22.950361+00:00"}
+{"kind": "start", "mode": "offline", "resume": true, "run_id": "pilot", "stage": "aggregate", "utc": "2027-01-01T16:51:37.859302+00:00"}
+{"kind": "start", "run_id": "pilot", "stage": "aggregate", "utc": "2027-01-01T16:51:37.860130+00:00"}
+{"kind": "start", "mode": "live", "resume": true, "run_id": "pilot", "stage": "review", "utc": "2027-01-01T16:52:28.247634+00:00"}
+{"kind": "start", "run_id": "pilot", "stage": "review", "utc": "2027-01-01T16:52:28.253307+00:00"}
+{"kind": "exit", "rows_excluded": 0, "rows_failed": 0, "rows_in": 36, "rows_ok": 36, "rows_pending": 0, "run_id": "pilot", "stage": "review", "utc": "2027-01-01T16:57:56.796722+00:00"}
+{"kind": "start", "mode": "offline", "resume": true, "run_id": "pilot", "stage": "aggregate", "utc": "2027-01-01T16:58:01.886262+00:00"}
+{"kind": "start", "run_id": "pilot", "stage": "aggregate", "utc": "2027-01-01T16:58:01.887107+00:00"}
+{"kind": "exit", "rows_excluded": 0, "rows_failed": 0, "rows_in": 36, "rows_ok": 36, "rows_pending": 0, "run_id": "pilot", "stage": "aggregate", "utc": "2027-01-01T16:58:01.890119+00:00"}
+{"kind": "start", "mode": "offline", "resume": true, "run_id": "pilot", "stage": "aggregate", "utc": "2027-01-01T18:33:50.530229+00:00"}
+{"kind": "start", "run_id": "pilot", "stage": "aggregate", "utc": "2027-01-01T18:33:50.531104+00:00"}
+{"kind": "exit", "rows_excluded": 0, "rows_failed": 0, "rows_in": 36, "rows_ok": 36, "rows_pending": 0, "run_id": "pilot", "stage": "aggregate", "utc": "2027-01-01T18:33:50.535207+00:00"}
+{"kind": "start", "mode": "offline", "resume": true, "run_id": "pilot", "stage": "sources", "utc": "2027-01-02T05:57:59.255606+00:00"}
+{"kind": "start", "run_id": "pilot", "stage": "sources", "utc": "2027-01-02T05:57:59.256490+00:00"}
+{"kind": "exit", "rows_excluded": 0, "rows_failed": 0, "rows_in": 583, "rows_ok": 583, "rows_pending": 0, "run_id": "pilot", "stage": "sources", "utc": "2027-01-02T05:57:59.426242+00:00"}
+{"kind": "start", "mode": "offline", "resume": true, "run_id": "pilot", "stage": "split", "utc": "2027-01-02T05:58:06.581234+00:00"}
+{"kind": "start", "run_id": "pilot", "stage": "split", "utc": "2027-01-02T05:58:06.582198+00:00"}
+{"development": 0, "groups": 479, "kind": "exit", "pilot": 479, "reserved": 0, "run_id": "pilot", "stage": "split", "test": 0, "utc": "2027-01-02T05:58:23.612165+00:00", "validation": 0}
+{"kind": "start", "mode": "live", "resume": false, "run_id": "pilot", "stage": "trial", "utc": "2027-01-02T07:02:23.821003+00:00"}
+{"kind": "start", "run_id": "pilot", "stage": "trial", "utc": "2027-01-02T07:02:23.836302+00:00"}
+{"kind": "finish", "recommendation": null, "run_id": "pilot", "stage": "trial", "utc": "2027-01-02T07:02:23.893340+00:00"}
+{"kind": "start", "mode": "live", "resume": false, "run_id": "pilot", "stage": "trial", "utc": "2027-01-02T07:06:27.670262+00:00"}
+{"kind": "start", "run_id": "pilot", "stage": "trial", "utc": "2027-01-02T07:06:27.675902+00:00"}
+{"kind": "start", "run_id": "pilot", "stage": "translate", "utc": "2027-01-02T07:06:27.676828+00:00"}
+{"kind": "start", "mode": "live", "resume": false, "run_id": "pilot", "stage": "trial", "utc": "2027-01-02T07:10:35.142024+00:00"}
+{"kind": "start", "run_id": "pilot", "stage": "trial", "utc": "2027-01-02T07:10:35.149668+00:00"}
+{"kind": "start", "run_id": "pilot", "stage": "translate", "utc": "2027-01-02T07:10:35.150529+00:00"}
+{"item_id": "ee3a5c2fa49f6ff1b99468ffcb055991d050fd820d6497111fecdf4f9c574e7b:inkling2", "kind": "failed", "reason": "failed", "run_id": "pilot", "stage": "translate", "utc": "2027-01-02T07:11:44.961611+00:00"}
+{"kind": "start", "mode": "live", "resume": false, "run_id": "pilot", "stage": "trial", "utc": "2027-01-02T07:27:31.940307+00:00"}
+{"kind": "start", "run_id": "pilot", "stage": "trial", "utc": "2027-01-02T07:27:31.946417+00:00"}
+{"kind": "start", "run_id": "pilot", "stage": "translate", "utc": "2027-01-02T07:27:31.947421+00:00"}
+{"item_id": "ee3a5c2fa49f6ff1b99468ffcb055991d050fd820d6497111fecdf4f9c574e7b:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T07:29:57.430287+00:00"}
+{"kind": "start", "mode": "live", "resume": false, "run_id": "pilot", "stage": "trial", "utc": "2027-01-02T07:42:16.811004+00:00"}
+{"kind": "start", "run_id": "pilot", "stage": "trial", "utc": "2027-01-02T07:42:16.817548+00:00"}
+{"kind": "start", "run_id": "pilot", "stage": "translate", "utc": "2027-01-02T07:42:16.818863+00:00"}
+{"item_id": "ee3a5c2fa49f6ff1b99468ffcb055991d050fd820d6497111fecdf4f9c574e7b:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T07:44:07.166699+00:00"}
+{"item_id": "ee3a5c2fa49f6ff1b99468ffcb055991d050fd820d6497111fecdf4f9c574e7b:qwen3827", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T07:54:09.122473+00:00"}
+{"item_id": "d40080bc88b54af115815490af57378ac9ee589f5af95e49b97932800a8a1e16:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T07:55:06.136488+00:00"}
+{"kind": "start", "mode": "live", "resume": false, "run_id": "pilot", "stage": "trial", "utc": "2027-01-02T07:58:17.380293+00:00"}
+{"kind": "start", "run_id": "pilot", "stage": "trial", "utc": "2027-01-02T07:58:17.386473+00:00"}
+{"kind": "start", "run_id": "pilot", "stage": "translate", "utc": "2027-01-02T07:58:17.387479+00:00"}
+{"item_id": "ee3a5c2fa49f6ff1b99468ffcb055991d050fd820d6497111fecdf4f9c574e7b:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T08:00:43.272553+00:00"}
+{"item_id": "ee3a5c2fa49f6ff1b99468ffcb055991d050fd820d6497111fecdf4f9c574e7b:qwen3827", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T08:03:57.676196+00:00"}
+{"item_id": "d40080bc88b54af115815490af57378ac9ee589f5af95e49b97932800a8a1e16:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T08:04:50.085246+00:00"}
+{"item_id": "d40080bc88b54af115815490af57378ac9ee589f5af95e49b97932800a8a1e16:qwen3827", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T08:06:48.785262+00:00"}
+{"item_id": "fc50b3250d7485913c57541b9ee687c52dbec57e8e7a98cc6b64bd6df229070b:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T08:09:29.282764+00:00"}
+{"item_id": "fc50b3250d7485913c57541b9ee687c52dbec57e8e7a98cc6b64bd6df229070b:qwen3827", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T08:12:40.014333+00:00"}
+{"item_id": "0a592768adab0582353840d235ead8884b51a20285a98b9d400d936bc40b01a8:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T08:13:05.180921+00:00"}
+{"item_id": "0a592768adab0582353840d235ead8884b51a20285a98b9d400d936bc40b01a8:qwen3827", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T08:13:50.684481+00:00"}
+{"item_id": "eea9c18fd9e53e11b8f1d51debfb8268f972635fc23413b3b98192d79de0cd75:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T08:15:23.272730+00:00"}
+{"item_id": "eea9c18fd9e53e11b8f1d51debfb8268f972635fc23413b3b98192d79de0cd75:qwen3827", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T08:18:12.315812+00:00"}
+{"item_id": "cc0fd9440e1b27a9b4b564e9c08d69c4ccd0a1c198540be7361814b5abcd65bd:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T08:18:22.737880+00:00"}
+{"item_id": "cc0fd9440e1b27a9b4b564e9c08d69c4ccd0a1c198540be7361814b5abcd65bd:qwen3827", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T08:18:57.935638+00:00"}
+{"item_id": "f64dbca8868c6e8ee71f02d855489b0ea7002deaca600c06482fc08988bc8bcd:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T08:19:34.660480+00:00"}
+{"item_id": "f64dbca8868c6e8ee71f02d855489b0ea7002deaca600c06482fc08988bc8bcd:qwen3827", "kind": "failed", "reason": "failed", "run_id": "pilot", "stage": "translate", "utc": "2027-01-02T08:20:17.995290+00:00"}
+{"item_id": "1212bd589134f4c0532dd41aea440c4ac8641e08e6e52d0ed3b9d0ae0a0331a6:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T08:20:52.286546+00:00"}
+{"item_id": "1212bd589134f4c0532dd41aea440c4ac8641e08e6e52d0ed3b9d0ae0a0331a6:qwen3827", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T08:22:00.703054+00:00"}
+{"item_id": "eaebf867cd968852c227de929df25e7285986c2b7a051675336e2437e8e88698:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T08:23:06.758829+00:00"}
+{"item_id": "eaebf867cd968852c227de929df25e7285986c2b7a051675336e2437e8e88698:qwen3827", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T08:24:19.506335+00:00"}
+{"item_id": "4be3e6d07678e4360ad5cc2a58d9ca66ddf23f8143dca3529b3fc2b1a1e9b6b1:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T08:24:35.451153+00:00"}
+{"item_id": "4be3e6d07678e4360ad5cc2a58d9ca66ddf23f8143dca3529b3fc2b1a1e9b6b1:qwen3827", "kind": "failed", "reason": "failed", "run_id": "pilot", "stage": "translate", "utc": "2027-01-02T08:25:41.781805+00:00"}
+{"item_id": "260860fae00048af126b86f8c1d40a56e8f6d58476469c5b2598ae47cfdba326:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T08:27:47.229870+00:00"}
+{"kind": "start", "mode": "live", "resume": false, "run_id": "pilot", "stage": "trial", "utc": "2027-01-02T08:28:51.626969+00:00"}
+{"kind": "start", "run_id": "pilot", "stage": "trial", "utc": "2027-01-02T08:28:51.633662+00:00"}
+{"kind": "start", "run_id": "pilot", "stage": "translate", "utc": "2027-01-02T08:28:51.634827+00:00"}
+{"kind": "start", "mode": "live", "resume": false, "run_id": "pilot", "stage": "trial", "utc": "2027-01-02T08:34:36.838141+00:00"}
+{"kind": "start", "run_id": "pilot", "stage": "trial", "utc": "2027-01-02T08:34:36.844595+00:00"}
+{"kind": "finish", "recommendation": "inkling2", "run_id": "pilot", "stage": "trial", "utc": "2027-01-02T09:10:11.536267+00:00"}
+{"kind": "start", "mode": "live", "resume": false, "run_id": "pilot", "stage": "translate", "utc": "2027-01-02T09:30:41.414321+00:00"}
+{"kind": "start", "run_id": "pilot", "stage": "translate", "utc": "2027-01-02T09:30:41.420916+00:00"}
+{"item_id": "a51ce1e45016abca83d9b61eede918e2021719c203b79398f44c87a13b4c4fec:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T09:31:18.651019+00:00"}
+{"item_id": "92e72bd92173f6c5679c2d03031b00072daf6ee18eb1dc77f1b0f1a8e4478a0d:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T09:31:23.972420+00:00"}
+{"item_id": "3c22e6110f42fa537acda3d45ad46f9336a660da333392504eb3f310884e4b6e:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T09:31:46.716386+00:00"}
+{"item_id": "ad4ca2fa73b705465ec73696acddcc87bacc824481fd0712c024b0f9fc8001be:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T09:31:53.458313+00:00"}
+{"item_id": "9efa463c1251b888c41aeb464a119149929bc1bd65d5239b094c75e094b3eeb6:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T09:32:12.706528+00:00"}
+{"item_id": "ceafd0cc78721ee3484bc8ae501360155cecbf84196154cd342b02d0940ff223:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T09:32:17.363318+00:00"}
+{"item_id": "451d0c9ac474d1d88cd50303ad4b76643b58706884b801b402ae5f79cc933cbb:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T09:33:08.835801+00:00"}
+{"item_id": "e3d3b508552bcfa5b0279e9d309f9ac4571cc322f3cac8b786a1d95a6190d712:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T09:33:44.404616+00:00"}
+{"item_id": "3dfd04b05d36be38440f8073611595b3dd3b3cbfc473604f2dbfea2377c327c1:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T09:34:20.950822+00:00"}
+{"item_id": "8407ef0753b8a0425a30015678d903a5b606f3612107698d0582ccb399dd9ecb:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T09:34:38.442653+00:00"}
+{"item_id": "f273e4c9c888982eaaf6cb1990cee4da960aa4c79a51603c66455453e7cebaa9:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T09:34:56.607852+00:00"}
+{"item_id": "fc86197c0d4af5d345887fcf0b37d52bea9966840219c908bc59c63970105bb0:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T09:35:00.513096+00:00"}
+{"item_id": "01214c891ae3e80b486949946ff5816bc32a9a7a69bf27ffad32788369c49863:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T09:35:48.401655+00:00"}
+{"item_id": "c62574649708b501b59cf29a09377b42abc43d1f29346991cf3d68929aa77338:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T09:35:57.776467+00:00"}
+{"item_id": "c06e693870101f63007920f0501f97675aad1809f8f2a863a893c54fdd2ac9c6:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T09:36:21.003610+00:00"}
+{"item_id": "c15e7a7e7a2164b68ad48a65b1a51c6ba2d69cdaee641bb562a3e0d7dc0281a7:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T09:36:37.717513+00:00"}
+{"item_id": "bbf879e2b742532abcb681ab20836395353728d23870659221032a23d6e56bf6:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T09:37:41.143793+00:00"}
+{"item_id": "b34a8045425a592cdd6338d0e33ec357ae0129a845bc56f56fc5f56fcfa7f35c:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T09:38:11.942098+00:00"}
+{"item_id": "c5fd27bb3bcd5688a321dc57be48ac616da0e7cfd9d48f85371257e3df02ecbb:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T09:39:02.225729+00:00"}
+{"item_id": "c5fd27bb3bcd5688a321dc57be48ac616da0e7cfd9d48f85371257e3df02ecbb:qwen3827", "kind": "failed", "reason": "failed", "run_id": "pilot", "stage": "translate", "utc": "2027-01-02T09:41:50.906778+00:00"}
+{"item_id": "aba7fb41f88610a1333e7cfe90f337f4af8adab2a3c0b09b5e164ac60fe7c531:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T09:41:55.177130+00:00"}
+{"item_id": "aba7fb41f88610a1333e7cfe90f337f4af8adab2a3c0b09b5e164ac60fe7c531:qwen3827", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T09:42:16.745245+00:00"}
+{"item_id": "74e1f3aa71121b59bc8a6448d2a3651551fedc868d28d0812b122663b71c2207:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T09:42:40.419737+00:00"}
+{"item_id": "74e1f3aa71121b59bc8a6448d2a3651551fedc868d28d0812b122663b71c2207:qwen3827", "kind": "failed", "reason": "failed", "run_id": "pilot", "stage": "translate", "utc": "2027-01-02T09:44:25.113783+00:00"}
+{"item_id": "995ba0c1c8f37f73fde31890e538c5a30d946b4222476d9d217ef30d4a8dbaa2:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T09:44:30.235622+00:00"}
+{"item_id": "995ba0c1c8f37f73fde31890e538c5a30d946b4222476d9d217ef30d4a8dbaa2:qwen3827", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T09:44:42.125915+00:00"}
+{"item_id": "be6c530e4264377cac0dcebd6103eb52d9d926440b8a2d40236a88e42a894b64:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T09:46:23.559996+00:00"}
+{"item_id": "bd0989ad3172749d65eeb5608c5ff9fe22faa3bb434a23be96f596358fc04ad5:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T09:46:32.494504+00:00"}
+{"item_id": "335551f1ccec778f0e2cc3313b81489b55947aecab7df87fc9858c9c6ce5038b:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T09:46:58.429984+00:00"}
+{"item_id": "13f60cb27f37b38f1ef56bd2cdba6ff0d52fc19a17c64f8c4a54b1d64af87a9b:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T09:47:08.789992+00:00"}
+{"item_id": "fe65136b5f79d9eec9ce4002ab9fafe57ad9599872ee7f2a49c3377d2b5ea6be:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T09:47:25.633264+00:00"}
+{"item_id": "fe65136b5f79d9eec9ce4002ab9fafe57ad9599872ee7f2a49c3377d2b5ea6be:qwen3827", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T09:47:45.002735+00:00"}
+{"item_id": "6cfd881a0fdbdd0a92fb073b92b73fd2c903490efd84b1538f6980af2883508e:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T09:47:52.651816+00:00"}
+{"item_id": "6cfd881a0fdbdd0a92fb073b92b73fd2c903490efd84b1538f6980af2883508e:qwen3827", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T09:48:07.175596+00:00"}
+{"item_id": "f5fb49c28acb5b84b513f5ad3132caa6b83e4c516ca1cdc3d1fe8df489ccf514", "kind": "failed", "reason": "oversized paragraph", "run_id": "pilot", "stage": "translate", "utc": "2027-01-02T09:48:07.252167+00:00"}
+{"item_id": "c9e462d4cf23c2dddda10922fcb375a0df49eae93647b097e0823abf62280f8c:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T09:48:22.085606+00:00"}
+{"item_id": "83c7c9c7dbb3886f36ee9b70b1a81f858b0c9424c356aa8d67fb872ab06e5d59:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T09:50:01.784133+00:00"}
+{"item_id": "c444e691d427af34bb52aaf32658d3cbfa527b0b8f783cf61a4b238f81870d4e:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T09:50:51.721548+00:00"}
+{"item_id": "a8b952651edc67b287a366b6cbaea76fcfdb3fc0f2bf79d6845702bf88927cee:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T09:52:12.875622+00:00"}
+{"item_id": "d9fcb35f8d68c5123a9c2f052a0e93e2ee103ac79b673229f13c35995757b00a:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T09:52:19.162342+00:00"}
+{"item_id": "76684e32a417a0f68b36cb0bf5c23e8f2aa20695e2b4943637abe8e1816874d2:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T09:53:36.899615+00:00"}
+{"item_id": "76684e32a417a0f68b36cb0bf5c23e8f2aa20695e2b4943637abe8e1816874d2:qwen3827", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T09:54:12.207678+00:00"}
+{"item_id": "96583cb0d555787133800b8e4de812c7014de988963a0f9e22bf4338d0641708:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T09:54:35.310268+00:00"}
+{"item_id": "96583cb0d555787133800b8e4de812c7014de988963a0f9e22bf4338d0641708:qwen3827", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T09:55:12.112027+00:00"}
+{"item_id": "2f4ab1d643febc69be64f757bee4f2ad4818a09a4ee30c8a7cd373a700290880:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T09:56:40.077390+00:00"}
+{"item_id": "d377eb8dc58e16ce212de700f6eb536e8a91cc091f93abd633f76cbe4a8b1dce:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T09:56:54.913245+00:00"}
+{"item_id": "600f7b5840a4764a9e17f9a98bcabd8e4d4d5a02400e5efe94a081fe5dcdbc66:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T09:58:41.739329+00:00"}
+{"item_id": "db0041b68aefd4e30d582d80788d3092091fd016a99d87c9e0758d702c5e53b5:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T09:59:10.291769+00:00"}
+{"item_id": "c91f2f6afa73cb4d8529444fddd694c38edd4affc6f362bcdc55e3a73989c2f6:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T09:59:46.738035+00:00"}
+{"item_id": "281112018890b4679fa6db979b0789d72d809640a0918cf565e1e35d70ad82a8:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T09:59:57.926373+00:00"}
+{"item_id": "107a8dd5704bdff2a5eab2ffe684e3ac2cddce9d039953a060e33fbdb75eaa59:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:00:25.978420+00:00"}
+{"item_id": "9e1f6737539ae4ed6b50ce794b579256170d0a312a1cc084ceac23779d6be434:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:00:48.461094+00:00"}
+{"item_id": "76ece5a81c7554ea26438b95c6e5384ddde616f5684f113b8b02640f05770abd:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:02:33.194788+00:00"}
+{"item_id": "76ece5a81c7554ea26438b95c6e5384ddde616f5684f113b8b02640f05770abd:qwen3827", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:04:32.907709+00:00"}
+{"item_id": "717a82bd9693dc93c46d0c73b7803d4f510202b609060ac795af3cc6a3b03f8e:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:04:50.882700+00:00"}
+{"item_id": "717a82bd9693dc93c46d0c73b7803d4f510202b609060ac795af3cc6a3b03f8e:qwen3827", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:05:28.360809+00:00"}
+{"item_id": "e3c15e7f33454ccdb37d107e201e0d67bff5864438cf072a52be35334462dcb7:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:07:46.796054+00:00"}
+{"item_id": "51207f0e3462eace688aa78f1a0c6d5eebff3825698ed9096c4e1ad3857e0196:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:08:02.141792+00:00"}
+{"item_id": "81fab3bb5d60018a2ddf55c568ac42d71748a4344e75559712a68b0f8152e448:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:08:26.632150+00:00"}
+{"item_id": "f9133a08f1c3829fb4c15f1251b1c8313ab314defe9f8f12743aa534183e40e4:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:08:36.878174+00:00"}
+{"item_id": "a046d327c579f8829d2f477f3b4dfa86e49494e54351aaa4688d5e6f156b29c5:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:08:56.486887+00:00"}
+{"item_id": "19448fbfb51ee5f50f00d090f9bf825dce93028c83ba6285c86fc52449d972e3:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:09:08.083189+00:00"}
+{"item_id": "8c6b8706a3e14c03da23a072cbcf60470d576bdd810958116e363879b6a9866e:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:09:33.296372+00:00"}
+{"item_id": "72e9468a3760553a7fee6ffba80627dc0247168bd81c42d5e772992231efbc65:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:09:48.911701+00:00"}
+{"item_id": "c4972b5ed6b00e7a1151f19496ba9a49f5d771eec9e4670e40034d39ee678937:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:12:18.003489+00:00"}
+{"item_id": "72ff71768ff91e1d0af923f7b8f3adcdbecf8bda43ceba2ce9dc49397114f09c:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:12:30.119571+00:00"}
+{"item_id": "a3a8109910f03945bc6e818ff6d7c52f2f615bbe935b130a185928174f1152bc:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:13:21.212197+00:00"}
+{"item_id": "d7aa0da78dc1a32dbc3f6f17141576f4792582daf8062993f35bcd6b94692ff5:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:13:35.064603+00:00"}
+{"item_id": "6268f977fc1be0862a758f653341587607e016cf8862a0f5a6919a861b1e7733:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:14:04.935219+00:00"}
+{"item_id": "9b4798b48e5e45c57bf189203bc8a3e30a2e96dc75ffa86283f90bbfc4eda417:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:14:15.752054+00:00"}
+{"item_id": "58161e5d941902ba8acde07458500f611e530b510b7fdfb0ea057c50aaa8ef8d:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:14:45.114259+00:00"}
+{"item_id": "8ff22a4cd02caf66cf46ab63fe5bc3c6ec40be1ad8923775cbd344d4299cd4d2:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:15:02.002319+00:00"}
+{"item_id": "5c5c0790abbc73a733cd07ee30629370d6ed0c52362e1533a1bbe8d901d6e1d3:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:16:42.396057+00:00"}
+{"item_id": "3c474daad8045d7d0a333cc4c3ee0557e2d860ce1fd324b6fa866a2de2eb71cf:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:17:32.143094+00:00"}
+{"item_id": "f13a58f0abf2c1a27c0528f3a2460bcb1f94b2884850760fc17df4c12a8e1ca4:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:17:52.274564+00:00"}
+{"item_id": "f13a58f0abf2c1a27c0528f3a2460bcb1f94b2884850760fc17df4c12a8e1ca4:qwen3827", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:18:09.503597+00:00"}
+{"item_id": "588f3379e2865d80a572e939874698df61f687e1577ed064e59a45460f5ff808:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:18:17.666111+00:00"}
+{"item_id": "588f3379e2865d80a572e939874698df61f687e1577ed064e59a45460f5ff808:qwen3827", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:18:30.123029+00:00"}
+{"item_id": "8ebc1d6ead34862cb1691681f3da088d88e6ccdb756862fedc9d4e29aa3f1837:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:19:50.288031+00:00"}
+{"item_id": "ec98845e2ed5747f236bde4fd8c4b897c6554f9aafc4109fe95ec5c22be96f96:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:20:45.493336+00:00"}
+{"item_id": "4d47aec0c0418b838022360e2a55cc7d83039c3fd4c12d8381ff0d3351c41c4a:inkling2", "kind": "failed", "reason": "failed", "run_id": "pilot", "stage": "translate", "utc": "2027-01-02T10:23:22.956330+00:00"}
+{"item_id": "4bbb1ac065deae9b95586504251f8f0c969ebe05c2d9cdee9e9261ea57742a61:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:23:39.990168+00:00"}
+{"item_id": "c71ee8adb77db5816a538983fa82729bddecfac2977d3e54e6d317f5f7f6c41b:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:25:28.416058+00:00"}
+{"item_id": "40d013e6ccdd2e9eec2dc364bb28b8094d09a6a9e6bcfc35d1c9fcf4984b0cdc:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:25:33.360097+00:00"}
+{"item_id": "f37616becea1f8f43b550dffac3b2d649802c2fe87c241afa48ae93b1083767d:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:25:43.284357+00:00"}
+{"item_id": "09427db1434f560a140d714183493415c2064f98820327347e137103fd093a8e:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:26:04.030434+00:00"}
+{"item_id": "af31deeb6ea71db584b3573bfb0688e725dbafb2fbbb16e5c639258c04820b0f:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:26:18.416150+00:00"}
+{"item_id": "b482f23499efe2e4c862e42893bd16548b13c333b420e2880b748cfd934533ec:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:26:52.916719+00:00"}
+{"item_id": "3affe0bb8e3e60ef01418009282729a90689bd799b6f1f26c4868d9c9cfd4f9e:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:28:02.173601+00:00"}
+{"item_id": "c2d32e3429dfb90f302887a0b28415dafc88e648cc0dda9a03cb6997f72b8865:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:28:12.655758+00:00"}
+{"item_id": "db0d54e91be950dc692e880c4cb1fbda306575a4361719c5965976c23fd02fb7:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:29:29.992223+00:00"}
+{"item_id": "ab04f1fc4629c08237ddafb6f81fc137c4f4b737d6ce67a320ae88cc4fab615b:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:29:47.200885+00:00"}
+{"item_id": "cfccacabed115898133cd34bf5a4006ab22e0328fcecebb181c16f772227638a:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:31:14.701440+00:00"}
+{"item_id": "2dbcd4027cd941bfdb5a9952b219747283a5d0cf93bfaa449f11e1e5b5396bed:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:31:33.728053+00:00"}
+{"item_id": "e587904b823cf69d4cd4c4ab6ae3b7d35a5a273cd9b52e96a8b7f4d55c4663b8:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:31:53.067483+00:00"}
+{"item_id": "02ae33981619e1e07386ee5c9c26eaf48b516922d02245c5d59581739ac8b501:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:31:59.681273+00:00"}
+{"item_id": "f5f6c7c3c45c74f90593594c89d28321be6a202914457d4d583b6695df3a3331:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:32:59.954799+00:00"}
+{"item_id": "f1523f01b825828e4138d814c8935ddea0d600573ef45e9ee7a3d2a6480d915a:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:33:27.027768+00:00"}
+{"item_id": "1498d7e239474abc4009246f104fbf170c3ba146ca605812ef88bf921914c683:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:34:27.285864+00:00"}
+{"item_id": "b404484b919d38f87d91783955a206ea01b5958127aa247ca3df17df98e8d943:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:35:47.480031+00:00"}
+{"item_id": "9d9af82bad4af3451b3a54f09ba03c6f74260d98fde8862e856f897d1adb26d1:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:37:14.319857+00:00"}
+{"item_id": "9d9af82bad4af3451b3a54f09ba03c6f74260d98fde8862e856f897d1adb26d1:qwen3827", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:38:32.464205+00:00"}
+{"item_id": "2a8a8b71e4909f574f1ddb8bcd63b8a70d74143fba5f258c9e6df5fbc560de05:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:38:39.039540+00:00"}
+{"item_id": "2a8a8b71e4909f574f1ddb8bcd63b8a70d74143fba5f258c9e6df5fbc560de05:qwen3827", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:38:48.294348+00:00"}
+{"item_id": "fce71dae735130fb21c43537c9e1e170353eb46eef383894217e3bc9adb1539c:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:39:40.559347+00:00"}
+{"item_id": "7d77463abeec922631b868f1db01b00e96bf4d178e7c8813fe6ef0ef5a5c8bec:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:39:52.859030+00:00"}
+{"item_id": "e48630b3d9c5dfdd3fb2ad4c188b07a7c895fffaa692ba1c2c11ca34ba3c348e:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:43:53.310890+00:00"}
+{"item_id": "f89b98bfcb5d6cc73e078afdd1beaa43cd6ef95e82856c07a424c75ecba22cd7:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:44:33.465122+00:00"}
+{"item_id": "6245997d779ad47c4a71884ea4246f0dbb660117d2cce0ea609d955b3c44f36a:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:47:26.147197+00:00"}
+{"item_id": "656579381325ac689f419a7ce1faa639a826a6d22a950dde6ad8050a19d02462:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:47:48.986922+00:00"}
+{"item_id": "5691ef6127d9374c99f08d02b4876d9e9f6eab49a0f08776b14cfab1b6e78722:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:50:38.122154+00:00"}
+{"item_id": "351e15c85caafd7adaa73c966f868f914d2bd3c7564b7b6098c4eb64a5a7385e:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:51:05.642182+00:00"}
+{"item_id": "0e98aa4603bf5f89c1293c4102f549756447d5cfae107f9b32be9e0bad48ce97:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:51:52.634935+00:00"}
+{"item_id": "8bf0b8261849e9b447bd1bd943d9ac9cdf5dbd18b217e591a7040f5559ab9d58:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:51:59.372743+00:00"}
+{"item_id": "f46ff8d765a0fa83d3fa4583a5acf24be85c5ce20216d0f918790b28afd60caf:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:53:09.607381+00:00"}
+{"item_id": "c2bed45b2ff2704a210b61ad6b8cd19267614acd39455d5c38364ebab0b2dcbf:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:53:36.031684+00:00"}
+{"item_id": "d4dd59ee05cdf3d190d0889efc01435ea9323f0c8af0cf1d5b21b133b11e7e86:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:54:06.191911+00:00"}
+{"item_id": "e944e84ee32d5881f88194774d29169ed7834a03055206fcc00fbba4d108be82:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:54:12.108925+00:00"}
+{"item_id": "c3b5e3eef8994ec7ab9bf21ea41005b58635e6d4fc206bc67cbdc794d0290a26:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:56:27.651376+00:00"}
+{"item_id": "b48cb7d9ac6de3e23605a806df4badd8dc297ee30ab54451024ecbf5718c3551:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:56:52.302576+00:00"}
+{"item_id": "08cff6652404b8f8b601b9d36fbedd813f9f34c9b1220e3f9cc0a637a2f0fa4d:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:57:35.707445+00:00"}
+{"item_id": "08cff6652404b8f8b601b9d36fbedd813f9f34c9b1220e3f9cc0a637a2f0fa4d:qwen3827", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:58:44.105516+00:00"}
+{"item_id": "d7c862a304ad89fa80e62ff27a25a5025a0903622a5262c5c07ab5966b81e4a1:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:58:52.935971+00:00"}
+{"item_id": "d7c862a304ad89fa80e62ff27a25a5025a0903622a5262c5c07ab5966b81e4a1:qwen3827", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T10:59:15.310089+00:00"}
+{"item_id": "2ec62b40524d02698ed9766f4afff18ab597878d82263dac5e58bc617db6c71a:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:00:01.594875+00:00"}
+{"item_id": "32ae0ad4fe8232f718cfdd9a075a37997110b25204c3a5dde6d47e62647953c1:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:01:00.349671+00:00"}
+{"item_id": "0ed3361cb3c5c63b2c7396dec37fd85d7084b4de59e56605ab1a5fc6e2b5b402:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:01:57.360050+00:00"}
+{"item_id": "008b3c88880500fdbfb68ec6572ad7c8b6c85a10946c712de75ca3421554f2a8:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:02:10.472322+00:00"}
+{"item_id": "50a76e332e6cbbf303dbe16611098741967c8a87ee7e6184dc946a9c57ad04de:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:02:55.713891+00:00"}
+{"item_id": "1de439c7a570eb19642b103db0487f1f97ce1d7459836438427b14305da5a3fe:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:03:14.767441+00:00"}
+{"item_id": "e226558272df317318374664861548684375c1ec816b491d76c2fb859848f43a:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:04:29.586580+00:00"}
+{"item_id": "8621fc2e93b133e5543f190c5b2215e8023eeb7a8d1554e0edc5435efc7e636e:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:04:37.903761+00:00"}
+{"item_id": "3636dd55d9c9007f8953ec92d288196c315254f8946376192890eedc0c0b5bbc:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:05:17.621672+00:00"}
+{"item_id": "e9fd8606abfe8ae1f106799c82eaedc95324fd405896c78cfba8ee6fc012fb28:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:05:29.345766+00:00"}
+{"item_id": "c24ad852a6364c232dbd316d1bdd26b557738c7994a97e7812f3fe6fff20a4f2:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:06:05.016395+00:00"}
+{"item_id": "bff1a6daf8dc6ec380ad7289ba9097dde7cdd807ada08e67decff79a6f2b2a75:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:06:25.980798+00:00"}
+{"item_id": "f3272de64e45b0026c6836990df4f3802a7fe1b48bb18d65b4c312218a45b16b:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:07:53.458986+00:00"}
+{"item_id": "4c881d9d388e9d424da8d87aa2ba734a30f5c2724b584b14a425c0c0ba1574af:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:08:16.132869+00:00"}
+{"item_id": "cb8b93be32db6bb6c0e339a8e3ece59310d6577559def5c26cbce0303e3b8686:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:09:39.659515+00:00"}
+{"item_id": "829b16d230032396dc258e264f81be5d70e02996bb82411ab33b4c49526fe06a:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:09:43.786801+00:00"}
+{"item_id": "00235e1434c3cd4c30de45b432ce06f05c965c8ea2308a53e2a26057de91bce3", "kind": "failed", "reason": "oversized paragraph", "run_id": "pilot", "stage": "translate", "utc": "2027-01-02T11:09:43.879935+00:00"}
+{"item_id": "93197113ea2e4e160668ae06d9c25cf88d03128a9d79da9db4b47326c8c6ed49:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:09:56.070180+00:00"}
+{"item_id": "11f4cfc4b5e4a7d3d2a6acdb7d8cff9772aaa10dda912ccffd970674aeb695c7:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:10:19.023818+00:00"}
+{"item_id": "cdff8d23e18da8a9c028e4fbb476fec8611a1db795ce5aca94e5ba602604ea8f:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:10:24.045097+00:00"}
+{"item_id": "8d794b44895c1626e5041afce7e81149577983297da55678ff75db0527bdb8f8:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:11:23.927844+00:00"}
+{"item_id": "b1b5942b3f0d4e452254f61d4ee199abf90f2ab26fa15cfd76b6ae23f09c8678:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:11:29.969326+00:00"}
+{"item_id": "7247fed5ac58d74319fa5cac13f62e66d09dc8226de99a19dab20eee54a9b4b7:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:11:35.510386+00:00"}
+{"item_id": "a8e9b211417932ae5b816c785f3c0d241da00b67418cdf95877e52891a902ee6:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:11:48.157353+00:00"}
+{"item_id": "3469af6129843dd11ae8bc9f2ab9a3cb68ffcb0e52cb7dca79989133804d2711", "kind": "failed", "reason": "oversized paragraph", "run_id": "pilot", "stage": "translate", "utc": "2027-01-02T11:11:48.254106+00:00"}
+{"item_id": "1849a7c8f35db29a066bc106fbdb246c42b2ab73a11e96e58956f39bcb6a553e:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:12:05.745947+00:00"}
+{"item_id": "f255c066e72d7e1ea7143c30f1f5758d0811cf74c78281003535fd29d4739001:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:12:32.087940+00:00"}
+{"item_id": "3fad8624f2a9d7c712c99fb737f8d56b64216e019132375fc31b5df490570248:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:12:40.729781+00:00"}
+{"item_id": "839a6c1ce8c9758b998cca7c8e38023dc37e107039f4ab87dc6adf75fad10493:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:12:54.012229+00:00"}
+{"item_id": "288127dd3888781981194d0582d25ee842d51451dd1894b4a6a47078284396c3:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:12:59.969510+00:00"}
+{"item_id": "4716b4da5b5973da344a8200706017622c44480bc2c8909e345f3a917e98b64f:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:13:12.027647+00:00"}
+{"item_id": "132b58767491c37a35991502d7a4f9a6ada91fc338d1db4a8861011934a9d4e9:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:13:17.670829+00:00"}
+{"item_id": "2e831c3e42b03e51e772be158332c71dc94a6a3850915319fce505e380ea9c9e:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:14:01.742823+00:00"}
+{"item_id": "925238b46a95531e75fa1a794470948ca889ca54150e9b4fdfc423aba5c4e748:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:14:45.136961+00:00"}
+{"item_id": "e03ac7c8b1ceada2a6b2bdf92ae139c11ccf97089b6ff1cb647370094eee29f9:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:17:21.242811+00:00"}
+{"item_id": "2ee4fb982de89d87c4d9eba90bcdca588a82cc837a3eb0856524c2921727d706:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:17:33.635234+00:00"}
+{"item_id": "e3923f390364e8f4ade5c7e398e1d53cb1ca2fba1bf8e17b9f498732ec4a9f4d:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:19:23.235776+00:00"}
+{"item_id": "00ce9927e740fcabb20fd9736c2c72db19f59bf6c65d0348faa4417368155271:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:19:46.291192+00:00"}
+{"item_id": "e6957f0351c2a23b2bcb3b109df3e455075aa4420da933ef305bdb21d4b02378:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:20:01.110820+00:00"}
+{"item_id": "052efedccc6d9d6174c3f66a6d6cda02f2a9c4b12df8d9267f7ab05c1190d164:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:20:17.492587+00:00"}
+{"item_id": "3467e3e997aff011e7939d719b9659d5a13aaf22db2563386b38223469753a33:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:20:45.355525+00:00"}
+{"item_id": "6a0d18c4f8c31f6ae96b238479a063a53030f42c058f2f33e72de0ef4987d567:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:20:55.383847+00:00"}
+{"item_id": "ff60f80ef100955fd1a79155193f25018354156657d556bf83c6152d8be3ffd0:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:21:00.096875+00:00"}
+{"item_id": "8f768d4c68723d31c70532a28e88dd9b3d2a9fd637caf236dba8947b58334c21:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:21:07.810106+00:00"}
+{"item_id": "4a621ab08179fa77a58a055cf826a772dcdc06ed5751e120f8363e8e31f51fad:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:21:18.403797+00:00"}
+{"item_id": "73442fcb1e1c57e0cb4895f4f0655f26e045456a596037d617dc0b0ba508058b:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:21:40.896628+00:00"}
+{"item_id": "b049879a798941462855d5ce23ea26a33ba26a93fddcf7bb2c162f542cc3b838:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:22:14.492750+00:00"}
+{"item_id": "cf4f981972ee5b10def2d2847cb46c39ce7cc3f44dccb345c6f71f06dc7aab2f:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:22:31.708705+00:00"}
+{"item_id": "9d0d1e1ca68ce1822371bd5183d9c95e9d6570d796374152705cec2bb2ffe933:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:23:03.656702+00:00"}
+{"item_id": "9d0d1e1ca68ce1822371bd5183d9c95e9d6570d796374152705cec2bb2ffe933:qwen3827", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:23:27.047404+00:00"}
+{"item_id": "d3bfa435373ad61f501f7265e02d1fbfa1478d2fb6310906b435c1687d36a161:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:23:50.295350+00:00"}
+{"item_id": "d3bfa435373ad61f501f7265e02d1fbfa1478d2fb6310906b435c1687d36a161:qwen3827", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:24:47.434748+00:00"}
+{"item_id": "1fea0b8c55b8c572bc42809b1b924498f7a00dbcb9adb8b2d50c6caafdc375c4:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:25:34.325013+00:00"}
+{"item_id": "1750e0e5ad3c375cfdff9f4bc6d0d5632151903c98fa5bb1c62591ca5b4906ce:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:25:40.838583+00:00"}
+{"item_id": "c0eb79592d87c8b471926737cdcfcc9e42d22747ca96ff7eeb5a91688efcd97c:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:27:34.951217+00:00"}
+{"item_id": "927ea821114118da8c8f9953ca41e900b2e2063eda3534915f77ab8c0ad668e8:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:27:44.050856+00:00"}
+{"item_id": "937f24419402c24db1f1a8baee100a601dd823422ca4c71a7086fc2de8c46ffa:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:27:57.849974+00:00"}
+{"item_id": "f614a47591ca80afb8b1bf81d04783ad1c1ef82f7e870511479d210683f0a35f:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:28:02.498675+00:00"}
+{"item_id": "2112828facfcd74d4340b5c8499310f011d3fe7d407db4b02a6ef3215e6c97ca:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:28:21.807719+00:00"}
+{"item_id": "004aad65461f580629a2ee02f639d685f08c106a58e4363b55583bf86d64f5c0:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:28:25.485471+00:00"}
+{"item_id": "1b1ff2841e5712e54566a615d6230ebef035e3ebcb6d7d5c64ed0cd614ca0cad:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:28:36.274497+00:00"}
+{"item_id": "1b1ff2841e5712e54566a615d6230ebef035e3ebcb6d7d5c64ed0cd614ca0cad:qwen3827", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:28:55.769710+00:00"}
+{"item_id": "6eb1bda6ef1898b1144af4f346af1900563cee000e529bd969d6818b76410109:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:29:09.422114+00:00"}
+{"item_id": "6eb1bda6ef1898b1144af4f346af1900563cee000e529bd969d6818b76410109:qwen3827", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:29:38.705125+00:00"}
+{"item_id": "840f4737bc1492658967e4dc128ff80f361b63730ad0de925f5200792441556e:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:30:53.433515+00:00"}
+{"item_id": "c64aa6f71a6717ede55b283cce75a739ddce79cfc53070d41ce03aeceeefdab1:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:30:59.019016+00:00"}
+{"item_id": "3a40fcae1976dd1068104c77e6dfd0b8a549c38448aef8259b1f431958067cd1:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:31:11.762112+00:00"}
+{"item_id": "54fb4138ed5a294991cf35ac11cf9cbc9944499745d1dd8d49fd997b8ec5c43e:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:31:33.086461+00:00"}
+{"item_id": "9a18b874f6e549c04fc81842317c654ab5f170e43baa86780502aa894bd55d4c:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:32:04.388906+00:00"}
+{"item_id": "4381eb68149134a10826a032af6aeb4d2ffb2857a57cdaf5479c148e62c57df3:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:32:17.800112+00:00"}
+{"item_id": "cef0770c415303df4803c64e2a41920a0461054e0abc026b0855cced7597ec53:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:32:35.368616+00:00"}
+{"item_id": "5d1a24342b7174dff1327c1a3352f76d7d634c45a33453d72165008c1836461a:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:33:06.208039+00:00"}
+{"item_id": "6fa3e2cf610ea881dc6d83e0aa656eb97f200228eb76888c8f2810fd82e3c047:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:33:54.495566+00:00"}
+{"item_id": "989e68fba90b7e0ba79a32e8f49057e1f557691df3a743ef5a61a7852f88fe13:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:34:01.274234+00:00"}
+{"item_id": "bd534d388006be903adb4b53189ce258ae28c61ad6cd67e1e710f4b58b929f02:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:34:19.600444+00:00"}
+{"item_id": "6c536fc58942dfb9383417da72b857eaa4197c9a9e0c747975eed10b0d7e93f4:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T11:34:40.778275+00:00"}
+{"kind": "exit", "rows_excluded": 12, "rows_failed": 6, "rows_in": 212, "rows_ok": 194, "rows_pending": 0, "run_id": "pilot", "stage": "translate", "utc": "2027-01-02T11:34:40.953587+00:00"}
+{"kind": "start", "mode": "live", "resume": false, "run_id": "pilot", "stage": "translate", "utc": "2027-01-02T12:27:31.643363+00:00"}
+{"kind": "start", "run_id": "pilot", "stage": "translate", "utc": "2027-01-02T12:27:31.651548+00:00"}
+{"item_id": "c5fd27bb3bcd5688a321dc57be48ac616da0e7cfd9d48f85371257e3df02ecbb:qwen3827", "kind": "failed", "reason": "failed", "run_id": "pilot", "stage": "translate", "utc": "2027-01-02T12:30:06.481389+00:00"}
+{"item_id": "74e1f3aa71121b59bc8a6448d2a3651551fedc868d28d0812b122663b71c2207:qwen3827", "kind": "failed", "reason": "failed", "run_id": "pilot", "stage": "translate", "utc": "2027-01-02T12:31:44.100138+00:00"}
+{"item_id": "f5fb49c28acb5b84b513f5ad3132caa6b83e4c516ca1cdc3d1fe8df489ccf514", "kind": "failed", "reason": "oversized paragraph", "run_id": "pilot", "stage": "translate", "utc": "2027-01-02T12:31:45.070663+00:00"}
+{"item_id": "4d47aec0c0418b838022360e2a55cc7d83039c3fd4c12d8381ff0d3351c41c4a:inkling2", "kind": "item", "run_id": "pilot", "stage": "translate", "status": "ok", "utc": "2027-01-02T12:34:57.272375+00:00"}
+{"item_id": "00235e1434c3cd4c30de45b432ce06f05c965c8ea2308a53e2a26057de91bce3", "kind": "failed", "reason": "oversized paragraph", "run_id": "pilot", "stage": "translate", "utc": "2027-01-02T12:35:05.825210+00:00"}
+{"item_id": "3469af6129843dd11ae8bc9f2ab9a3cb68ffcb0e52cb7dca79989133804d2711", "kind": "failed", "reason": "oversized paragraph", "run_id": "pilot", "stage": "translate", "utc": "2027-01-02T12:35:06.784552+00:00"}
+{"kind": "exit", "rows_excluded": 12, "rows_failed": 5, "rows_in": 212, "rows_ok": 195, "rows_pending": 0, "run_id": "pilot", "stage": "translate", "utc": "2027-01-02T12:35:12.543043+00:00"}
+{"kind": "start", "mode": "live", "resume": false, "run_id": "pilot", "stage": "translate", "utc": "2027-01-02T12:35:34.651873+00:00"}
+{"kind": "start", "run_id": "pilot", "stage": "translate", "utc": "2027-01-02T12:35:34.660516+00:00"}
+{"item_id": "c5fd27bb3bcd5688a321dc57be48ac616da0e7cfd9d48f85371257e3df02ecbb:qwen3827", "kind": "failed", "reason": "failed", "run_id": "pilot", "stage": "translate", "utc": "2027-01-02T12:38:12.207498+00:00"}
+{"item_id": "74e1f3aa71121b59bc8a6448d2a3651551fedc868d28d0812b122663b71c2207:qwen3827", "kind": "failed", "reason": "failed", "run_id": "pilot", "stage": "translate", "utc": "2027-01-02T12:39:28.978093+00:00"}
+{"item_id": "f5fb49c28acb5b84b513f5ad3132caa6b83e4c516ca1cdc3d1fe8df489ccf514", "kind": "failed", "reason": "oversized paragraph", "run_id": "pilot", "stage": "translate", "utc": "2027-01-02T12:39:29.960349+00:00"}
+{"item_id": "00235e1434c3cd4c30de45b432ce06f05c965c8ea2308a53e2a26057de91bce3", "kind": "failed", "reason": "oversized paragraph", "run_id": "pilot", "stage": "translate", "utc": "2027-01-02T12:39:44.607429+00:00"}
+{"item_id": "3469af6129843dd11ae8bc9f2ab9a3cb68ffcb0e52cb7dca79989133804d2711", "kind": "failed", "reason": "oversized paragraph", "run_id": "pilot", "stage": "translate", "utc": "2027-01-02T12:39:45.543791+00:00"}
+{"kind": "exit", "rows_excluded": 12, "rows_failed": 5, "rows_in": 212, "rows_ok": 195, "rows_pending": 0, "run_id": "pilot", "stage": "translate", "utc": "2027-01-02T12:39:51.184566+00:00"}
+{"kind": "start", "mode": "live", "resume": false, "run_id": "pilot", "stage": "translate", "utc": "2027-01-02T12:42:16.864856+00:00"}
+{"kind": "start", "run_id": "pilot", "stage": "translate", "utc": "2027-01-02T12:42:16.873299+00:00"}
+{"item_id": "c5fd27bb3bcd5688a321dc57be48ac616da0e7cfd9d48f85371257e3df02ecbb:qwen3827", "kind": "failed", "reason": "failed", "run_id": "pilot", "stage": "translate", "utc": "2027-01-02T12:44:50.025754+00:00"}
+{"item_id": "74e1f3aa71121b59bc8a6448d2a3651551fedc868d28d0812b122663b71c2207:qwen3827", "kind": "failed", "reason": "failed", "run_id": "pilot", "stage": "translate", "utc": "2027-01-02T12:46:28.628840+00:00"}
+{"item_id": "f5fb49c28acb5b84b513f5ad3132caa6b83e4c516ca1cdc3d1fe8df489ccf514", "kind": "failed", "reason": "oversized paragraph", "run_id": "pilot", "stage": "translate", "utc": "2027-01-02T12:46:29.624764+00:00"}
+{"item_id": "00235e1434c3cd4c30de45b432ce06f05c965c8ea2308a53e2a26057de91bce3", "kind": "failed", "reason": "oversized paragraph", "run_id": "pilot", "stage": "translate", "utc": "2027-01-02T12:46:44.360202+00:00"}
+{"item_id": "3469af6129843dd11ae8bc9f2ab9a3cb68ffcb0e52cb7dca79989133804d2711", "kind": "failed", "reason": "oversized paragraph", "run_id": "pilot", "stage": "translate", "utc": "2027-01-02T12:46:45.299529+00:00"}
+{"kind": "exit", "rows_excluded": 12, "rows_failed": 5, "rows_in": 212, "rows_ok": 195, "rows_pending": 0, "run_id": "pilot", "stage": "translate", "utc": "2027-01-02T12:46:50.925938+00:00"}
+{"kind": "start", "mode": "live", "resume": false, "run_id": "pilot", "stage": "review", "utc": "2027-01-02T13:16:10.485487+00:00"}
+{"kind": "start", "run_id": "pilot", "stage": "review", "utc": "2027-01-02T13:16:10.494974+00:00"}
+{"item_id": "032357a39cc443b06a06029042de8a595a54cda82c7502675844ff2c0e3320fe:glm:0", "kind": "failed", "reason": "judge output invalid", "run_id": "pilot", "stage": "review", "utc": "2027-01-02T13:16:33.278712+00:00"}
+{"item_id": "032357a39cc443b06a06029042de8a595a54cda82c7502675844ff2c0e3320fe:glm:1", "kind": "failed", "reason": "judge output invalid", "run_id": "pilot", "stage": "review", "utc": "2027-01-02T13:16:47.054248+00:00"}
+{"item_id": "032357a39cc443b06a06029042de8a595a54cda82c7502675844ff2c0e3320fe:glm:2", "kind": "failed", "reason": "judge output invalid", "run_id": "pilot", "stage": "review", "utc": "2027-01-02T13:16:59.676032+00:00"}
+{"item_id": "032357a39cc443b06a06029042de8a595a54cda82c7502675844ff2c0e3320fe:mistral:0", "kind": "failed", "reason": "judge output invalid", "run_id": "pilot", "stage": "review", "utc": "2027-01-02T13:17:03.877461+00:00"}
+{"item_id": "032357a39cc443b06a06029042de8a595a54cda82c7502675844ff2c0e3320fe:mistral:1", "kind": "failed", "reason": "judge output invalid", "run_id": "pilot", "stage": "review", "utc": "2027-01-02T13:17:05.790826+00:00"}
+{"item_id": "035200d21e99f736bf7f50588776948e13594886a0dd20402552674b46ff34ba:glm:0", "kind": "failed", "reason": "judge output invalid", "run_id": "pilot", "stage": "review", "utc": "2027-01-02T13:17:22.258142+00:00"}
+{"item_id": "035200d21e99f736bf7f50588776948e13594886a0dd20402552674b46ff34ba:glm:1", "kind": "failed", "reason": "judge output invalid", "run_id": "pilot", "stage": "review", "utc": "2027-01-02T13:17:35.267897+00:00"}
+{"item_id": "035200d21e99f736bf7f50588776948e13594886a0dd20402552674b46ff34ba:glm:2", "kind": "failed", "reason": "judge output invalid", "run_id": "pilot", "stage": "review", "utc": "2027-01-02T13:17:45.608215+00:00"}
+{"item_id": "035200d21e99f736bf7f50588776948e13594886a0dd20402552674b46ff34ba:mistral:0", "kind": "failed", "reason": "judge output invalid", "run_id": "pilot", "stage": "review", "utc": "2027-01-02T13:17:47.436896+00:00"}
+{"item_id": "035200d21e99f736bf7f50588776948e13594886a0dd20402552674b46ff34ba:mistral:1", "kind": "failed", "reason": "judge output invalid", "run_id": "pilot", "stage": "review", "utc": "2027-01-02T13:17:49.262730+00:00"}
+{"item_id": "035200d21e99f736bf7f50588776948e13594886a0dd20402552674b46ff34ba:mistral:2", "kind": "failed", "reason": "judge output invalid", "run_id": "pilot", "stage": "review", "utc": "2027-01-02T13:17:50.884362+00:00"}
+{"item_id": "07187bab661dff92fe4d2c5ab03bba484325cb55d63b422a6ae3d6685cc8daa2:glm:0", "kind": "failed", "reason": "judge output invalid", "run_id": "pilot", "stage": "review", "utc": "2027-01-02T13:18:02.460683+00:00"}
+{"item_id": "07187bab661dff92fe4d2c5ab03bba484325cb55d63b422a6ae3d6685cc8daa2:glm:1", "kind": "failed", "reason": "judge output invalid", "run_id": "pilot", "stage": "review", "utc": "2027-01-02T13:18:12.162483+00:00"}
+{"item_id": "07187bab661dff92fe4d2c5ab03bba484325cb55d63b422a6ae3d6685cc8daa2:glm:2", "kind": "failed", "reason": "judge output invalid", "run_id": "pilot", "stage": "review", "utc": "2027-01-02T13:18:23.499967+00:00"}
+{"item_id": "07187bab661dff92fe4d2c5ab03bba484325cb55d63b422a6ae3d6685cc8daa2:mistral:0", "kind": "failed", "reason": "judge output invalid", "run_id": "pilot", "stage": "review", "utc": "2027-01-02T13:18:25.190473+00:00"}
+{"item_id": "07187bab661dff92fe4d2c5ab03bba484325cb55d63b422a6ae3d6685cc8daa2:mistral:1", "kind": "failed", "reason": "judge output invalid", "run_id": "pilot", "stage": "review", "utc": "2027-01-02T13:18:26.570299+00:00"}
+{"item_id": "07187bab661dff92fe4d2c5ab03bba484325cb55d63b422a6ae3d6685cc8daa2:mistral:2", "kind": "failed", "reason": "judge output invalid", "run_id": "pilot", "stage": "review", "utc": "2027-01-02T13:18:27.938849+00:00"}
+{"item_id": "0870d84a64a14f18c5e4afc8f8d255ee55f7e9eb230a7619f10cdd0ec845c211:glm:0", "kind": "failed", "reason": "judge output invalid", "run_id": "pilot", "stage": "review", "utc": "2027-01-02T13:18:48.064593+00:00"}
+{"item_id": "0870d84a64a14f18c5e4afc8f8d255ee55f7e9eb230a7619f10cdd0ec845c211:glm:2", "kind": "failed", "reason": "judge output invalid", "run_id": "pilot", "stage": "review", "utc": "2027-01-02T13:19:01.427502+00:00"}
+{"item_id": "0870d84a64a14f18c5e4afc8f8d255ee55f7e9eb230a7619f10cdd0ec845c211:mistral:0", "kind": "failed", "reason": "judge output invalid", "run_id": "pilot", "stage": "review", "utc": "2027-01-02T13:19:03.360322+00:00"}
+{"item_id": "0870d84a64a14f18c5e4afc8f8d255ee55f7e9eb230a7619f10cdd0ec845c211:mistral:1", "kind": "failed", "reason": "judge output invalid", "run_id": "pilot", "stage": "review", "utc": "2027-01-02T13:19:04.835735+00:00"}
+{"item_id": "0870d84a64a14f18c5e4afc8f8d255ee55f7e9eb230a7619f10cdd0ec845c211:mistral:2", "kind": "failed", "reason": "judge output invalid", "run_id": "pilot", "stage": "review", "utc": "2027-01-02T13:19:06.370876+00:00"}
+{"item_id": "087d06c28a705307a80d5d2858f0686ed1e65a7333a67c46e384c9bd12f7d77d:glm:0", "kind": "failed", "reason": "judge output invalid", "run_id": "pilot", "stage": "review", "utc": "2027-01-02T13:19:19.892536+00:00"}
+{"item_id": "087d06c28a705307a80d5d2858f0686ed1e65a7333a67c46e384c9bd12f7d77d:glm:1", "kind": "failed", "reason": "judge output invalid", "run_id": "pilot", "stage": "review", "utc": "2027-01-02T13:19:30.461664+00:00"}
+{"item_id": "087d06c28a705307a80d5d2858f0686ed1e65a7333a67c46e384c9bd12f7d77d:glm:2", "kind": "failed", "reason": "judge output invalid", "run_id": "pilot", "stage": "review", "utc": "2027-01-02T13:19:42.606825+00:00"}
+{"item_id": "087d06c28a705307a80d5d2858f0686ed1e65a7333a67c46e384c9bd12f7d77d:mistral:0", "kind": "failed", "reason": "judge output invalid", "run_id": "pilot", "stage": "review", "utc": "2027-01-02T13:19:44.245748+00:00"}
+{"item_id": "087d06c28a705307a80d5d2858f0686ed1e65a7333a67c46e384c9bd12f7d77d:mistral:1", "kind": "failed", "reason": "judge output invalid", "run_id": "pilot", "stage": "review", "utc": "2027-01-02T13:19:45.765919+00:00"}
+{"item_id": "087d06c28a705307a80d5d2858f0686ed1e65a7333a67c46e384c9bd12f7d77d:mistral:2", "kind": "failed", "reason": "judge output invalid", "run_id": "pilot", "stage": "review", "utc": "2027-01-02T13:19:47.247707+00:00"}
+{"item_id": "0a339d29a4c58b60a3ce8cf607ef07cc1cca6abb056c11b7348da8f906b07378:glm:0", "kind": "failed", "reason": "judge output invalid", "run_id": "pilot", "stage": "review", "utc": "2027-01-02T13:20:03.060837+00:00"}
+{"item_id": "0a339d29a4c58b60a3ce8cf607ef07cc1cca6abb056c11b7348da8f906b07378:glm:1", "kind": "failed", "reason": "judge output invalid", "run_id": "pilot", "stage": "review", "utc": "2027-01-02T13:20:17.001289+00:00"}
+{"item_id": "0a339d29a4c58b60a3ce8cf607ef07cc1cca6abb056c11b7348da8f906b07378:mistral:0", "kind": "failed", "reason": "judge output invalid", "run_id": "pilot", "stage": "review", "utc": "2027-01-02T13:20:26.077658+00:00"}
+{"item_id": "0a339d29a4c58b60a3ce8cf607ef07cc1cca6abb056c11b7348da8f906b07378:mistral:1", "kind": "failed", "reason": "judge output invalid", "run_id": "pilot", "stage": "review", "utc": "2027-01-02T13:20:28.638153+00:00"}
+{"item_id": "0a339d29a4c58b60a3ce8cf607ef07cc1cca6abb056c11b7348da8f906b07378:mistral:2", "kind": "failed", "reason": "judge output invalid", "run_id": "pilot", "stage": "review", "utc": "2027-01-02T13:20:31.073204+00:00"}
+{"item_id": "0bff796bb608294167225f792396a3c6cea7294707e4228f663113531a67ff31:glm:0", "kind": "failed", "reason": "judge output invalid", "run_id": "pilot", "stage": "review", "utc": "2027-01-02T13:20:43.484250+00:00"}
+{"item_id": "0bff796bb608294167225f792396a3c6cea7294707e4228f663113531a67ff31:glm:1", "kind": "failed", "reason": "judge output invalid", "run_id": "pilot", "stage": "review", "utc": "2027-01-02T13:20:54.579964+00:00"}
+{"item_id": "0bff796bb608294167225f792396a3c6cea7294707e4228f663113531a67ff31:mistral:0", "kind": "failed", "reason": "judge output invalid", "run_id": "pilot", "stage": "review", "utc": "2027-01-02T13:21:01.115009+00:00"}
+{"item_id": "0bff796bb608294167225f792396a3c6cea7294707e4228f663113531a67ff31:mistral:1", "kind": "failed", "reason": "judge output invalid", "run_id": "pilot", "stage": "review", "utc": "2027-01-02T13:21:02.777907+00:00"}
+{"item_id": "0bff796bb608294167225f792396a3c6cea7294707e4228f663113531a67ff31:mistral:2", "kind": "failed", "reason": "judge output invalid", "run_id": "pilot", "stage": "review", "utc": "2027-01-02T13:21:04.746463+00:00"}
+{"kind": "start", "mode": "live", "resume": false, "run_id": "pilot", "stage": "review", "utc": "2027-01-02T13:22:01.207698+00:00"}
+{"kind": "start", "run_id": "pilot", "stage": "review", "utc": "2027-01-02T13:22:01.217278+00:00"}
+{"kind": "start", "mode": "live", "resume": false, "run_id": "pilot", "stage": "review", "utc": "2027-01-02T15:23:26.384541+00:00"}
+{"kind": "start", "run_id": "pilot", "stage": "review", "utc": "2027-01-02T15:23:26.393386+00:00"}
+{"item_id": "8f1037bd9a31a203e34f62bb28e5027d068dd0a0f82aee057c48b9c92f23eb61:mistral:0", "kind": "failed", "reason": "cell unavailable", "run_id": "pilot", "stage": "review", "utc": "2027-01-02T15:23:55.999825+00:00"}
+{"item_id": "8f1037bd9a31a203e34f62bb28e5027d068dd0a0f82aee057c48b9c92f23eb61:mistral:1", "kind": "failed", "reason": "cell unavailable", "run_id": "pilot", "stage": "review", "utc": "2027-01-02T15:23:56.044590+00:00"}
+{"item_id": "8f1037bd9a31a203e34f62bb28e5027d068dd0a0f82aee057c48b9c92f23eb61:mistral:2", "kind": "failed", "reason": "cell unavailable", "run_id": "pilot", "stage": "review", "utc": "2027-01-02T15:23:56.093615+00:00"}
+{"kind": "exit", "rows_excluded": 5, "rows_failed": 1, "rows_in": 251, "rows_ok": 250, "rows_pending": 0, "run_id": "pilot", "stage": "review", "utc": "2027-01-02T16:03:15.790560+00:00"}
+{"kind": "start", "mode": "live", "resume": false, "run_id": "pilot", "stage": "review", "utc": "2027-01-02T16:10:53.479167+00:00"}
+{"kind": "start", "run_id": "pilot", "stage": "review", "utc": "2027-01-02T16:10:53.487931+00:00"}
+{"kind": "exit", "rows_excluded": 5, "rows_failed": 0, "rows_in": 251, "rows_ok": 251, "rows_pending": 0, "run_id": "pilot", "stage": "review", "utc": "2027-01-02T16:11:12.318711+00:00"}
+{"kind": "start", "mode": "offline", "resume": false, "run_id": "pilot", "stage": "aggregate", "utc": "2027-01-02T16:25:52.963853+00:00"}
+{"kind": "start", "run_id": "pilot", "stage": "aggregate", "utc": "2027-01-02T16:25:52.967414+00:00"}
+{"kind": "exit", "rows_excluded": 0, "rows_failed": 0, "rows_in": 251, "rows_ok": 251, "rows_pending": 0, "run_id": "pilot", "stage": "aggregate", "utc": "2027-01-02T16:25:52.996056+00:00"}

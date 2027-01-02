@@ -270,5 +270,24 @@ data/h9-holdout/gazeta-rows.json
 # the manifest (pairs.meta.json) with hashes stays in Git.
 data/h9-v3/pairs.jsonl
 
-# H10 run roots stay outside version control (D4a)
-/runs/
+# H10 run roots: bulky regenerable extracts (wikipedia/, dumps) stay out of
+# Git; the pilot run artifacts and the human annotations (curation, claims,
+# calibration panel) plus the LLM labels are kept under version control
+# (lead, 2027-01-02).
+!runs/
+runs/*
+!runs/H10/
+runs/H10/*
+!runs/H10/pilot/
+!runs/H10/data/
+runs/H10/data/*
+!runs/H10/data/register.jsonl
+!runs/H10/data/register-pilot-r1.jsonl
+!runs/H10/data/register-pilot-r2.jsonl
+!runs/H10/data/register-wiki-en.jsonl
+!runs/H10/data/register-wiki-ru.jsonl
+!runs/H10/data/wiki-candidates.jsonl
+!runs/H10/data/wiki-candidates.tsv
+!runs/H10/data/wiki-claims.tsv
+!runs/H10/data/wiki-curated.jsonl
+!runs/H10/data/wiki-curation.tsv

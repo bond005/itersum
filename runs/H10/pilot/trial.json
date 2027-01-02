@@ -1,0 +1,1 @@
+{"families":[{"accepted":20,"cost":15.967336414899997,"family":"inkling2","qualifies":true,"total":20},{"accepted":10,"cost":5.258074135499999,"family":"qwen4","qualifies":false,"total":20}],"pending":0,"recommendation":"inkling2","required_total":20,"run_id":"pilot","schema":"H10.1","threshold":18}

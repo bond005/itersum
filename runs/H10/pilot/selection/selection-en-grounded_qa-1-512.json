@@ -1,0 +1,67 @@
+{
+  "bin": "1-512",
+  "exclusions": 0,
+  "folds": [
+    {
+      "fold": 0,
+      "heldout_n": 6,
+      "heldout_r": 0.921201707252739,
+      "legacy": "mnli:6:window",
+      "modern": "gte:4:window",
+      "overall": "gte:4:window",
+      "training_n_groups": 4
+    },
+    {
+      "fold": 1,
+      "heldout_n": 6,
+      "heldout_r": 0.8701792639508827,
+      "legacy": "mnli:19:window",
+      "modern": "gte:10:window",
+      "overall": "gte:10:window",
+      "training_n_groups": 4
+    },
+    {
+      "fold": 2,
+      "heldout_n": 15,
+      "heldout_r": 0.7321467097813333,
+      "legacy": "mnli:13:window",
+      "modern": "bge:1:full",
+      "overall": "mnli:13:window",
+      "training_n_groups": 4
+    },
+    {
+      "fold": 3,
+      "heldout_n": 3,
+      "heldout_r": 0.9070894021351104,
+      "legacy": "mnli:8:window",
+      "modern": "bge:24:window",
+      "overall": "bge:24:window",
+      "training_n_groups": 4
+    },
+    {
+      "fold": 4,
+      "heldout_n": 6,
+      "heldout_r": 0.8246479784933332,
+      "legacy": "mnli:8:window",
+      "modern": "gte:10:window",
+      "overall": "gte:10:window",
+      "training_n_groups": 4
+    }
+  ],
+  "frequencies": {
+    "bge:24:window": 1,
+    "gte:10:window": 2,
+    "gte:4:window": 1,
+    "mnli:13:window": 1
+  },
+  "input_sha256": "1aa0dd6584c1359863e94231e7468819338593a65577e6c06413bdd5050aa992",
+  "language": "en",
+  "mode": "pilot_fold_simulation",
+  "n_groups": 12,
+  "n_pairs": 36,
+  "panel": "pilot",
+  "schema": "H10.1",
+  "task": "grounded_qa",
+  "track": "A",
+  "undefined": {}
+}

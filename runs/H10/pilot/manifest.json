@@ -1,0 +1,898 @@
+{
+  "analysis": {
+    "boundaries": [
+      512,
+      1024,
+      2048,
+      4096,
+      8192
+    ],
+    "delta": 0.02,
+    "eligibility": "both sides within D5a limits; complete ratings on development; bins frozen before selection",
+    "epsilon": 0.02,
+    "languages": [
+      "en",
+      "ru"
+    ],
+    "models": [
+      "gte:1:full",
+      "gte:1:window",
+      "gte:1:prefix",
+      "gte:2:full",
+      "gte:2:window",
+      "gte:2:prefix",
+      "gte:3:full",
+      "gte:3:window",
+      "gte:3:prefix",
+      "gte:4:full",
+      "gte:4:window",
+      "gte:4:prefix",
+      "gte:5:full",
+      "gte:5:window",
+      "gte:5:prefix",
+      "gte:6:full",
+      "gte:6:window",
+      "gte:6:prefix",
+      "gte:7:full",
+      "gte:7:window",
+      "gte:7:prefix",
+      "gte:8:full",
+      "gte:8:window",
+      "gte:8:prefix",
+      "gte:9:full",
+      "gte:9:window",
+      "gte:9:prefix",
+      "gte:10:full",
+      "gte:10:window",
+      "gte:10:prefix",
+      "gte:11:full",
+      "gte:11:window",
+      "gte:11:prefix",
+      "gte:12:full",
+      "gte:12:window",
+      "gte:12:prefix",
+      "bge:1:full",
+      "bge:1:window",
+      "bge:1:prefix",
+      "bge:2:full",
+      "bge:2:window",
+      "bge:2:prefix",
+      "bge:3:full",
+      "bge:3:window",
+      "bge:3:prefix",
+      "bge:4:full",
+      "bge:4:window",
+      "bge:4:prefix",
+      "bge:5:full",
+      "bge:5:window",
+      "bge:5:prefix",
+      "bge:6:full",
+      "bge:6:window",
+      "bge:6:prefix",
+      "bge:7:full",
+      "bge:7:window",
+      "bge:7:prefix",
+      "bge:8:full",
+      "bge:8:window",
+      "bge:8:prefix",
+      "bge:9:full",
+      "bge:9:window",
+      "bge:9:prefix",
+      "bge:10:full",
+      "bge:10:window",
+      "bge:10:prefix",
+      "bge:11:full",
+      "bge:11:window",
+      "bge:11:prefix",
+      "bge:12:full",
+      "bge:12:window",
+      "bge:12:prefix",
+      "bge:13:full",
+      "bge:13:window",
+      "bge:13:prefix",
+      "bge:14:full",
+      "bge:14:window",
+      "bge:14:prefix",
+      "bge:15:full",
+      "bge:15:window",
+      "bge:15:prefix",
+      "bge:16:full",
+      "bge:16:window",
+      "bge:16:prefix",
+      "bge:17:full",
+      "bge:17:window",
+      "bge:17:prefix",
+      "bge:18:full",
+      "bge:18:window",
+      "bge:18:prefix",
+      "bge:19:full",
+      "bge:19:window",
+      "bge:19:prefix",
+      "bge:20:full",
+      "bge:20:window",
+      "bge:20:prefix",
+      "bge:21:full",
+      "bge:21:window",
+      "bge:21:prefix",
+      "bge:22:full",
+      "bge:22:window",
+      "bge:22:prefix",
+      "bge:23:full",
+      "bge:23:window",
+      "bge:23:prefix",
+      "bge:24:full",
+      "bge:24:window",
+      "bge:24:prefix",
+      "mbert:1:window",
+      "mbert:2:window",
+      "mbert:3:window",
+      "mbert:4:window",
+      "mbert:5:window",
+      "mbert:6:window",
+      "mbert:7:window",
+      "mbert:8:window",
+      "mbert:9:window",
+      "mbert:10:window",
+      "mbert:11:window",
+      "mbert:12:window",
+      "xlmr:1:window",
+      "xlmr:2:window",
+      "xlmr:3:window",
+      "xlmr:4:window",
+      "xlmr:5:window",
+      "xlmr:6:window",
+      "xlmr:7:window",
+      "xlmr:8:window",
+      "xlmr:9:window",
+      "xlmr:10:window",
+      "xlmr:11:window",
+      "xlmr:12:window",
+      "mnli:1:window",
+      "mnli:2:window",
+      "mnli:3:window",
+      "mnli:4:window",
+      "mnli:5:window",
+      "mnli:6:window",
+      "mnli:7:window",
+      "mnli:8:window",
+      "mnli:9:window",
+      "mnli:10:window",
+      "mnli:11:window",
+      "mnli:12:window",
+      "mnli:13:window",
+      "mnli:14:window",
+      "mnli:15:window",
+      "mnli:16:window",
+      "mnli:17:window",
+      "mnli:18:window",
+      "mnli:19:window",
+      "mnli:20:window",
+      "mnli:21:window",
+      "mnli:22:window",
+      "mnli:23:window",
+      "mnli:24:window",
+      "rosberta:1:window",
+      "rosberta:2:window",
+      "rosberta:3:window",
+      "rosberta:4:window",
+      "rosberta:5:window",
+      "rosberta:6:window",
+      "rosberta:7:window",
+      "rosberta:8:window",
+      "rosberta:9:window",
+      "rosberta:10:window",
+      "rosberta:11:window",
+      "rosberta:12:window",
+      "rosberta:13:window",
+      "rosberta:14:window",
+      "rosberta:15:window",
+      "rosberta:16:window",
+      "rosberta:17:window",
+      "rosberta:18:window",
+      "rosberta:19:window",
+      "rosberta:20:window",
+      "rosberta:21:window",
+      "rosberta:22:window",
+      "rosberta:23:window",
+      "rosberta:24:window"
+    ],
+    "modes": [
+      "full",
+      "window",
+      "prefix"
+    ],
+    "planned_groups": {
+      "en": {
+        "A": 100,
+        "B": 100,
+        "C": 50
+      },
+      "ru": {
+        "A": 100,
+        "B": 100,
+        "C": 50
+      }
+    },
+    "resamples": 10000,
+    "reserved_family": [
+      "gigachat4"
+    ],
+    "reserved_topics": [],
+    "tasks": [
+      "grounded_qa",
+      "explanation",
+      "single_summary",
+      "multi_summary",
+      "editions",
+      "relatedness"
+    ],
+    "tie": "within 1e-12 of the maximum: lower measured p95 latency, then peak memory, then lexicographic (model, revision, layer, mode)"
+  },
+  "approval": {
+    "authorization": "H10 pilot authorization: study lead, 2027-01-01; thresholds δ=0.02/ε=0.02 approved; budget ceiling 1000 RUB; providers per H10-execution revision 1",
+    "date": "2027-01-01",
+    "owners": [
+      "lead"
+    ],
+    "permitted": [
+      "check",
+      "sources",
+      "split",
+      "generate",
+      "translate",
+      "compare",
+      "review",
+      "aggregate",
+      "score",
+      "select",
+      "trial",
+      "validate",
+      "freeze",
+      "test",
+      "export",
+      "verify"
+    ],
+    "protocol_digest": "9952bfd13ef61ad8858537936026e47ed9097313b15f1972eb1f6481b4ad5fe2"
+  },
+  "artifacts": [
+    {
+      "path": "../data/register-pilot-r2.jsonl",
+      "stage": "sources",
+      "status": "input",
+      "type": "register"
+    },
+    {
+      "path": "prompts.json",
+      "stage": "generate",
+      "status": "input",
+      "type": "prompts"
+    },
+    {
+      "path": "sources.jsonl",
+      "stage": "sources",
+      "status": "planned",
+      "type": "sources"
+    },
+    {
+      "path": "texts.jsonl",
+      "stage": "generate",
+      "status": "planned",
+      "type": "texts"
+    },
+    {
+      "path": "tasks.jsonl",
+      "stage": "split",
+      "status": "planned",
+      "type": "tasks"
+    },
+    {
+      "path": "split.jsonl",
+      "stage": "split",
+      "status": "planned",
+      "type": "split"
+    },
+    {
+      "path": "links.jsonl",
+      "stage": "compare",
+      "status": "planned",
+      "type": "links"
+    },
+    {
+      "path": "lineage.jsonl",
+      "stage": "generate",
+      "status": "planned",
+      "type": "lineage"
+    },
+    {
+      "path": "pairs.jsonl",
+      "stage": "generate",
+      "status": "planned",
+      "type": "pairs"
+    },
+    {
+      "path": "comparisons.jsonl",
+      "stage": "compare",
+      "status": "planned",
+      "type": "comparisons"
+    },
+    {
+      "path": "reviews.jsonl",
+      "stage": "review",
+      "status": "planned",
+      "type": "reviews"
+    },
+    {
+      "path": "labels.jsonl",
+      "stage": "aggregate",
+      "status": "planned",
+      "type": "labels"
+    },
+    {
+      "path": "facts.jsonl",
+      "stage": "aggregate",
+      "status": "planned",
+      "type": "facts"
+    },
+    {
+      "path": "agreement.jsonl",
+      "stage": "aggregate",
+      "status": "planned",
+      "type": "agreement"
+    },
+    {
+      "path": "scores.parquet",
+      "stage": "score",
+      "status": "planned",
+      "type": "scores"
+    },
+    {
+      "path": "calibration.json",
+      "stage": "score",
+      "status": "planned",
+      "type": "calibration"
+    },
+    {
+      "path": "trial.json",
+      "stage": "trial",
+      "status": "planned",
+      "type": "trial"
+    },
+    {
+      "path": "results.json",
+      "stage": "test",
+      "status": "planned",
+      "type": "results"
+    },
+    {
+      "path": "selection/en-grounded_qa-1-512.json",
+      "stage": "select",
+      "status": "planned",
+      "type": "selection:en:grounded_qa:1-512"
+    },
+    {
+      "path": "selection/en-grounded_qa-513-1024.json",
+      "stage": "select",
+      "status": "planned",
+      "type": "selection:en:grounded_qa:513-1024"
+    },
+    {
+      "path": "selection/en-grounded_qa-1025-2048.json",
+      "stage": "select",
+      "status": "planned",
+      "type": "selection:en:grounded_qa:1025-2048"
+    },
+    {
+      "path": "selection/en-grounded_qa-2049-4096.json",
+      "stage": "select",
+      "status": "planned",
+      "type": "selection:en:grounded_qa:2049-4096"
+    },
+    {
+      "path": "selection/en-grounded_qa-4097-8192.json",
+      "stage": "select",
+      "status": "planned",
+      "type": "selection:en:grounded_qa:4097-8192"
+    },
+    {
+      "path": "selection/en-explanation-1-512.json",
+      "stage": "select",
+      "status": "planned",
+      "type": "selection:en:explanation:1-512"
+    },
+    {
+      "path": "selection/en-explanation-513-1024.json",
+      "stage": "select",
+      "status": "planned",
+      "type": "selection:en:explanation:513-1024"
+    },
+    {
+      "path": "selection/en-explanation-1025-2048.json",
+      "stage": "select",
+      "status": "planned",
+      "type": "selection:en:explanation:1025-2048"
+    },
+    {
+      "path": "selection/en-explanation-2049-4096.json",
+      "stage": "select",
+      "status": "planned",
+      "type": "selection:en:explanation:2049-4096"
+    },
+    {
+      "path": "selection/en-explanation-4097-8192.json",
+      "stage": "select",
+      "status": "planned",
+      "type": "selection:en:explanation:4097-8192"
+    },
+    {
+      "path": "selection/en-single_summary-1-512.json",
+      "stage": "select",
+      "status": "planned",
+      "type": "selection:en:single_summary:1-512"
+    },
+    {
+      "path": "selection/en-single_summary-513-1024.json",
+      "stage": "select",
+      "status": "planned",
+      "type": "selection:en:single_summary:513-1024"
+    },
+    {
+      "path": "selection/en-single_summary-1025-2048.json",
+      "stage": "select",
+      "status": "planned",
+      "type": "selection:en:single_summary:1025-2048"
+    },
+    {
+      "path": "selection/en-single_summary-2049-4096.json",
+      "stage": "select",
+      "status": "planned",
+      "type": "selection:en:single_summary:2049-4096"
+    },
+    {
+      "path": "selection/en-single_summary-4097-8192.json",
+      "stage": "select",
+      "status": "planned",
+      "type": "selection:en:single_summary:4097-8192"
+    },
+    {
+      "path": "selection/en-multi_summary-1-512.json",
+      "stage": "select",
+      "status": "planned",
+      "type": "selection:en:multi_summary:1-512"
+    },
+    {
+      "path": "selection/en-multi_summary-513-1024.json",
+      "stage": "select",
+      "status": "planned",
+      "type": "selection:en:multi_summary:513-1024"
+    },
+    {
+      "path": "selection/en-multi_summary-1025-2048.json",
+      "stage": "select",
+      "status": "planned",
+      "type": "selection:en:multi_summary:1025-2048"
+    },
+    {
+      "path": "selection/en-multi_summary-2049-4096.json",
+      "stage": "select",
+      "status": "planned",
+      "type": "selection:en:multi_summary:2049-4096"
+    },
+    {
+      "path": "selection/en-multi_summary-4097-8192.json",
+      "stage": "select",
+      "status": "planned",
+      "type": "selection:en:multi_summary:4097-8192"
+    },
+    {
+      "path": "selection/en-editions-1-512.json",
+      "stage": "select",
+      "status": "planned",
+      "type": "selection:en:editions:1-512"
+    },
+    {
+      "path": "selection/en-editions-513-1024.json",
+      "stage": "select",
+      "status": "planned",
+      "type": "selection:en:editions:513-1024"
+    },
+    {
+      "path": "selection/en-editions-1025-2048.json",
+      "stage": "select",
+      "status": "planned",
+      "type": "selection:en:editions:1025-2048"
+    },
+    {
+      "path": "selection/en-editions-2049-4096.json",
+      "stage": "select",
+      "status": "planned",
+      "type": "selection:en:editions:2049-4096"
+    },
+    {
+      "path": "selection/en-editions-4097-8192.json",
+      "stage": "select",
+      "status": "planned",
+      "type": "selection:en:editions:4097-8192"
+    },
+    {
+      "path": "selection/ru-grounded_qa-1-512.json",
+      "stage": "select",
+      "status": "planned",
+      "type": "selection:ru:grounded_qa:1-512"
+    },
+    {
+      "path": "selection/ru-grounded_qa-513-1024.json",
+      "stage": "select",
+      "status": "planned",
+      "type": "selection:ru:grounded_qa:513-1024"
+    },
+    {
+      "path": "selection/ru-grounded_qa-1025-2048.json",
+      "stage": "select",
+      "status": "planned",
+      "type": "selection:ru:grounded_qa:1025-2048"
+    },
+    {
+      "path": "selection/ru-grounded_qa-2049-4096.json",
+      "stage": "select",
+      "status": "planned",
+      "type": "selection:ru:grounded_qa:2049-4096"
+    },
+    {
+      "path": "selection/ru-grounded_qa-4097-8192.json",
+      "stage": "select",
+      "status": "planned",
+      "type": "selection:ru:grounded_qa:4097-8192"
+    },
+    {
+      "path": "selection/ru-explanation-1-512.json",
+      "stage": "select",
+      "status": "planned",
+      "type": "selection:ru:explanation:1-512"
+    },
+    {
+      "path": "selection/ru-explanation-513-1024.json",
+      "stage": "select",
+      "status": "planned",
+      "type": "selection:ru:explanation:513-1024"
+    },
+    {
+      "path": "selection/ru-explanation-1025-2048.json",
+      "stage": "select",
+      "status": "planned",
+      "type": "selection:ru:explanation:1025-2048"
+    },
+    {
+      "path": "selection/ru-explanation-2049-4096.json",
+      "stage": "select",
+      "status": "planned",
+      "type": "selection:ru:explanation:2049-4096"
+    },
+    {
+      "path": "selection/ru-explanation-4097-8192.json",
+      "stage": "select",
+      "status": "planned",
+      "type": "selection:ru:explanation:4097-8192"
+    },
+    {
+      "path": "selection/ru-single_summary-1-512.json",
+      "stage": "select",
+      "status": "planned",
+      "type": "selection:ru:single_summary:1-512"
+    },
+    {
+      "path": "selection/ru-single_summary-513-1024.json",
+      "stage": "select",
+      "status": "planned",
+      "type": "selection:ru:single_summary:513-1024"
+    },
+    {
+      "path": "selection/ru-single_summary-1025-2048.json",
+      "stage": "select",
+      "status": "planned",
+      "type": "selection:ru:single_summary:1025-2048"
+    },
+    {
+      "path": "selection/ru-single_summary-2049-4096.json",
+      "stage": "select",
+      "status": "planned",
+      "type": "selection:ru:single_summary:2049-4096"
+    },
+    {
+      "path": "selection/ru-single_summary-4097-8192.json",
+      "stage": "select",
+      "status": "planned",
+      "type": "selection:ru:single_summary:4097-8192"
+    },
+    {
+      "path": "selection/ru-multi_summary-1-512.json",
+      "stage": "select",
+      "status": "planned",
+      "type": "selection:ru:multi_summary:1-512"
+    },
+    {
+      "path": "selection/ru-multi_summary-513-1024.json",
+      "stage": "select",
+      "status": "planned",
+      "type": "selection:ru:multi_summary:513-1024"
+    },
+    {
+      "path": "selection/ru-multi_summary-1025-2048.json",
+      "stage": "select",
+      "status": "planned",
+      "type": "selection:ru:multi_summary:1025-2048"
+    },
+    {
+      "path": "selection/ru-multi_summary-2049-4096.json",
+      "stage": "select",
+      "status": "planned",
+      "type": "selection:ru:multi_summary:2049-4096"
+    },
+    {
+      "path": "selection/ru-multi_summary-4097-8192.json",
+      "stage": "select",
+      "status": "planned",
+      "type": "selection:ru:multi_summary:4097-8192"
+    },
+    {
+      "path": "selection/ru-editions-1-512.json",
+      "stage": "select",
+      "status": "planned",
+      "type": "selection:ru:editions:1-512"
+    },
+    {
+      "path": "selection/ru-editions-513-1024.json",
+      "stage": "select",
+      "status": "planned",
+      "type": "selection:ru:editions:513-1024"
+    },
+    {
+      "path": "selection/ru-editions-1025-2048.json",
+      "stage": "select",
+      "status": "planned",
+      "type": "selection:ru:editions:1025-2048"
+    },
+    {
+      "path": "selection/ru-editions-2049-4096.json",
+      "stage": "select",
+      "status": "planned",
+      "type": "selection:ru:editions:2049-4096"
+    },
+    {
+      "path": "selection/ru-editions-4097-8192.json",
+      "stage": "select",
+      "status": "planned",
+      "type": "selection:ru:editions:4097-8192"
+    }
+  ],
+  "budget": {
+    "ceiling": 1000.0,
+    "concurrency": 1,
+    "currency": "rub",
+    "gpu_hours": 24,
+    "input_token_cap": 50000000,
+    "latency_cap": null,
+    "memory_cap": null,
+    "output_token_cap": 10000000,
+    "reader_hours": 80
+  },
+  "cutoff_utc": "2027-01-01T00:00:00Z",
+  "git_commit": "d2a3c86d4d7dfaca43fedd6804932a9d078a3772",
+  "hardware": {
+    "cluster": "Cascade ngpu09 (partition a800), holder job 140648: judge mistral-small-4 GPU 1,3 (TP=2) port 18212, max-model-len 65536 (lead, 2027-01-02 — the longest pilot pair exceeded 32k); generator qwen3-8b GPU 9 port 18122; translator qwen3.8-27b (cluster serving abandoned, cloud RouterAI used); tunnels 127.0.0.1:18212/18122/18123",
+    "workstation": "x86_64, NVIDIA GeForce RTX 3060 12 GB, 31 GB RAM"
+  },
+  "lock_sha256": "36eda3299922c01ff6f302803a426769967428401782851f6545004f8e54d35b",
+  "models": [
+    {
+      "api_version_id": "mistral-small-4",
+      "base_url": "http://127.0.0.1:18212/v1",
+      "chat_template_sha256": "e1ac482f1ae320e20974c60a8b09f7cd6477366f189ba81459789154961eb6cb",
+      "context_cap": 65536,
+      "date": "2027-01-01",
+      "decoding": {
+        "reasoning_effort": "none",
+        "seed_supported": true
+      },
+      "family": "mistral",
+      "id": "mistralai/Mistral-Small-4-119B-2603",
+      "output_cap": 4096,
+      "precision": "bf16",
+      "price": 0.0,
+      "provider": "cascade_vllm",
+      "reasoning_mode": "off",
+      "revision": "7ecb947bde3885a67436a956c76681660eb32456",
+      "role": "judge",
+      "tokenizer_revision": "7ecb947bde3885a67436a956c76681660eb32456"
+    },
+    {
+      "api_version_id": "glm-5.3-flash",
+      "chat_template_sha256": "2614a3c896d53e265f564c23701173c0049f985dacfbae79fc4bcd9f5ba083f4",
+      "context_cap": 1048576,
+      "date": "2027-01-01",
+      "decoding": {
+        "reasoning_effort": "low",
+        "thinking": {
+          "type": "enabled"
+        }
+      },
+      "family": "glm",
+      "id": "glm-5.3-flash",
+      "output_cap": 4096,
+      "precision": null,
+      "price": 41.5014,
+      "provider": "zai",
+      "reasoning_mode": "low",
+      "revision": null,
+      "role": "judge",
+      "tokenizer_id": "zai-org/GLM-5.3-Flash",
+      "tokenizer_revision": "46a050bec13002ad29ee795c16e61cf4fa3c4a9c"
+    },
+    {
+      "api_version_id": "qwen3-8b",
+      "base_url": "http://127.0.0.1:18122/v1",
+      "chat_template_sha256": "a55ee1b1660128b7098723e0abcd92caa0788061051c62d51cbe87d9cf1974d8",
+      "context_cap": 32768,
+      "date": "2027-01-01",
+      "decoding": {
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        },
+        "seed_supported": true
+      },
+      "family": "qwen38",
+      "id": "Qwen/Qwen3-8B",
+      "output_cap": 12288,
+      "precision": "bfloat16",
+      "price": 0.0,
+      "provider": "cascade_vllm",
+      "reasoning_mode": "off",
+      "revision": "b968826d9c46dd6066d109eabc6255188de91218",
+      "role": "generator",
+      "tokenizer_revision": "b968826d9c46dd6066d109eabc6255188de91218"
+    },
+    {
+      "api_version_id": "meno-lite",
+      "base_url": "http://127.0.0.1:8080/v1",
+      "chat_template_sha256": "c65f64c2b51523cfdfed02735fc17579e9e660dcc32c1dcacd4e515253a40048",
+      "context_cap": 16384,
+      "date": "2027-01-01",
+      "decoding": {
+        "seed_supported": true
+      },
+      "family": "meno",
+      "id": "bond005/meno-lite-0.1-gguf",
+      "output_cap": 12288,
+      "precision": "IQ3_M",
+      "price": 0.0,
+      "provider": "llama_server",
+      "reasoning_mode": "off",
+      "revision": "c3fa942ed4dd12d57d2c80fe32e197d20171951d",
+      "role": "generator",
+      "tokenizer_id": "bond005/meno-lite-0.1",
+      "tokenizer_revision": "a1c712fb18744ff1d69502a17ef82687bf65b4ec",
+      "weights_sha256": "271223b473cad2c80920d5413d01e38810836450e6e538f006122deac3c757c2"
+    },
+    {
+      "api_version_id": "gemma-4",
+      "base_url": "http://127.0.0.1:8081/v1",
+      "chat_template_sha256": "0a2c8073c878ab1da004bee933a998606537bbb62016310352c7285c3f01c5b5",
+      "context_cap": 16384,
+      "date": "2027-01-01",
+      "decoding": {
+        "seed_supported": true
+      },
+      "family": "gemma4",
+      "id": "unsloth/gemma-4-E4B-it-GGUF",
+      "output_cap": 12288,
+      "precision": "Q3_K_M",
+      "price": 0.0,
+      "provider": "llama_server",
+      "reasoning_mode": "off",
+      "revision": "bfc15c382204943c3a8fff0c750b94ae2364d7a3",
+      "role": "generator",
+      "tokenizer_id": "google/gemma-4-E4B-it",
+      "tokenizer_revision": "4ecc2ba63bcac23ba4a767fc87025b1450f84c9c",
+      "weights_sha256": "0980898d0e7d9c75cea05141bf4010393312101ef6cf5b31f8197e0de18655f4"
+    },
+    {
+      "api_version_id": "sber/gigachat-4",
+      "chat_template_sha256": null,
+      "context_cap": 1000000,
+      "date": "2027-01-01",
+      "decoding": {
+        "provider": {
+          "only": [
+            "cloud-ru"
+          ]
+        },
+        "reasoning": {
+          "enabled": false
+        },
+        "seed_supported": true
+      },
+      "family": "gigachat4",
+      "id": "sber/gigachat-4",
+      "output_cap": 12288,
+      "precision": "unknown",
+      "price": 9.1,
+      "provider": "routerai",
+      "reasoning_mode": "low",
+      "revision": null,
+      "role": "reserved_generator",
+      "tokenizer_revision": null
+    },
+    {
+      "api_version_id": "thinkingmachines/inkling-2-mini",
+      "chat_template_sha256": "53a9035f3255945704b5857657cfb00c1165090c0641c4f782a0cbf268cc16dc",
+      "context_cap": 1048576,
+      "date": "2027-01-01",
+      "decoding": {
+        "provider": {
+          "only": [
+            "deepinfra"
+          ]
+        },
+        "reasoning": {
+          "enabled": false
+        },
+        "seed_supported": true
+      },
+      "family": "inkling2",
+      "id": "thinkingmachines/inkling-2-mini",
+      "output_cap": 8192,
+      "precision": "fp4",
+      "price": 32.3711,
+      "provider": "routerai",
+      "reasoning_mode": "low",
+      "revision": null,
+      "role": "translator",
+      "tokenizer_id": "/home/bond005/models/Inkling-2-Mini",
+      "tokenizer_revision": null
+    },
+    {
+      "api_version_id": "qwen/qwen3.8-27b",
+      "chat_template_sha256": "af16f654968d47d09a6c604e00370b12dbc21f76456f59c9e98b82e84d9f6375",
+      "context_cap": 262144,
+      "date": "2027-01-02",
+      "decoding": {
+        "provider": {
+          "only": [
+            "selectel"
+          ]
+        },
+        "reasoning": {
+          "enabled": false
+        },
+        "seed_supported": true
+      },
+      "family": "qwen3827",
+      "id": "Qwen/Qwen3.8-27B",
+      "output_cap": 8192,
+      "precision": "fp4",
+      "price": 228.1825,
+      "provider": "routerai",
+      "reasoning_mode": "off",
+      "revision": null,
+      "role": "translator",
+      "tokenizer_id": "Qwen/Qwen3.8-27B",
+      "tokenizer_revision": "37561816e66b5b9153b1b64c10968c18c1e6f4a0"
+    }
+  ],
+  "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "phase": "pilot",
+  "prompts_sha256": "f892a989a6b4818b53cf60ed98df7786bff962836281176eb98f27dcb16b52ce",
+  "protocol_sha256": "9952bfd13ef61ad8858537936026e47ed9097313b15f1972eb1f6481b4ad5fe2",
+  "run_id": "pilot",
+  "schema": "H10.1",
+  "seed": 42,
+  "software": {
+    "llama_cpp": "b13880",
+    "pyarrow": "27.0.0",
+    "python": "3.12.7",
+    "torch": "2.16.0+cu132",
+    "transformers": "5.27.1",
+    "vllm_cluster": "0.28 (venv-judge, native mistral loader; actual_env CUDA 12.6)"
+  },
+  "source_registry_sha256": "8395b4e90df2bc4a21bdc5485402a3585e3f836846ecf10027d6e50838bc4148",
+  "split_sha256": null
+}
