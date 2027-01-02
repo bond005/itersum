@@ -1587,6 +1587,34 @@ def run_translate(
             run_texts_path, text_rows, existing_texts,
         )
     pairs_out.sort(key=lambda row: str(row["pair_id"]))
+    ok_cells = {
+        (str(row["task_id"]), str(row["origin"]))
+        for row in pairs_out
+        if row["variant"] == "translation" and row["status"] == "ok"
+    }
+    if ok_cells:
+        pairs_out = [
+            row
+            for row in pairs_out
+            if not (
+                row["variant"] == "translation"
+                and row["status"] != "ok"
+                and (str(row["task_id"]), str(row["origin"])) in ok_cells
+            )
+        ]
+    pair_ids = {str(row["pair_id"]) for row in pairs_out}
+    text_ids = {str(row["text_id"]) for row in text_rows} | {
+        str(key) for key in existing_texts
+    }
+    reviews_out = [
+        row
+        for row in reviews_out
+        if not (
+            row["kind"] == "translation_check"
+            and str(row["item_id"]) not in pair_ids
+            and str(row["item_id"]) not in text_ids
+        )
+    ]
     if pairs_out:
         _write_rows(pairs_path, _dedup_last(pairs_out, "pair_id"))
     if reviews_out:

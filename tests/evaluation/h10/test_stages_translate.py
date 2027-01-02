@@ -376,6 +376,37 @@ def test_rerun_replaces_failed_rows_without_duplicates(tmp_path: Path) -> None:
     assert reviews[0]["status"] == "failed"
 
 
+def test_success_replaces_stale_failed_cell(tmp_path: Path) -> None:
+    """Успех после неудачи вытесняет устаревшую failed-строку клетки и её отзыв."""
+
+    class AlwaysDropping(Dropping):
+        def __call__(
+            self,
+            attempt: int,
+            fingerprint: CallFingerprint,
+            *,
+            system: str | None = None,
+            user: str = "",
+        ) -> ProviderResult:
+            result = super().__call__(0 if attempt else 0, fingerprint, system=system, user=user)
+            items = [item for item in json.loads(result.output) if item["id"] != "body"]
+            return ProviderResult(True, "stop", json.dumps(items, ensure_ascii=False), result.usage)
+
+    bad = AlwaysDropping(
+        drop="body", role="translator", family="inkling", name="inkling", seed=42
+    )
+    assert run(tmp_path, [task_row()], {"primary": bad})["rows_failed"] == 1
+    echo = Echo(role="translator", family="inkling", name="inkling", seed=42)
+    assert run(tmp_path, [task_row()], {"primary": echo})["rows_ok"] == 1
+    pairs = read_jsonl(tmp_path / "pairs.jsonl")
+    assert len(pairs) == 1
+    assert pairs[0]["status"] == "ok"
+    reviews = read_jsonl(tmp_path / "reviews.jsonl")
+    assert len(reviews) == 1
+    assert reviews[0]["status"] == "ok"
+    assert reviews[0]["reason"] == "pass"
+
+
 def test_second_verification_failure_excludes(tmp_path: Path) -> None:
     class AlwaysDropping(Dropping):
         def __call__(
