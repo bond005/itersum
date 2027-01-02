@@ -62,6 +62,25 @@ def build_parser() -> argparse.ArgumentParser:
     wiki.add_argument("--min-chars", type=int, default=3000)
     wiki.add_argument("--max-rows", type=int, default=None)
     wiki.add_argument("--page-props", metavar="PATH", help="page_props.sql.gz (QID mapping)")
+    wiki_hf = subparsers.add_parser(
+        "wikipedia-hf", help="build candidate rows from the wikimedia/wikipedia HF parquet"
+    )
+    wiki_hf.add_argument("--parquet-dir", metavar="PATH", required=True)
+    wiki_hf.add_argument("--out-dir", metavar="PATH", required=True)
+    wiki_hf.add_argument("--register", metavar="PATH", required=True, help="output register.jsonl")
+    wiki_hf.add_argument("--language", required=True, choices=("ru", "en"))
+    wiki_hf.add_argument("--revision", required=True, help="snapshot, e.g. 20231101")
+    wiki_hf.add_argument("--reviewer", default="lead")
+    wiki_hf.add_argument(
+        "--review-ref", default="lead decision 2027-01-02: public Wikipedia snapshots"
+    )
+    wiki_hf.add_argument(
+        "--retrieved-utc",
+        default=datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    )
+    wiki_hf.add_argument("--min-chars", type=int, default=3000)
+    wiki_hf.add_argument("--max-rows", type=int, default=None)
+    wiki_hf.add_argument("--page-props", metavar="PATH", help="page_props.sql.gz (QID mapping)")
     return parser
 
 
@@ -100,6 +119,34 @@ def main(argv: Sequence[str] | None = None) -> int:
                 qids = load_page_props(Path(args.page_props))
             rows, skipped = extract_wikipedia(
                 Path(args.dump),
+                Path(args.out_dir),
+                language=args.language,
+                revision=args.revision,
+                reviewer=args.reviewer,
+                review_ref=args.review_ref,
+                retrieved_utc=args.retrieved_utc,
+                qid_by_page_id=qids,
+                min_chars=int(args.min_chars),
+                max_rows=args.max_rows,
+            )
+            write_register(Path(args.register), rows)
+            print(
+                json.dumps(
+                    {"rows": len(rows), "skipped": skipped},
+                    ensure_ascii=False,
+                    separators=(",", ":"),
+                )
+            )
+            return 0
+        if args.command == "wikipedia-hf":
+            from itersum.evaluation.h10.register import extract_wikipedia_hf
+            from itersum.evaluation.h10.wikidata import load_page_props
+
+            qids = None
+            if args.page_props:
+                qids = load_page_props(Path(args.page_props))
+            rows, skipped = extract_wikipedia_hf(
+                Path(args.parquet_dir),
                 Path(args.out_dir),
                 language=args.language,
                 revision=args.revision,
