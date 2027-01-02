@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import gzip
 import re
+from collections.abc import Mapping
 from pathlib import Path
 
 from itersum.evaluation.h10.errors import InvalidInputError
@@ -19,12 +20,16 @@ _PAIR = re.compile(r"\((\d+),'wikibase_item','(Q\d+)'\)")
 def load_page_props(path: Path) -> dict[int, str]:
     """Прочитать пары page_id → QID из page_props.sql.gz (wikibase_item)."""
     try:
-        handle = gzip.open(path, "rt", encoding="utf-8", errors="replace")
+        with gzip.open(path, "rt", encoding="utf-8", errors="replace") as handle:
+            qids: dict[int, str] = {}
+            for line in handle:
+                for match in _PAIR.finditer(line):
+                    qids[int(match.group(1))] = match.group(2)
     except OSError as exc:
         raise InvalidInputError(f"cannot open page_props {path}: {exc}") from exc
-    qids: dict[int, str] = {}
-    with handle:
-        for line in handle:
-            for match in _PAIR.finditer(line):
-                qids[int(match.group(1))] = match.group(2)
     return qids
+
+
+def pair_qids(left: Mapping[int, str], right: Mapping[int, str]) -> list[str]:
+    """QID, присутствующие в обоих словарях page_id → QID (кандидаты B)."""
+    return sorted(set(left.values()) & set(right.values()))
