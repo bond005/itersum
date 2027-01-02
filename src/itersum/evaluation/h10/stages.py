@@ -108,6 +108,21 @@ def _write_rows(path: Path, rows: Sequence[Mapping[str, Any]]) -> None:
     tmp.replace(path)
 
 
+def _dedup_last(
+    rows: Sequence[Mapping[str, Any]], key: str
+) -> list[dict[str, Any]]:
+    """Последняя запись с одинаковым ключом побеждает; порядок — по ключу.
+
+    Повторный запуск этапа дописывает новые строки для переделанных задач;
+    таблицы адресуются по ID, поэтому при записи дубликаты исключаются, а
+    свежий статус заменяет прежний.
+    """
+    merged: dict[str, dict[str, Any]] = {}
+    for row in rows:
+        merged[str(row[key])] = dict(row)
+    return [merged[k] for k in sorted(merged)]
+
+
 def _flush_pairs_texts(
     pairs_path: Path,
     pairs_out: Sequence[Mapping[str, Any]],
@@ -122,7 +137,10 @@ def _flush_pairs_texts(
     """
     _write_rows(
         pairs_path,
-        sorted(pairs_out, key=lambda row: str(row["pair_id"])),
+        sorted(
+            _dedup_last(pairs_out, "pair_id"),
+            key=lambda row: str(row["pair_id"]),
+        ),
     )
     merged: dict[str, Mapping[str, Any]] = {
         str(row["text_id"]): row for row in text_rows
@@ -147,7 +165,10 @@ def _flush_translate(
     _flush_pairs_texts(pairs_path, pairs_out, run_texts_path, text_rows, new_texts)
     _write_rows(
         reviews_path,
-        sorted(reviews_out, key=lambda row: str(row["review_id"])),
+        sorted(
+            _dedup_last(reviews_out, "review_id"),
+            key=lambda row: str(row["review_id"]),
+        ),
     )
 
 
@@ -1228,15 +1249,15 @@ def run_translate(
             raise IntegrityError(f"duplicate source_id {key!r} in {sources}")
         by_source_id[key] = row
     pairs_path = run_root / "pairs.jsonl"
-    existing_pairs: dict[str, dict[str, Any]] = {}
+    pairs_by_id: dict[str, dict[str, Any]] = {}
     if pairs_path.exists():
         for row in _read_rows(pairs_path, PAIR_FIELDS, PAIR_OPTIONAL):
-            existing_pairs[str(row["pair_id"])] = row
+            pairs_by_id[str(row["pair_id"])] = dict(row)
     reviews_path = run_root / "reviews.jsonl"
-    existing_reviews: dict[str, dict[str, Any]] = {}
+    reviews_by_id: dict[str, dict[str, Any]] = {}
     if reviews_path.exists():
         for row in _read_rows(reviews_path, REVIEW_FIELDS, REVIEW_OPTIONAL):
-            existing_reviews[str(row["review_id"])] = row
+            reviews_by_id[str(row["review_id"])] = dict(row)
     existing_texts: dict[str, dict[str, Any]] = {}
     run_texts_path = run_root / "texts.jsonl"
     if run_texts_path.exists():
@@ -1252,8 +1273,8 @@ def run_translate(
         "rows_failed": 0,
         "rows_pending": 0,
     }
-    pairs_out = [dict(row) for row in existing_pairs.values()]
-    reviews_out = [dict(row) for row in existing_reviews.values()]
+    pairs_out = [dict(row) for row in pairs_by_id.values()]
+    reviews_out = [dict(row) for row in reviews_by_id.values()]
     for task in task_rows:
         if task["track"] != "B":
             counts["rows_excluded"] += 1
@@ -1567,9 +1588,9 @@ def run_translate(
         )
     pairs_out.sort(key=lambda row: str(row["pair_id"]))
     if pairs_out:
-        _write_rows(pairs_path, pairs_out)
+        _write_rows(pairs_path, _dedup_last(pairs_out, "pair_id"))
     if reviews_out:
-        _write_rows(reviews_path, reviews_out)
+        _write_rows(reviews_path, _dedup_last(reviews_out, "review_id"))
     merged_texts: dict[str, dict[str, Any]] = {
         str(row["text_id"]): row for row in text_rows
     }

@@ -343,6 +343,39 @@ def test_missing_id_retries_once_with_defect_list(tmp_path: Path) -> None:
     assert "defects" in dropping.inputs[1][1]
 
 
+def test_rerun_replaces_failed_rows_without_duplicates(tmp_path: Path) -> None:
+    """Повторный запуск неудачной задачи заменяет пару и отзыв, а не дублирует."""
+
+    class AlwaysDropping(Dropping):
+        def __call__(
+            self,
+            attempt: int,
+            fingerprint: CallFingerprint,
+            *,
+            system: str | None = None,
+            user: str = "",
+        ) -> ProviderResult:
+            result = super().__call__(0 if attempt else 0, fingerprint, system=system, user=user)
+            items = [item for item in json.loads(result.output) if item["id"] != "body"]
+            return ProviderResult(True, "stop", json.dumps(items, ensure_ascii=False), result.usage)
+
+    bad = AlwaysDropping(
+        drop="body", role="translator", family="inkling", name="inkling", seed=42
+    )
+    first = run(tmp_path, [task_row()], {"primary": bad})
+    assert first["rows_failed"] == 1
+    second = run(tmp_path, [task_row()], {"primary": bad})
+    assert second["rows_failed"] == 1
+    pairs = read_jsonl(tmp_path / "pairs.jsonl")
+    pair_ids = [p["pair_id"] for p in pairs]
+    assert len(pair_ids) == len(set(pair_ids)) == 1
+    assert pairs[0]["status"] == "failed"
+    reviews = read_jsonl(tmp_path / "reviews.jsonl")
+    review_ids = [r["review_id"] for r in reviews]
+    assert len(review_ids) == len(set(review_ids)) == 1
+    assert reviews[0]["status"] == "failed"
+
+
 def test_second_verification_failure_excludes(tmp_path: Path) -> None:
     class AlwaysDropping(Dropping):
         def __call__(
