@@ -71,7 +71,7 @@ def _default_encoder() -> Callable[[Sequence[str]], Sequence[Sequence[float]]]:
         vectors = model.encode(
             list(titles), normalize_embeddings=True, convert_to_numpy=True
         )
-        return vectors.tolist()
+        return [list(map(float, vector)) for vector in vectors]
 
     return encode
 
