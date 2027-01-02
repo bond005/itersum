@@ -108,6 +108,49 @@ def _write_rows(path: Path, rows: Sequence[Mapping[str, Any]]) -> None:
     tmp.replace(path)
 
 
+def _flush_pairs_texts(
+    pairs_path: Path,
+    pairs_out: Sequence[Mapping[str, Any]],
+    run_texts_path: Path,
+    text_rows: Sequence[Mapping[str, Any]],
+    new_texts: Mapping[str, Mapping[str, Any]],
+) -> None:
+    """Инкрементальная запись пар и текстов после каждого завершённого объекта.
+
+    Оплаченные вызовы не должны теряться при обрыве этапа: повторный запуск
+    пропускает уже записанные ``ok``-строки (иденпотентность ``--resume``).
+    """
+    _write_rows(
+        pairs_path,
+        sorted(pairs_out, key=lambda row: str(row["pair_id"])),
+    )
+    merged: dict[str, Mapping[str, Any]] = {
+        str(row["text_id"]): row for row in text_rows
+    }
+    merged.update(new_texts)
+    _write_rows(
+        run_texts_path,
+        [dict(merged[key]) for key in sorted(merged)],
+    )
+
+
+def _flush_translate(
+    pairs_path: Path,
+    pairs_out: Sequence[Mapping[str, Any]],
+    reviews_path: Path,
+    reviews_out: Sequence[Mapping[str, Any]],
+    run_texts_path: Path,
+    text_rows: Sequence[Mapping[str, Any]],
+    new_texts: Mapping[str, Mapping[str, Any]],
+) -> None:
+    """Инкрементальная запись пар, отзывов и текстов после каждой задачи."""
+    _flush_pairs_texts(pairs_path, pairs_out, run_texts_path, text_rows, new_texts)
+    _write_rows(
+        reviews_path,
+        sorted(reviews_out, key=lambda row: str(row["review_id"])),
+    )
+
+
 def _normalize(raw: bytes) -> str:
     """Нормализация D4a: CRLF/CR → LF, NFC, только внешние пробелы."""
     text = raw.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
@@ -890,6 +933,13 @@ def run_generate(
             )
             counts["rows_ok"] += 1
             events.event("item", item_id=key, status="ok")
+            _flush_pairs_texts(
+                pairs_path,
+                pairs_out,
+                run_texts_path,
+                text_rows,
+                existing_texts,
+            )
     pairs_out.sort(key=lambda row: str(row["pair_id"]))
     _write_rows(pairs_path, pairs_out)
     merged_texts: dict[str, dict[str, Any]] = {
@@ -1491,6 +1541,10 @@ def run_translate(
             counts["rows_failed"] += 1
         else:
             counts["rows_ok"] += 1
+        _flush_translate(
+            pairs_path, pairs_out, reviews_path, reviews_out,
+            run_texts_path, text_rows, existing_texts,
+        )
     pairs_out.sort(key=lambda row: str(row["pair_id"]))
     if pairs_out:
         _write_rows(pairs_path, pairs_out)
@@ -2113,6 +2167,10 @@ def run_review(
             counts["rows_failed"] += 1
         else:
             counts["rows_ok"] += 1
+        _write_rows(
+            reviews_path,
+            sorted(reviews_out, key=lambda row: str(row["review_id"])),
+        )
     for comparison in comparison_rows:
         counts["rows_in"] += 1
         comparison_id = str(comparison["comparison_id"])
@@ -2227,6 +2285,10 @@ def run_review(
             counts["rows_failed"] += 1
         else:
             counts["rows_ok"] += 1
+        _write_rows(
+            reviews_path,
+            sorted(reviews_out, key=lambda row: str(row["review_id"])),
+        )
     reviews_out.sort(key=lambda row: str(row["review_id"]))
     if reviews_out:
         _write_rows(reviews_path, reviews_out)

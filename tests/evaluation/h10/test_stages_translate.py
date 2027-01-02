@@ -567,3 +567,101 @@ def test_ambiguous_edition_is_pending(tmp_path: Path) -> None:
     )
     assert summary["rows_pending"] == 1
     assert echo.calls == []
+
+
+def second_task_row() -> dict[str, Any]:
+    return {
+        "task_id": "b2",
+        "track": "B",
+        "task": "edition",
+        "language": "en",
+        "domain": "history",
+        "topic_id": "top1",
+        "group_id": "g1",
+        "split": "development",
+        "instruction": "Compare editions.",
+        "evidence_ids": [],
+        "reference_id": "en_ref",
+        "target_bin": "long",
+        "provenance": "editorial",
+        "reserved": False,
+    }
+
+
+class CrashOnCall(Echo):
+    """Успешен на первом вызове, дальше — BudgetError (имитация обрыва этапа)."""
+
+    def __init__(self, **kwargs: Any) -> None:
+        super().__init__(**kwargs)
+        self.calls_done = 0
+
+    def __call__(
+        self,
+        attempt: int,
+        fingerprint: CallFingerprint,
+        *,
+        system: str | None = None,
+        user: str = "",
+    ) -> ProviderResult:
+        self.calls_done += 1
+        if self.calls_done > 1:
+            from itersum.evaluation.h10.errors import BudgetError
+
+            raise BudgetError("simulated crash")
+        return super().__call__(attempt, fingerprint, system=system, user=user)
+
+
+def run_translate_two(
+    tmp_path: Path,
+    providers: dict[str, Any],
+) -> None:
+    run_translate(
+        write_jsonl(tmp_path, "tasks.jsonl", [task_row(), second_task_row()]),
+        write_jsonl(tmp_path, "texts.jsonl", texts_rows()),
+        write_jsonl(tmp_path, "split.jsonl", split_rows()),
+        write_jsonl(tmp_path, "sources.jsonl", sources_rows()),
+        tmp_path,
+        run_id="r1",
+        providers=providers,
+        every_nth=10,
+        prompts=prompts(),
+        budget=budget(),
+        sleep=lambda _delay: None,
+    )
+
+
+def test_crash_mid_run_keeps_paid_results(tmp_path: Path) -> None:
+    """Оплаченный результат первой задачи переживает обрыв этапа (D6b)."""
+    from itersum.evaluation.h10.errors import BudgetError
+
+    crashy = CrashOnCall(role="translator", family="inkling", name="inkling", seed=42)
+    with pytest.raises(BudgetError):
+        run_translate_two(tmp_path, {"primary": crashy})
+    pairs = read_jsonl(tmp_path / "pairs.jsonl")
+    ok_pairs = [p for p in pairs if p["status"] == "ok"]
+    assert len(ok_pairs) == 1
+    assert ok_pairs[0]["task_id"] == "b1"  # результат b1 сохранён
+    translations = [
+        r for r in read_jsonl(tmp_path / "texts.jsonl") if r["role"] == "translation"
+    ]
+    assert len(translations) == 1
+    checks = [
+        r for r in read_jsonl(tmp_path / "reviews.jsonl")
+        if r["kind"] == "translation_check" and r["status"] == "ok"
+    ]
+    assert len(checks) == 1
+
+
+def test_resume_after_crash_skips_paid_results(tmp_path: Path) -> None:
+    """Повторный запуск после обрыва не переплачивает за сделанное."""
+    from itersum.evaluation.h10.errors import BudgetError
+
+    crashy = CrashOnCall(role="translator", family="inkling", name="inkling", seed=42)
+    with pytest.raises(BudgetError):
+        run_translate_two(tmp_path, {"primary": crashy})
+    echo = Echo(role="translator", family="inkling", name="inkling", seed=42)
+    run_translate_two(tmp_path, {"primary": echo})
+    assert len(echo.calls) == 1  # только b2: b1 пропущен по ok-паре
+    pairs = read_jsonl(tmp_path / "pairs.jsonl")
+    ok_pairs = [p for p in pairs if p["status"] == "ok"]
+    assert {p["task_id"] for p in ok_pairs} == {"b1", "b2"}
