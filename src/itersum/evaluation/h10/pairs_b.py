@@ -26,8 +26,8 @@ from itersum.evaluation.h10.errors import InvalidInputError
 from itersum.evaluation.h10.stages import REGISTER_OPTIONAL, REGISTER_REQUIRED
 from itersum.evaluation.h10.tables import read_table
 
-GIGA_MODEL = "ai-sage/Giga-Embeddings-instruct-480M-0826"
-GIGA_REVISION = "1763d603adac8057bd6482a708001b0ed2e0a903"
+GIGA_MODEL = "ai-sage/Giga-Embeddings-instruct-3B-0826"
+GIGA_REVISION = "b71168088212f0a13688514e4fc288a86106c4e4"
 
 _NUMERIC = re.compile(r"^\d+(?:[.,]\d+)?$")
 

@@ -403,19 +403,19 @@ def test_wikipedia_hf_extracts_parquet_rows(tmp_path: Path) -> None:
         tmp_path,
         [
             {
-                "id": 42,
+                "id": "42",
                 "url": "https://en.wikipedia.org/wiki/?curid=42",
                 "title": "Lithuania",
                 "text": "Lithuania is a country. " + ("Text " * 300),
             },
             {
-                "id": 43,
+                "id": "43",
                 "url": "https://en.wikipedia.org/wiki/?curid=43",
                 "title": "Ambiguous (disambiguation)",
                 "text": "Text " * 300,
             },
             {
-                "id": 44,
+                "id": "44",
                 "url": "https://en.wikipedia.org/wiki/?curid=44",
                 "title": "Tiny page",
                 "text": "short",

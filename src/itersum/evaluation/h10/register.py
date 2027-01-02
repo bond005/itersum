@@ -285,8 +285,8 @@ def extract_wikipedia_hf(
                 encoding="utf-8",
             )
             optional: dict[str, Any] = {"page_id": str(page_id)}
-            if isinstance(page_id, int):
-                qid = qids.get(page_id)
+            if str(page_id).isdigit():
+                qid = qids.get(int(page_id))
                 if qid is not None:
                     optional["qid"] = qid
             rows.append(
