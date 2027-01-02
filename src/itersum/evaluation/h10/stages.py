@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from itersum.evaluation.h10.canonical import canonical_sha256, sha256_hex
-from itersum.evaluation.h10.errors import IntegrityError, InvalidInputError
+from itersum.evaluation.h10.errors import BudgetError, IntegrityError, InvalidInputError
 from itersum.evaluation.h10.logs import EventLog
 from itersum.evaluation.h10.providers import (
     CallFingerprint,
@@ -2199,6 +2199,31 @@ def run_review(
                     ]
                 )
                 user = "\n".join(user_parts)
+                input_tokens = judge.count_chat(None, user)
+                try:
+                    check_send(
+                        int(judge_spec.context_cap), input_tokens, JUDGE_RESERVE
+                    )
+                except BudgetError as exc:
+                    item_failed = True
+                    reviews_out.append(
+                        {
+                            "review_id": expected_id,
+                            "item_id": pair_id,
+                            "reviewer_id": family,
+                            "kind": "model",
+                            "view": view,
+                            "order": order,
+                            "status": "failed",
+                            "reason": f"cell unavailable: {exc}",
+                        }
+                    )
+                    events.event(
+                        "failed",
+                        item_id=f"{pair_id}:{family}:{view}",
+                        reason="cell unavailable",
+                    )
+                    continue
                 parsed, request_id = _judge_call(
                     judge=judge,
                     spec=judge_spec,

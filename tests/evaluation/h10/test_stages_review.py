@@ -361,6 +361,19 @@ def test_translation_pair_requests_coverage_and_support(tmp_path: Path) -> None:
         assert "coverage and support" in rendered
 
 
+def test_judge_context_overflow_flags_cell_without_crash(tmp_path: Path) -> None:
+    """Вход пары, не влезающий в контекст судьи, помечает клетку unavailable,
+    а не роняет этап (I1 до отправки)."""
+    mistral = Judge(family="mistral", name="mistral", seed=42, context_cap=50)
+    summary = run(tmp_path, [pair_row(variant="translation")], {"mistral": mistral})
+    assert summary["rows_failed"] == 1
+    assert mistral.calls == []
+    reviews = read_jsonl(tmp_path / "reviews.jsonl")
+    assert len(reviews) == 3
+    assert all(r["status"] == "failed" for r in reviews)
+    assert all("cell unavailable" in r["reason"] for r in reviews)
+
+
 def test_core_pair_does_not_request_coverage(tmp_path: Path) -> None:
     mistral = Judge(family="mistral", name="mistral", seed=42)
     run(tmp_path, [pair_row(variant="core")], {"mistral": mistral})
