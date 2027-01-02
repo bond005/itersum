@@ -2131,15 +2131,15 @@ def run_review(
             raise InvalidInputError(f"pair {pair_id}: language must be en or ru")
         reference_row = by_text_id.get(str(task["reference_id"])) if task is not None else None
         candidate_row = by_text_id.get(str(pair["candidate_id"]))
-        if (
-            reference_row is None
-            or reference_row["role"] != "reference"
-            or candidate_row is None
-            or candidate_row["role"] != "candidate"
-        ):
+        candidate_ok = candidate_row is not None and (
+            candidate_row["role"] == "candidate"
+            or (variant == "translation" and candidate_row["role"] == "translation")
+        )
+        if reference_row is None or reference_row["role"] != "reference" or not candidate_ok:
             counts["rows_failed"] += 1
             events.event("failed", item_id=pair_id, reason="pair texts missing")
             continue
+        assert candidate_row is not None  # candidate_ok гарантирует наличие
         order_names = ("RC", "CR", "RC")
         payloads = [
             {"reference": reference_row["text"], "candidate": candidate_row["text"]},

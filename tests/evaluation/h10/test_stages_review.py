@@ -329,6 +329,25 @@ def test_b_pair_requires_coverage_and_support(tmp_path: Path) -> None:
     assert all(r["coverage"] == 6 and r["support"] == 8 for r in reviews)
 
 
+def test_translation_role_candidate_accepted(tmp_path: Path) -> None:
+    """Кандидат B-пары с ролью translation (реальный вывод этапа translate)
+    принимается, а не отклоняется как «pair texts missing»."""
+    mistral = Judge(
+        family="mistral",
+        name="mistral",
+        seed=42,
+        verdict={"reason": "ok", "score": 7, "coverage": 6, "support": 8},
+    )
+    texts = texts_rows()
+    texts[1]["role"] = "translation"
+    summary = run(
+        tmp_path, [pair_row(variant="translation")], {"mistral": mistral}, texts=texts
+    )
+    assert summary["rows_ok"] == 1
+    reviews = read_jsonl(tmp_path / "reviews.jsonl")
+    assert all(r["coverage"] == 6 and r["support"] == 8 for r in reviews)
+
+
 def test_b_pair_missing_coverage_fails(tmp_path: Path) -> None:
     mistral = Judge(
         family="mistral", name="mistral", seed=42, verdict={"reason": "ok", "score": 5}
