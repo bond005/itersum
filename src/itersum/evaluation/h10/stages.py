@@ -1888,6 +1888,10 @@ def run_compare(
 
 
 JUDGE_RESERVE = 4096
+COVERAGE_REQUEST = {
+    "en": "For this item, also return coverage and support as integers from 0 to 10.",
+    "ru": "Для этого задания также верните coverage и support целыми числами от 0 до 10.",
+}
 
 
 def _judge_verdict_values(
@@ -2185,14 +2189,16 @@ def run_review(
                                 "flags": flags,
                             }
                         )
-                user = "\n".join(
+                user_parts = [review_text, rubric]
+                if variant == "translation":
+                    user_parts.append(COVERAGE_REQUEST[language])
+                user_parts.extend(
                     [
-                        review_text,
-                        rubric,
                         str(views[view]),
                         json.dumps(masked_payload, ensure_ascii=False, separators=(",", ":")),
                     ]
                 )
+                user = "\n".join(user_parts)
                 parsed, request_id = _judge_call(
                     judge=judge,
                     spec=judge_spec,

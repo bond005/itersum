@@ -348,6 +348,26 @@ def test_translation_role_candidate_accepted(tmp_path: Path) -> None:
     assert all(r["coverage"] == 6 and r["support"] == 8 for r in reviews)
 
 
+def test_translation_pair_requests_coverage_and_support(tmp_path: Path) -> None:
+    """Запрос B-пары явно требует coverage/support у судьи (иначе он их опускает)."""
+    mistral = Judge(
+        family="mistral",
+        name="mistral",
+        seed=42,
+        verdict={"reason": "ok", "score": 7, "coverage": 6, "support": 8},
+    )
+    run(tmp_path, [pair_row(variant="translation")], {"mistral": mistral})
+    for _attempt, rendered in mistral.inputs:
+        assert "coverage and support" in rendered
+
+
+def test_core_pair_does_not_request_coverage(tmp_path: Path) -> None:
+    mistral = Judge(family="mistral", name="mistral", seed=42)
+    run(tmp_path, [pair_row(variant="core")], {"mistral": mistral})
+    for _attempt, rendered in mistral.inputs:
+        assert "coverage and support" not in rendered
+
+
 def test_b_pair_missing_coverage_fails(tmp_path: Path) -> None:
     mistral = Judge(
         family="mistral", name="mistral", seed=42, verdict={"reason": "ok", "score": 5}
