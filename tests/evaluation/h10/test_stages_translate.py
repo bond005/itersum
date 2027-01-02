@@ -305,6 +305,35 @@ def test_oversized_paragraph_rejected_before_calls(tmp_path: Path) -> None:
     assert "oversized paragraph" in str(pairs[0]["reason"])
 
 
+def test_chat_overhead_oversized_paragraph_records_failed_pair(tmp_path: Path) -> None:
+    """Абзац влезает в лимит текста, но не в чат-вызов с промптом — пара
+    записывается как failed, а не пропадает молча (дыра покрытия)."""
+    text = "а" * 4080  # count_text 4080 ≤ 4096; count_chat с SYSTEM-TR-EN > 4096
+    texts = [
+        {
+            "text_id": "ru_ed",
+            "source_ids": ["s_ru"],
+            "language": "ru",
+            "role": "source",
+            "text": text,
+            "sha256": sha256(text),
+            "sections": [],
+            "lengths": {},
+        },
+        texts_rows()[1],
+    ]
+    echo = Echo(role="translator", family="inkling", name="inkling", seed=42)
+    summary = run(tmp_path, [task_row()], {"primary": echo}, texts=texts)
+    assert summary["rows_failed"] == 1
+    assert summary["rows_ok"] == 0
+    assert echo.calls == []
+    pairs = read_jsonl(tmp_path / "pairs.jsonl")
+    assert len(pairs) == 1
+    assert pairs[0]["variant"] == "translation"
+    assert pairs[0]["status"] == "failed"
+    assert pairs[0]["reason"] == "oversized paragraph exceeds translation input cap"
+
+
 def test_missing_id_retries_once_with_defect_list(tmp_path: Path) -> None:
     dropping = Dropping(drop="body", role="translator", family="inkling", name="inkling", seed=42)
     summary = run(tmp_path, [task_row()], {"primary": dropping})

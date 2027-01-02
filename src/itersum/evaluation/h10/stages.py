@@ -1394,6 +1394,26 @@ def run_translate(
         if not oversized and current:
             chunks.append(current)
         if oversized:
+            for _name, translator in translators:
+                translator_spec = getattr(translator, "spec", None)
+                family = (
+                    translator_spec.family
+                    if translator_spec is not None
+                    else _name
+                )
+                pairs_out.append(
+                    {
+                        "pair_id": _cell_pair_id(task_id, family, None),
+                        "task_id": task_id,
+                        "candidate_id": None,
+                        "origin": family,
+                        "variant": "translation",
+                        "bin_ref": task["target_bin"],
+                        "bin_cand": task["target_bin"],
+                        "status": "failed",
+                        "reason": "oversized paragraph exceeds translation input cap",
+                    }
+                )
             events.event("failed", item_id=task_id, reason="oversized paragraph")
             counts["rows_failed"] += 1
             continue
