@@ -41,6 +41,7 @@ FORWARD_KEYS = frozenset(
         "provider",
         "quantization",
         "thinking",
+        "reasoning",
         "reasoning_effort",
         "chat_template_kwargs",
         "response_format",

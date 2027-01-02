@@ -202,11 +202,16 @@ def test_build_decoding_whitelist_strict() -> None:
             decoding={
                 "thinking": {"type": "enabled"},
                 "reasoning_effort": "low",
+                "reasoning": {"enabled": False},
                 "seed_supported": True,
             }
         )
     )
-    assert provider.extra == {"thinking": {"type": "enabled"}, "reasoning_effort": "low"}
+    assert provider.extra == {
+        "thinking": {"type": "enabled"},
+        "reasoning_effort": "low",
+        "reasoning": {"enabled": False},
+    }
 
 
 def test_payload_temperature_max_tokens_and_parameters() -> None:
