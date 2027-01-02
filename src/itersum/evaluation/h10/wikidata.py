@@ -14,7 +14,7 @@ from pathlib import Path
 
 from itersum.evaluation.h10.errors import InvalidInputError
 
-_PAIR = re.compile(r"\((\d+),'wikibase_item','(Q\d+)'\)")
+_PAIR = re.compile(r"\((\d+),'wikibase_item','(Q\d+)'")
 
 
 def load_page_props(path: Path) -> dict[int, str]:

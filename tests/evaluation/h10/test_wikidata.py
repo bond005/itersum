@@ -13,11 +13,12 @@ def test_load_page_props(tmp_path: Path) -> None:
     with gzip.open(path, "wt", encoding="utf-8") as handle:
         handle.write(
             "INSERT INTO `page_props` VALUES "
-            "(1,'wikibase_item','Q42'),"
-            "(2,'wikibase_item','Q7'),"
-            "(3,'disambiguation','x'),"
-            "(4,'wikibase_item','Q1');\n"
-            "INSERT INTO `page_props` VALUES (5,'wikibase_item','Q99'),(6,'other','v');\n"
+            "(1,'wikibase_item','Q42',NULL),"
+            "(2,'wikibase_item','Q7',NULL),"
+            "(3,'disambiguation','x',NULL),"
+            "(4,'wikibase_item','Q1',NULL);\n"
+            "INSERT INTO `page_props` VALUES "
+            "(5,'wikibase_item','Q99',NULL),(6,'other','v',NULL);\n"
         )
     qids = load_page_props(path)
     assert qids == {1: "Q42", 2: "Q7", 4: "Q1", 5: "Q99"}
